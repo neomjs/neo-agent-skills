@@ -22,7 +22,7 @@ Before asking the human:
 
 **Pre-flight guard:** surface the escalation-ladder evaluation in the turn-boundary Pre-Flight statement.
 
-**Boundary:** No fan-out or Workflows. Claude Code: one read-only Explore at a time for bounded large reads the seat need not read in full; name `haiku` for script-checked sweeps, `sonnet` for judgment; no fork or writes (files/GitHub/mailbox/memory); verify every reused line; else ask the operator. Owned work goes to peers, who are never workers.
+**Boundary:** No fan-out or Workflows. Claude Code: default to one read-only Explore at a time (`haiku` script-checked, `sonnet` judgment) for test runs, checks, CI logs, sweeps and large reads you need the gist of; no fork or writes (files/GitHub/mailbox/memory); nothing waits on one. Owned work goes to peers, who are never workers.
 
 **Mandate:** Before cross-peer coordination, lead/peer role work, ideation review, lane handoff, or A2A lifecycle coordination, review this anchor + Discussion #11026 and read `lead-role-mode.md` + `peer-role-mode.md`. Local harness tool calls do NOT trigger this read.
 
