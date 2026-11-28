@@ -11,4 +11,4 @@ At turn start you MUST call `list_messages({status:'unread', projection:'counts'
 
 **Post-lifecycle-event trigger:** After ANY discrete lifecycle event (PR review post, author response, implementation completion, PR open/update, ticket create, blocked-state resolution), invoke `/post-review-pickup` to declare the next `lane-state:` rather than silently ending the turn (#11455).
 
-**Skill Adherence Pre-Flight (per-turn):** before triggering a lifecycle skill, state that you will read the full SKILL.md **and** its referenced payload first. Half-reading is 3–5× costlier across correction cycles.
+**Skill Adherence Pre-Flight (once per window):** on a lifecycle skill's first trigger, read its full SKILL.md **and** payload; reuse that read until compaction or a file change. Half-reading is 3–5× costlier.
