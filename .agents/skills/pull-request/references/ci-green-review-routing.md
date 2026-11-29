@@ -4,7 +4,7 @@ This payload governs author-side review requests after a PR is opened or after t
 
 ## 1. Source Of Authority
 
-- `pull-request-workflow.md §6.2` owns author-side review routing; `AGENTS.md §0` the PR-open A2A.
+- `pull-request-workflow.md §6.2` owns author-side review routing; Critical Gate 6 the PR-open broadcast.
 - The Fleet's open-work wakes (`neomjs/neo-agent-brain#759`) carry the handoffs their selector routes, once per head; no seat DMs those (keep list: `pull-request-workflow.md` §6.2).
 
 The goal is to preserve lifecycle visibility without waking a reviewer into work they must immediately hold.
@@ -38,7 +38,7 @@ All required checks for the current head passed.
 
 ### Pending, Queued, Or In Progress
 
-Do not call `manage_pr_reviewers` or send an actionable `/pr-review` request. The lifecycle A2A is observer/no-action:
+Do not call `manage_pr_reviewers` or send an actionable `/pr-review` request. The PR-open broadcast is observer/no-action:
 
 ```text
 Review role: observer
@@ -78,7 +78,7 @@ After addressing feedback, apply the same gate. While CI is pending, end the Add
 | Anti-pattern | Why it harms |
 |---|---|
 | Calling `manage_pr_reviewers` while CI is pending | GitHub reviewer assignment is itself an actionable review request. |
-| Suppressing the PR-open A2A until green | The swarm cannot see the opened PR. |
+| Suppressing the PR-open broadcast until green | The swarm cannot see the opened PR. |
 | Treating green CI as approval | Green CI only permits requesting human/peer review. |
 | Waiting on pending CI (busy-wait, idle stop, harness PR monitor) | The Fleet's wake is the recheck; the wait belongs to another lane. |
 | A DM repeating a Fleet wake | A second wake for the reader, a message for the writer. |

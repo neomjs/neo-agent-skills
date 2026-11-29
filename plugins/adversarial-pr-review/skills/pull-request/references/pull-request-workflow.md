@@ -37,7 +37,7 @@ cite in-doc lifecycle rationale instead. ADR conflicts must name
 
 **Env-var changes** → read [`env-var-rename-rule.md`](./env-var-rename-rule.md).
 
-### 1.2 The Ticket Assignment Pre-Flight Gate (AGENTS.md §0 Invariant 7)
+### 1.2 The Ticket Assignment Pre-Flight Gate (Critical Gate 7)
 
 **Maintainer only:** before committing or opening a PR, verify formal self-assignment;
 claim an unassigned ticket through `manage_issue_assignees`, and halt if another person owns it.
@@ -136,9 +136,9 @@ Rationale, the trade `unknown` makes, outside authors and the narrow exceptions:
 
 High-blast Discussion-graduated substrate PRs require §6.1 cross-family approval AND pre-approval Discussion consensus: authors include `## Signal Ledger`, `## Unresolved Dissent`, and `## Unresolved Liveness` (`ideation-sandbox-workflow.md §6.6`), and reviewers verify quorum/version/liveness against [`audits/consensus-gate-mirror.md`](../audits/consensus-gate-mirror.md) (`Request Changes` if incomplete; non-graduated substrate PRs remain human-merge blocked).
 
-### 6.2 The Core Swarm A2A Notification Mandate (Review Routing Protocol)
+### 6.2 Review Routing (Critical Gate 6)
 
-Core members in canonical `neomjs/neo` send lifecycle A2A after PR open.
+Core members in canonical `neomjs/neo` broadcast the PR open.
 PR-native `reviewRequests` owns the one ordinary full-review seat; the Fleet's
 open-work wakes carry the handoffs its selector routes (`openWorkHolder.mjs`), so
 no seat DMs those. A2A stays where it routes none: a handback with no new commit
@@ -301,7 +301,7 @@ API/design or substantial replacement needs new agreement.
 
 **Maintainer Polish Fast Path.** Use the PR's existing ticket without replacing
 the author's assignment; record authorization, head, checks and credit,
-and send the lifecycle A2A. On contributor PRs, content repair follows the scoped
+and broadcast the update. On contributor PRs, content repair follows the scoped
 consent above, without a count threshold; the content-repairer cannot approve and
 its family counts under [the cross-family rule](./cross-family-mandate.md).
 On maintainer-authored PRs, retain the circuit-breaker trigger (at least three

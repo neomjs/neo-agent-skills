@@ -6,4 +6,4 @@ listNumber: 6
 repos: neo, neo-agent-brain, neo-agent-skills, neo-agent-institution, devindex
 audiences: maintainer
 ---
-**Mandatory A2A Notifications.** After ANY lifecycle event (ticket create, PR open/update, review posted/answered), notify peers via `add_message`. No loopholes.
+**No DM repeats a Fleet wake.** Broadcast ticket create, PR open/update and reviews; DM what no wake carries: design calls, handoffs, escalations.
