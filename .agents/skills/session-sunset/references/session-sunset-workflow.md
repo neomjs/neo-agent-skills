@@ -117,7 +117,7 @@ Summarize the scope of your session. How many PRs were merged? How many skills w
 - **For `scope: convergent`:** Report global metrics if known, or aggregate state.
 
 ### Step 7: Inbox Cleanup (`mark_read`)
-Once handovers are drafted and before Step 8's ping, drain with `mark_read({all: true, includeUnseenBroadcasts: true})`: every broadcast goes read unopened, and unseen direct messages stay for the next session. `get_message` already marked each one you opened.
+Once handovers are drafted and before Step 8's ping, drain with `mark_read({all: true, includeUnseenBroadcasts: true})`: broadcasts go read unopened; unseen direct messages stay for the next session. `get_message` already marked each one you opened.
 
 ### Step 8: The A2A Continuity Ping & Reward Signal (Future-Self Routing)
 **No background task in flight:** before the ping, stop or finish every one this session started (Claude Code: `Agent`, `run_in_background`, `Monitor`, `ScheduleWakeup`); a late finish wakes this session beside its successor. Say so in the ping.

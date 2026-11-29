@@ -28,7 +28,7 @@ Re-check A2A before lane-state synthesis: compaction drops peer de-confliction,
 and a new message can redirect the lane.
 
 1. **Mailbox first:** drain broadcasts blind (`mark_read({all: true,
-   includeUnseenBroadcasts: true})`), then call `list_messages({status: 'unread',
+   includeUnseenBroadcasts: true})`), then `list_messages({status: 'unread',
    projection: 'counts'})`. `get_message` marks a direct message read, so open only
    the newest per still-open leaf (`keepUnread: true` defers one; past 10 ids, the
    `unreadDirectMessageIdsOmitted` description names the listing call). Classify:
@@ -89,7 +89,7 @@ asserting absence.
    reconstructed after compaction. **Load-proof check first:**
    - **Kimi:** `<seat-memory-layer source="…" trigger="session-boot|post-compact-reload">` + `MEMORY.md` / `identity.md` in context.
    - **OpenCode:** `MEMORY.md` / `identity.md` via `opencode.jsonc → instructions`.
-   - **Any other harness:** the seat's own memory index in the loaded context.
+   - **Other harnesses:** the seat's memory index in context.
    Never treat `turnPresence.fresh` as load proof (sibling presence hook, `#15658`
    class). Proof present: quarantine covers only facts outside the loaded layer;
    absent: read [`./seat-memory-loader-diagnostics.md`](./seat-memory-loader-diagnostics.md).
