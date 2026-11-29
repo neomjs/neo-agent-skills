@@ -8,7 +8,7 @@ Before conducting or posting a formal Pull Request review, you MUST empirically 
    You must run `gh pr checks <N>` to view the status of all checks for the PR before reading the full diff, scoring metrics, or drafting a substantive formal review. If the command is temporarily unavailable, use an equivalent read-only GitHub status surface and say so explicitly.
 
 2. **Pending/In-Progress Checks:**
-   If any checks are pending, queued, or in-progress, you **MUST HOLD** your review. Do not spend or post the full review while the result is unstable. Send a lightweight A2A/PR note only when coordination needs the hold reason.
+   If any checks are pending, queued, or in-progress, you **MUST HOLD** your review. Do not spend or post the full review while the result is unstable. The hold needs no message: the Fleet's `review` wake returns you at green.
 
 3. **Failure Handling (Fail-Fast Rule):**
    If any check returned by `gh pr checks <N>` is failing, cancelled, timed out, or marked "deep red", you **MUST STOP BEFORE FORMAL REVIEW**. Do not post `APPROVED`, `REQUEST_CHANGES`, or a full-template `COMMENT` review. The author must fix CI first and re-request review on a green head.
