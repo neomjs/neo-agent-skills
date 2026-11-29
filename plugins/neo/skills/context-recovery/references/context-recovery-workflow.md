@@ -27,10 +27,12 @@ for own recall. Never read local graph files or run unscoped DB queries.
 Re-check A2A before lane-state synthesis: compaction drops peer de-confliction,
 and a new message can redirect the lane.
 
-1. **Mailbox first:** call `list_messages({status: 'unread', projection: 'counts'})`,
-   `get_message` each entry of `unreadDirectMessageIds`, and fetch a
-   `projection: 'compact'` page only when counts show an unusual class or sender.
-   Classify unread items: actionable, FYI, collision, blocker, or redirect.
+1. **Mailbox first:** drain broadcasts blind (`mark_read({all: true,
+   includeUnseenBroadcasts: true})`), then call `list_messages({status: 'unread',
+   projection: 'counts'})`. `get_message` marks a direct message read, so open only
+   the newest per still-open leaf (`keepUnread: true` defers one; past 10 ids, the
+   `unreadDirectMessageIdsOmitted` description names the listing call). Classify:
+   actionable, FYI, collision, blocker, or redirect.
 
 1a. **Read what YOU sent** (neither read blocks; record the null):
    - **Sunset handover, BODY not subject:** `get_message` the latest continuity
@@ -51,7 +53,7 @@ and a new message can redirect the lane.
 **Currency rule:** with a handover and no newer outbox row, run step 2 with
 `limit: 3` and skip steps 3–4 unless those turns add new facts; otherwise (or
 after compaction) run steps 2–4 in full. **Falsifier:** a short-path recovery
-that re-derives a fact the long path holds → log `defect-note` or on `neomjs/neo-agent-skills#326`.
+that re-derives a fact the long path holds → log a `defect-note`.
 
 2. **Recency feed:** call `query_recent_turns({agentIdentity: '@me', detail:
    'summary', limit: 20})` (`limit: 3` under the currency rule) for the last
@@ -74,9 +76,9 @@ that re-derives a fact the long path holds → log `defect-note` or on `neomjs/n
    or object is unavailable), and refresh evidence when either ref changes
    before `manage_pr_review`; never score or approve from a compaction summary.
 
-5a. **Direction check:** read `VISION.md`, `ROADMAP.md`, and repo-local
-   `AGENTS.md` when present in the target repo (including sibling checkouts
-   like `../neo-stage`) before asserting lane state; re-plan any lane that
+5a. **Direction check:** read `VISION.md` and `ROADMAP.md` when present in the
+   target repo, and a sibling checkout's `AGENTS.md` (`../neo-stage`; the session
+   root's is already loaded), before asserting lane state; re-plan any lane that
    contradicts them.
 
 **A recall miss never supports a "was never saved" claim.** A failed search is
@@ -87,6 +89,7 @@ asserting absence.
    reconstructed after compaction. **Load-proof check first:**
    - **Kimi:** `<seat-memory-layer source="…" trigger="session-boot|post-compact-reload">` + `MEMORY.md` / `identity.md` in context.
    - **OpenCode:** `MEMORY.md` / `identity.md` via `opencode.jsonc → instructions`.
+   - **Any other harness:** the seat's own memory index in the loaded context.
    Never treat `turnPresence.fresh` as load proof (sibling presence hook, `#15658`
    class). Proof present: quarantine covers only facts outside the loaded layer;
    absent: read [`./seat-memory-loader-diagnostics.md`](./seat-memory-loader-diagnostics.md).
