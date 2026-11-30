@@ -245,8 +245,7 @@ expect('Round 2 with a CRLF Status line', round2.replaceAll('\n', '\r\n'), {}, '
 
 // ── Round 2: an approval routes every defect it names ─────────────────────────────────────────────────
 //
-// The red is the RA-1 evidence cell of review 6103320242 on neomjs/neo#22789, which approved two named defects as
-// "observations for later, not actions".
+// The red is an approving evidence cell that names two defects as "observations for later, not actions".
 const
     evidence = `[file:line, commit, or the author's rationale you accepted]`,
     deferred = swap(round2, evidence, 'Verdict first: the candidate is better. Two observations for later, not actions: the hook names render smaller than their own details, and the bounded list opens scrolled to the focused hook.');
