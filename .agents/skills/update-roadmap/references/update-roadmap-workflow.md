@@ -28,6 +28,7 @@ Each cornerstone epic has exactly **one named steward** — accountable that the
 
 - Declared at the epic via `epic-create` (a steward line in the body) and driven to closure via `epic-resolution`. This skill does not re-implement that model — it **invokes** it per cornerstone.
 - Stewardship is **self-selected**, not assigned. The roadmap surfaces the unstewarded cornerstones as an option-space; peers claim them by affinity, capacity, and judgment.
+- A named seat or steward names its **fallback**, who holds it while the holder is away (precedent: the acting steward in neomjs/neo#22591).
 
 ## What a roadmap SHOULD / MUST NOT contain
 

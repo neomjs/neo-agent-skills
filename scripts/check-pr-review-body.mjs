@@ -152,6 +152,7 @@ export const REMEDIES = Object.freeze({
     COMMENTED_CLOSURE_STATE     : 'A COMMENTED CLOSURE is submitted as a COMMENT; it cannot be another Request Changes.',
     DROP_SUPERSEDE_INCOMPLETE   : 'A Drop+Supersede carries its Status and Decision lines, a disposition and every contract field of pr-review §9, on the full or follow-up template.',
     DROP_SUPERSEDE_STATE        : 'A terminal Drop+Supersede is submitted as a Request Changes.',
+    NAMED_DEFECT_UNROUTED       : 'An approving Round 2 routes every defect it names: an ADDRESSED row or `Frame critique:` line that defers one carries its filed `#N` or retracts it.',
     ROUND_2_STATE_INCOHERENT    : 'A Round 2 states one legal `**Status:**` (Approved, Approve+Follow-Up, Comment), and any STILL_OPEN row makes it Comment.',
     TEMPLATE_INCOMPLETE         : 'The body does not follow the template its shape selects.'
 });
@@ -165,6 +166,10 @@ const
     LINE_BREAK             = /\r\n|[\n\r\u2028\u2029]/,
     ROUND_2_VERBS          = ['ADDRESSED', 'DEFENDED', 'STILL_OPEN'],
     ROUND_2_ROW            = /\|[^|\n]*\b(ADDRESSED|DEFENDED|STILL_OPEN)\b[^|\n]*\|/,
+    // Deferral words only: a past-tense fix summary carries none, and a follow-up commit is a fix, not a deferral
+    ROUND_2_DEFERRAL       = /\b(?:for later|not actions)\b|\bfollow[- ]?ups?\b(?![ \t]+(?:commits?|push(?:es)?)\b)/i,
+    ROUND_2_ROUTE          = /(?<!&)#\d+\b|\bretract/i,
+    FRAME_CRITIQUE         = /^[ \t]*(?:[-*][ \t]+)?[*_]*Frame critique:/i,
     ROUND_1_REFERENCE      = /\*\*Round-1 Review ID:\*\*[ \t]*(?!\[[^\]\n]*\](?!\())[^\s·]/,
     CHECKLIST_ITEM         = /^[ \t]*[-*][ \t]+\[[ x]\]/im,
     MICRO_CLASS            = /(?:^|[^\w-])(micro|contained|mechanical)(?:$|[^\w-])/i,
@@ -182,7 +187,7 @@ const
     BUDGET_OVERRIDE        = '[review-budget-override]',
     BUDGET_BYPASS          = /^\[review-budget-bypass\]\s+reason:\s*\S.*$/im,
     // The template a failure points at, when the code decides it rather than the body's shape.
-    CODE_TEMPLATE          = {COMMENTED_CLOSURE_STATE: 'micro-delta', DROP_SUPERSEDE_INCOMPLETE: 'follow-up', DROP_SUPERSEDE_STATE: 'follow-up', ROUND_2_STATE_INCOHERENT: 'round-2'};
+    CODE_TEMPLATE          = {COMMENTED_CLOSURE_STATE: 'micro-delta', DROP_SUPERSEDE_INCOMPLETE: 'follow-up', DROP_SUPERSEDE_STATE: 'follow-up', NAMED_DEFECT_UNROUTED: 'round-2', ROUND_2_STATE_INCOHERENT: 'round-2'};
 
 /**
  * @summary The body's lines outside fenced code blocks, split on CR/LF only.
@@ -404,6 +409,28 @@ export function round2Incoherence(body) {
 }
 
 /**
+ * @summary Where a Round 2 defers a defect it names without routing it, or null.
+ *
+ * Reads the reviewer's own words only: the cells after an `ADDRESSED` disposition, never the Round-1 text the row
+ * quotes, and `Frame critique:` lines. A deferral routes through a filed `#N` or a retraction.
+ * @param {String} body
+ * @returns {String|null}
+ */
+export function unroutedDefect(body) {
+    for (const line of unfencedLines(body)) {
+        const cells = line.trim().startsWith('|') ? line.split('|').slice(1, -1) : [],
+              at    = cells.findIndex(cell => cell.replace(/[*_`]/g, '').trim() === 'ADDRESSED'),
+              text  = at > -1 ? cells.slice(at + 1).join('|') : FRAME_CRITIQUE.test(line) ? line : '';
+
+        if (ROUND_2_DEFERRAL.test(text) && !ROUND_2_ROUTE.test(text)) {
+            return at > -1 ? 'an ADDRESSED row defers a defect it names' : 'a `Frame critique:` line defers a defect it names'
+        }
+    }
+
+    return null
+}
+
+/**
  * @summary The earliest merge that activated the review budget, from a complete closing-PR history.
  * @param {Object} activation
  * @param {String} activation.base Branch whose merge activates the budget.
@@ -521,6 +548,11 @@ export function judgeReview(envelope) {
     const incoherence = round2 && round2Incoherence(body);
 
     if (incoherence) return verdict('fail', 'ROUND_2_STATE_INCOHERENT', incoherence);
+
+    // Approve+Follow-Up and Comment carry their own routes; only a plain approval may not defer what it names
+    const unrouted = round2 && state === 'APPROVED' && round2DeclaredStatus(body) === 'approved' && unroutedDefect(body);
+
+    if (unrouted) return verdict('fail', 'NAMED_DEFECT_UNROUTED', unrouted);
 
     // A plain COMMENT owes no template. It may still not open a demand packet, in any budget state: otherwise the
     // counted round stays avoidable by never choosing Request Changes.

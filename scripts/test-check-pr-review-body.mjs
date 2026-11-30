@@ -243,6 +243,27 @@ expect('Round 2 with a CRLF Status line', round2.replaceAll('\n', '\r\n'), {}, '
     assert.ok(Number(process.hrtime.bigint() - started) / 1e6 < 250, 'the Status line is read in linear time')
 }
 
+// ── Round 2: an approval routes every defect it names ─────────────────────────────────────────────────
+//
+// The red is the RA-1 evidence cell of review 6103320242 on neomjs/neo#22789, which approved two named defects as
+// "observations for later, not actions".
+const
+    evidence = `[file:line, commit, or the author's rationale you accepted]`,
+    deferred = swap(round2, evidence, 'Verdict first: the candidate is better. Two observations for later, not actions: the hook names render smaller than their own details, and the bounded list opens scrolled to the focused hook.');
+
+expect('Round 2 approves a deferred defect', deferred, {}, 'NAMED_DEFECT_UNROUTED', 'an ADDRESSED row defers a defect it names');
+expect('Round 2 approves a past-tense fix', swap(round2, evidence, 'Moved the hooks into `MembersList` at `80fd2d3768`; both frames re-read.'), {}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 names a fix pushed as a follow-up commit', swap(round2, evidence, 'Fixed in the follow-up commit `80fd2d3768`.'), {}, 'REVIEW_SHAPE_VALID');
+mutate('Round 2 routes the deferral to a filed ticket', deferred, body => swap(body, 'focused hook.', 'focused hook. Filed as neomjs/neo#22811.'), {}, 'REVIEW_SHAPE_VALID');
+mutate('Round 2 retracts the deferral', deferred, body => swap(body, 'focused hook.', 'focused hook. I retract both.'), {}, 'REVIEW_SHAPE_VALID');
+mutate('Round 2 defers on a Frame critique line', round2, body => `${body}\n**Frame critique:** the clipped header is for later.`, {}, 'NAMED_DEFECT_UNROUTED', 'a `Frame critique:` line defers a defect it names');
+expect('Round 2 quotes a Round-1 action that says follow-up', swap(round2, '[exact prior text]', 'Name the follow-up in the body.'), {}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 Approve+Follow-Up keeps its own route', swap(deferred, '**Status:** Approved', '**Status:** Approve+Follow-Up'), {}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 comments on a deferral', swap(deferred, '**Status:** Approved', '**Status:** Comment'), {state: 'COMMENTED'}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 fences an example deferral', `${round2}\n\`\`\`\n| RA-9 | x | ADDRESSED | for later |\n\`\`\``, {}, 'REVIEW_SHAPE_VALID');
+expect('a Round 1 review notes a frame defect for later', `${canonical}\nFrame critique: the clipped header is for later.`, {}, 'REVIEW_SHAPE_VALID');
+expect('a person approves a deferred defect', deferred, {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
+
 // ── A plain COMMENT owes no template, and opens no demand packet in any budget state ──────────────────
 const note = 'One naming note, nothing blocking.';
 
