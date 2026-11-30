@@ -18,6 +18,8 @@ Per §9 Strategic-Fit Step-Back:
 - **Successor landing pad:** [ticket / amended ticket / closure artifact]
 - **Successor map citation:** [successor URL or anchor that cites this salvage map]
 
+*A wrong container fills each field with one phrase: the host's sibling container, what moves, the target container, the successor.*
+
 **Peer-Review Opening:** [Thanks naming what landed well. For external/first-time contributors, include canonical pointers: what Neo is, touched subsystem, how to run it, next pickup.]
 
 **Self-Review Opening:** [Clinical first-person assessment: approach, rejected alternative, trade-offs, and gaps.]
@@ -32,7 +34,7 @@ Per §9 Strategic-Fit Step-Back:
 
 *   **Inputs Read Before Patch:** [Ticket (`Design authority:` first on behavior changes), changed-file list, base `dev` source, verified siblings, owning ADR/guide.]
 *   **In Practice:** [Real-run or public-flow receipt for the handled state (guide §0), or scoped `N/A — no handled state`. None ⇒ Premise-invalid.]
-*   **Expected Solution Shape:** [1–3 sentences: owning surface, simplest idiomatic shape, what boundary NOT to hardcode, required test isolation.]
+*   **Expected Solution Shape:** [1–3 sentences: owning surface (on a view: where the host already keeps this kind of information; a green-field view: its `Design authority:` line and the design seat's read), simplest idiomatic shape, what boundary NOT to hardcode, required test isolation.]
 *   **Patch Verdict:** [Matches / improves / contradicts expected shape, citing exact diff/source evidence.]
 *   **Premise Coherence:** [Specific verdict against verify-before-assert · friction→gold · flat-peer-team · no-hold · two-hemisphere organism, or scoped `N/A — no value-surface (scope: …)`.]
 
