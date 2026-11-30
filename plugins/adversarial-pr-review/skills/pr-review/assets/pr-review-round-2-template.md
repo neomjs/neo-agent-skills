@@ -2,7 +2,7 @@
 
 **Status:** [Approved / Approve+Follow-Up / Comment]
 
-*Exactly one, and your table picks it: any `STILL_OPEN` row ⇒ `Comment`. Request Changes is not a Round-2 status — a discharged round approves, an open one comments.*
+*Exactly one, and your table picks it: any `STILL_OPEN` row ⇒ `Comment`. Request Changes is not a Round-2 status — a discharged round approves, an open one comments. A premise found dead after Round 1 exits through Drop+Supersede on `pr-review-followup-template.md`.*
 
 **Opening:** [One sentence: which prior actions this dispositions, at which head.]
 
@@ -21,7 +21,7 @@ One row per Round-1 required action (a micro review's Findings too), **quoted ve
 |---|---|---|---|
 | RA-1 | [exact prior text] | ADDRESSED / DEFENDED / STILL_OPEN | [file:line, commit, or the author's rationale you accepted] |
 
-*   **ADDRESSED** — the action is discharged; name where.
+*   **ADDRESSED** — the action is discharged; name where. A defect you name here or on a `Frame critique:` line carries its filed `#N` or your retraction; an approval never defers it.
 *   **DEFENDED** — the author argued it should not be done and you accept the argument. Record the argument, not just the outcome.
 *   **STILL_OPEN** — the original Round-1 review stays authoritative for this item. It does **not** become a new action list, and the item keeps its original number.
 

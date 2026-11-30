@@ -9,7 +9,8 @@ An operator / human-merge-gate overturn of a reviewer verdict — **including** 
 ## Log a typed overturn event
 
 - **Classify by miss-dimension**, never by reviewer-id alone — reviewer-id Goodharts into defensive over-requesting, while the dimension reveals *what kind* of premise the reviewer missed. The typed set is **extensible** — add a dimension when a miss has a *distinct remediation*, not merely a finer label:
-  `premise` · `solution-shape` · `verified-correct-but-wrong-layer` · `SSOT-dup` · `file-placement` · `runtime-load` · `test-isolation` · `portability` · `rhetorical-drift`.
+  `premise` · `solution-shape` · `verified-correct-but-wrong-layer` · `SSOT-dup` · `file-placement` · `runtime-load` · `test-isolation` · `portability` · `rhetorical-drift` · `wrong-container` · `repair-minted` · `geometry`.
+  - D#13848's three: `wrong-container` → §0's host-sibling question; `repair-minted` → the frame gate and terminal Drop+Supersede; `geometry` → the rendered-surface measures.
   - `verified-correct-but-wrong-layer` is distinct from surface `solution-shape`: the code is *verified correct* but built at the wrong architectural layer. The remediation differs — surface-shape → "ask the simplest-shape question"; wrong-layer → "read the relevant architecture doc / ADR before approving" — which is why it is typed separately.
 - **Stable event key:** `reviewer-id + miss-dimension + PR-id + overturn-timestamp` — idempotent, one event per overturn.
 - **Lightweight home (first):** record it where overturn events are already visible — an A2A overturn note or a graph node. **No dedicated substrate until recurrence proves it earns one** (per the create-skill discipline: don't build telemetry substrate ahead of demonstrated need).
