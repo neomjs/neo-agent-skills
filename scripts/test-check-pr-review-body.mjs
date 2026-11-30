@@ -253,6 +253,9 @@ const
 expect('Round 2 approves a deferred defect', deferred, {}, 'NAMED_DEFECT_UNROUTED', 'an ADDRESSED row defers a defect it names');
 expect('Round 2 approves a past-tense fix', swap(round2, evidence, 'Moved the hooks into `MembersList` at `80fd2d3768`; both frames re-read.'), {}, 'REVIEW_SHAPE_VALID');
 expect('Round 2 names a fix pushed as a follow-up commit', swap(round2, evidence, 'Fixed in the follow-up commit `80fd2d3768`.'), {}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 names a completed follow-up', swap(round2, evidence, 'The follow-up fixed the clipping.'), {}, 'REVIEW_SHAPE_VALID');
+expect('Round 2 leaves a defect for a follow-up', swap(round2, evidence, 'Leave the clipping for a follow-up.'), {}, 'NAMED_DEFECT_UNROUTED', 'an ADDRESSED row defers a defect it names');
+expect('Round 2 routes a follow-up to a filed ticket', swap(round2, evidence, 'Leave the clipping for a follow-up: neomjs/neo#22811.'), {}, 'REVIEW_SHAPE_VALID');
 mutate('Round 2 routes the deferral to a filed ticket', deferred, body => swap(body, 'focused hook.', 'focused hook. Filed as neomjs/neo#22811.'), {}, 'REVIEW_SHAPE_VALID');
 mutate('Round 2 retracts the deferral', deferred, body => swap(body, 'focused hook.', 'focused hook. I retract both.'), {}, 'REVIEW_SHAPE_VALID');
 mutate('Round 2 defers on a Frame critique line', round2, body => `${body}\n**Frame critique:** the clipped header is for later.`, {}, 'NAMED_DEFECT_UNROUTED', 'a `Frame critique:` line defers a defect it names');

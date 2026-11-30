@@ -166,8 +166,9 @@ const
     LINE_BREAK             = /\r\n|[\n\r\u2028\u2029]/,
     ROUND_2_VERBS          = ['ADDRESSED', 'DEFENDED', 'STILL_OPEN'],
     ROUND_2_ROW            = /\|[^|\n]*\b(ADDRESSED|DEFENDED|STILL_OPEN)\b[^|\n]*\|/,
-    // Deferral words only: a past-tense fix summary carries none, and a follow-up commit is a fix, not a deferral
-    ROUND_2_DEFERRAL       = /\b(?:for later|not actions)\b|\bfollow[- ]?ups?\b(?![ \t]+(?:commits?|push(?:es)?)\b)/i,
+    // Deferral words only. An unfiled follow-up is indefinite ("a follow-up", "for follow-up"); "the follow-up" and a
+    // follow-up commit or push name work already done, so a past-tense fix summary never matches
+    ROUND_2_DEFERRAL       = /\b(?:for later|not actions)\b|\b(?:a|as|for)\s+follow[- ]?ups?\b(?![ \t]+(?:commits?|push(?:es)?)\b)/i,
     ROUND_2_ROUTE          = /(?<!&)#\d+\b|\bretract/i,
     FRAME_CRITIQUE         = /^[ \t]*(?:[-*][ \t]+)?[*_]*Frame critique:/i,
     ROUND_1_REFERENCE      = /\*\*Round-1 Review ID:\*\*[ \t]*(?!\[[^\]\n]*\](?!\())[^\s·]/,
