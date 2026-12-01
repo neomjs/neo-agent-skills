@@ -9,15 +9,22 @@ import {dirname, join}                          from 'node:path';
 import {fileURLToPath}                          from 'node:url';
 import {compareRunnerJobs, readWorkflows, workflowJobs} from './ci-job-count.mjs';
 import {
+    BEFORE_AND_AFTER_ANCHOR,
     CI_JOBS_ANCHOR,
+    COLD_LOOK_ANCHOR,
+    COLD_LOOK_NA_ANCHOR,
     FRAME_CRITIQUE_ANCHOR,
     INVISIBLE_PR_BODY_ANCHORS,
     VISIBLE_PR_BODY_ANCHORS,
+    ZERO_PAINT_WITNESS_ANCHOR,
     findBodyViolations,
     findCiJobViolations,
     findFrameCritiqueViolations,
     findImageEmbedViolations,
+    findRenderedSurfaceViolations,
     hasAnchor,
+    matchesRenderedPaths,
+    parseRenderedPaths,
     run
 } from './check-pr-body.mjs';
 
@@ -527,10 +534,194 @@ VISIBLE_PR_BODY_ANCHORS.concat(INVISIBLE_PR_BODY_ANCHORS).filter(spec => spec.ma
 
     assert.equal(await openStdin(['--body-file', bodyFile(goodBody())]), 0, 'a body file passes with stdin left open');
     assert.equal(await openStdin([`--body-file=${bodyFile('Resolves #1')}`]), 1, 'and fails on its own merits, in both flag forms');
+    assert.equal(await openStdin(['--help']), 0, '--help exits 0 with stdin left open');
+    assert.equal(await openStdin(['-h']), 0, '-h exits 0 with stdin left open');
+
+    const helpOut = [];
+    assert.equal(run(['--help'], {out: line => helpOut.push(line), error: () => {}}), 0);
+    const helpText = helpOut.join('\n');
+    ['--base', '--body-file', '--close-target-only', '--rendered-paths', '--help'].forEach(flag => {
+        assert.ok(helpText.includes(flag), `--help output must document ${flag}`)
+    });
 
     assert.equal(spawnSync(process.execPath, [CLI_GUARD], {input: goodBody()}).status, 0, 'a piped body still passes');
     assert.equal(spawnSync(process.execPath, [CLI_GUARD], {input: ''}).status, 1, 'an empty piped body fails');
     assert.equal(cli([], '').code, 1, 'an empty body file fails')
+}
+
+// ── Rendered-surface pair + cold-look gate (--rendered-paths with --base) ──────────────────────
+{
+    const baseImg = 'https://github.com/neomjs/neo/blob/base/before.png?raw=true',
+          headImg = 'https://github.com/neomjs/neo/blob/head/after.png?raw=true';
+
+    // parseRenderedPaths validation
+    assert.deepEqual(parseRenderedPaths('[]'), []);
+    assert.deepEqual(parseRenderedPaths('["apps/**", "examples/**/*.png"]'), ['apps/**', 'examples/**/*.png']);
+    for (const bad of [undefined, '', 'not-json', '{}', 'null', '"apps/**"', '[123]', '[""]', '["   "]', '[" apps/** "]']) {
+        assert.throws(() => parseRenderedPaths(bad), Error, `parseRenderedPaths must reject ${JSON.stringify(bad)}`)
+    }
+
+    // matchesRenderedPaths glob + separator normalization
+    assert.equal(matchesRenderedPaths([], ['apps/**']), false, 'empty changed files never match');
+    assert.equal(matchesRenderedPaths(['apps/portal/View.mjs'], []), false, 'empty patterns never match');
+    assert.equal(matchesRenderedPaths(['README.md', 'scripts/check.mjs'], ['apps/**', 'examples/**']), false);
+    assert.equal(matchesRenderedPaths(['apps/portal/View.mjs'], ['apps/**']), true);
+    assert.equal(matchesRenderedPaths(['apps\\portal\\View.mjs'], ['apps/**']), true, 'Windows separators normalize to POSIX');
+
+    // Direct findRenderedSurfaceViolations (AC-1, AC-2, AC-3, AC-4)
+    assert.deepEqual(findRenderedSurfaceViolations(goodBody(), {renderedSurface: false}), [], 'non-rendered diffs carry no surface obligation');
+
+    const missingBoth = findRenderedSurfaceViolations(goodBody());
+    assert.equal(missingBoth.length, 2, 'missing both pair and cold look reports two findings');
+    assert.ok(missingBoth[0].includes(BEFORE_AND_AFTER_ANCHOR) && missingBoth[0].includes(ZERO_PAINT_WITNESS_ANCHOR));
+    assert.ok(missingBoth[1].includes(COLD_LOOK_ANCHOR) && missingBoth[1].includes(COLD_LOOK_NA_ANCHOR));
+
+    // Frames outside ## Before and after do not count; ### subheadings inside do; next ## closes the section
+    const outsidePair = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        'See frames below.',
+        '## Extra',
+        `![before](${baseImg})`,
+        `![after](${headImg})`,
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 8/10.'
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(outsidePair).length, 1, 'images after the next ## do not satisfy ## Before and after');
+
+    const oneFrameOnly = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `![before](${baseImg})`,
+        `![code-wrapped](https://example.com/nope.png)`.replace(/^/, '`').concat('`'),
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 8/10.'
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(oneFrameOnly).length, 1, 'a single frame plus an inline-code embed fails the pair check');
+
+    const validPairAndColdLook = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        '### Before',
+        `![before](${baseImg})`,
+        '### After',
+        `<img src="${headImg}" alt="after">`,
+        '',
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 9/10.'
+    ].join('\n'));
+    assert.deepEqual(findRenderedSurfaceViolations(validPairAndColdLook), [], '### subheadings stay inside ## Before and after and pass with ## Cold look');
+    assert.deepEqual(findBodyViolations({body: validPairAndColdLook, renderedSurface: true}).visible, []);
+
+    // AC-2: Zero-paint witness waives BOTH ## Before and after and ## Cold look
+    for (const witness of [
+        `${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences`,
+        `${ZERO_PAINT_WITNESS_ANCHOR} \`npm run theme-equality\` — 0 differences`,
+        `- **${ZERO_PAINT_WITNESS_ANCHOR}** \`npm run theme-equality\` — 0 differences.`
+    ]) {
+        assert.deepEqual(findRenderedSurfaceViolations(goodBody(`\n${witness}`)), [], `valid zero-paint witness passes: ${witness}`);
+    }
+
+    for (const badWitness of [
+        `${ZERO_PAINT_WITNESS_ANCHOR} <command> — 0 differences`,
+        `${ZERO_PAINT_WITNESS_ANCHOR} \`<command>\` — 0 differences`,
+        `${ZERO_PAINT_WITNESS_ANCHOR} — 0 differences`,
+        `${ZERO_PAINT_WITNESS_ANCHOR} \`\` — 0 differences`,
+        `${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 2 differences`,
+        `\`${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences\``,
+        `\`\`\`md\n${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences\n\`\`\``,
+        `    ${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences`
+    ]) {
+        assert.equal(findRenderedSurfaceViolations(goodBody(`\n${badWitness}`)).length, 2,
+            `invalid zero-paint witness must not waive: ${badWitness}`)
+    }
+
+    // AC-3: Cold look: n/a — <reason> satisfies cold look, placeholders/code/missing fail
+    const pairPrefix = `\nFrame critique: none.\n${BEFORE_AND_AFTER_ANCHOR}\n![before](${baseImg})\n![after](${headImg})\n`;
+
+    for (const validColdNa of [
+        `${COLD_LOOK_NA_ANCHOR} — bugfix only, no new composition`,
+        `- **${COLD_LOOK_NA_ANCHOR}** — token rename only`
+    ]) {
+        assert.deepEqual(findRenderedSurfaceViolations(goodBody(`${pairPrefix}${validColdNa}`)), [],
+            `valid Cold look: n/a passes: ${validColdNa}`)
+    }
+
+    for (const badColdLook of [
+        'This PR omits ## Cold look because it is minor.',
+        `${COLD_LOOK_NA_ANCHOR} — <reason>`,
+        `${COLD_LOOK_NA_ANCHOR} —`,
+        `\`${COLD_LOOK_NA_ANCHOR} — bugfix only\``,
+        `\`\`\`md\n${COLD_LOOK_ANCHOR}\n\`\`\``,
+        `    ${COLD_LOOK_NA_ANCHOR} — bugfix only`
+    ]) {
+        const violations = findRenderedSurfaceViolations(goodBody(`${pairPrefix}${badColdLook}`));
+
+        assert.equal(violations.length, 1, `invalid cold-look form must fail: ${badColdLook}`);
+        assert.ok(violations[0].includes(COLD_LOOK_ANCHOR))
+    }
+
+    // CLI integration with a temporary git repo
+    const repo  = mkdtempSync(join(tmpdir(), 'pr-body-rendered-')),
+          git   = (...args) => spawnSync('git', ['-c', 'user.email=ci@example.com', '-c', 'user.name=ci', ...args], {cwd: repo, encoding: 'utf8'}),
+          cliIn = (args, body) => {
+              const file = join(repo, 'body.md');
+
+              writeFileSync(file, body);
+
+              const result = spawnSync(process.execPath, [CLI_GUARD, '--body-file', file, ...args], {cwd: repo, encoding: 'utf8'});
+
+              return {code: result.status, text: `${result.stdout}${result.stderr}`}
+          };
+
+    scratch.push(repo);
+    mkdirSync(join(repo, 'apps', 'portal'), {recursive: true});
+    writeFileSync(join(repo, 'README.md'), 'init\n');
+    writeFileSync(join(repo, 'apps', 'portal', 'View.mjs'), 'export default 1;\n');
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+
+    // Non-matching diff (AC-4)
+    writeFileSync(join(repo, 'README.md'), 'docs edit\n');
+    git('commit', '-q', '-am', 'docs');
+    assert.equal(cliIn(['--base', 'HEAD~1', '--rendered-paths', '["apps/**"]'], goodBody()).code, 0,
+        'AC-4: non-matching diff passes without pair or cold look');
+
+    // Matching diff
+    writeFileSync(join(repo, 'apps', 'portal', 'View.mjs'), 'export default 2;\n');
+    git('commit', '-q', '-am', 'render edit');
+
+    const refused = cliIn(['--base', 'HEAD~2', '--rendered-paths', '["apps/**"]'], goodBody());
+
+    assert.equal(refused.code, 1, 'AC-1: matching diff without pair fails');
+    assert.ok(refused.text.includes(`First missing: ${BEFORE_AND_AFTER_ANCHOR}`), 'CLI names ## Before and after');
+
+    assert.equal(cliIn(['--base', 'HEAD~2', '--rendered-paths', '["apps/**"]'], validPairAndColdLook).code, 0,
+        'AC-1 + AC-3: matching diff with pair and ## Cold look passes');
+    assert.equal(cliIn(['--base', 'HEAD~2', '--rendered-paths', '["apps/**"]'],
+        goodBody(`${pairPrefix}${COLD_LOOK_NA_ANCHOR} — bugfix only`)).code, 0,
+        'AC-3: matching diff with pair and Cold look: n/a passes');
+    assert.equal(cliIn(['--base', 'HEAD~2', '--rendered-paths', '["apps/**"]'],
+        goodBody(`\n${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences`)).code, 0,
+        'AC-2: matching diff with Zero-paint witness passes');
+
+    // AC-4: empty paths or missing --base leaves renderedSurface=false
+    assert.equal(cliIn(['--base', 'HEAD~2', '--rendered-paths', '[]'], goodBody()).code, 0,
+        'AC-4: empty rendered-paths imposes no rendered-surface requirement');
+    assert.equal(cliIn(['--rendered-paths', '["apps/**"]'], goodBody()).code, 0,
+        'AC-4: --rendered-paths without --base does not fail open or enforce without a diff');
+
+    // Malformed --rendered-paths fails loudly with exit 1
+    for (const badArg of ['not-json', '{"a":1}', '[""]', '[" apps/** "]']) {
+        const badRes = cliIn(['--base', 'HEAD~2', '--rendered-paths', badArg], goodBody());
+
+        assert.equal(badRes.code, 1, `malformed --rendered-paths ${badArg} must exit 1`);
+        assert.ok(badRes.text.includes('check-pr-body:'), `malformed --rendered-paths ${badArg} prints diagnostic`)
+    }
 }
 
 // ── The CLI ships with a bin entry, or consumers cannot invoke it ──────────────────────────────
@@ -538,6 +729,7 @@ VISIBLE_PR_BODY_ANCHORS.concat(INVISIBLE_PR_BODY_ANCHORS).filter(spec => spec.ma
     const pkg = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'));
 
     assert.equal(pkg.bin['neo-agent-skills-pr-body'], './scripts/check-pr-body.mjs');
+    assert.equal(pkg.exports['./pr-body'], './scripts/check-pr-body.mjs', 'package exports must expose ./pr-body');
     assert.ok(pkg.files.includes('scripts/check-pr-body.mjs'), 'the guard must ship in the package');
     assert.ok(pkg.files.includes('scripts/ci-job-count.mjs'), 'and the job counter it imports')
 }
