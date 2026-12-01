@@ -495,25 +495,72 @@ export const ZERO_PAINT_WITNESS_ANCHOR = 'Zero-paint witness:';
 export const COLD_LOOK_NA_ANCHOR = 'Cold look: n/a';
 
 /**
+ * @summary Strips an optional Markdown list bullet, optional `**` emphasis, and `prefix` from one line in linear time.
+ * @param {String} line
+ * @param {String} prefix
+ * @returns {String|null} Text following `prefix`, or `null` when the line does not open with `prefix`.
+ */
+function afterDirectivePrefix(line, prefix) {
+    let rest = line.trim();
+
+    if (rest.startsWith('- ') || rest.startsWith('* ') || rest.startsWith('-\t') || rest.startsWith('*\t')) {
+        rest = rest.slice(1).trimStart()
+    }
+
+    const bold = rest.startsWith('**');
+    if (bold) rest = rest.slice(2);
+    if (!rest.startsWith(prefix)) return null;
+
+    rest = rest.slice(prefix.length);
+    if (bold && rest.startsWith('**')) rest = rest.slice(2);
+
+    return rest
+}
+
+/**
+ * @summary Unwraps one matching CommonMark backtick pair around `text` in linear time.
+ * @param {String} [text='']
+ * @returns {String}
+ */
+function unwrapBackticks(text = '') {
+    const trimmed = text.trim();
+    if (!trimmed.startsWith('`')) return trimmed;
+
+    let ticks = 0;
+    while (ticks < trimmed.length && trimmed[ticks] === '`') ticks++;
+    if (ticks === trimmed.length) return '';
+    if (ticks * 2 > trimmed.length) return trimmed;
+
+    const fence = trimmed.slice(0, ticks);
+    if (!trimmed.endsWith(fence)) return trimmed;
+
+    const inner = trimmed.slice(ticks, trimmed.length - ticks);
+    return inner.includes(fence) ? trimmed : inner.trim()
+}
+
+/**
  * @summary Returns true when a prose line declares a real `Cold look: n/a — <reason>` exemption.
  * @param {String} [line='']
  * @returns {Boolean}
  */
 function isColdLookNaLine(line = '') {
-    const stripped = stripInlineCodeSpans(line);
+    const strippedRest = afterDirectivePrefix(stripInlineCodeSpans(line), COLD_LOOK_NA_ANCHOR);
+    if (strippedRest === null) return false;
 
-    if (!/^\s*(?:[-*]\s+)?(?:\*\*)?Cold look: n\/a(?:\*\*)?\s*[—–-]+/.test(stripped)) return false;
+    const strippedDash = strippedRest.trimStart()[0];
+    if (strippedDash !== '—' && strippedDash !== '–' && strippedDash !== '-') return false;
 
-    const match = line.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Cold look: n\/a(?:\*\*)?\s*[—–-]+\s*(.+?)\s*$/);
-    if (!match) return false;
+    const rawRest = afterDirectivePrefix(line, COLD_LOOK_NA_ANCHOR);
+    if (rawRest === null) return false;
 
-    let reason = match[1].trim();
-    const backticks = reason.match(/^(`+)([\s\S]*)\1$/);
-
-    if (backticks && !backticks[2].includes(backticks[1])) {
-        reason = backticks[2].trim()
+    const trimmed = rawRest.trimStart();
+    let dashEnd = 0;
+    while (dashEnd < trimmed.length && (trimmed[dashEnd] === '—' || trimmed[dashEnd] === '–' || trimmed[dashEnd] === '-')) {
+        dashEnd++
     }
+    if (dashEnd === 0) return false;
 
+    const reason = unwrapBackticks(trimmed.slice(dashEnd));
     return Boolean(reason) && !reason.startsWith('<')
 }
 
@@ -566,26 +613,53 @@ export function matchesRenderedPaths(changedFiles = [], patterns = []) {
 }
 
 /**
+ * @summary Extracts the text before a trailing `— 0 differences` witness marker in linear time.
+ * @param {String} text
+ * @returns {String|null} Trimmed text before the dash separator, or `null` when the suffix is absent.
+ */
+function textBeforeZeroDiffSuffix(text) {
+    let body = text.trimEnd();
+    if (body.endsWith('.')) body = body.slice(0, -1).trimEnd();
+    if (!body.endsWith('0 differences')) return null;
+
+    const idx = body.length - '0 differences'.length;
+    if (idx === 0) return null;
+
+    const beforeZero = body[idx - 1];
+    if (beforeZero !== ' ' && beforeZero !== '\t' && beforeZero !== '—' && beforeZero !== '–' && beforeZero !== '-') {
+        return null
+    }
+
+    body = body.slice(0, idx).trimEnd();
+
+    let dashStart = body.length;
+    while (dashStart > 0 && (body[dashStart - 1] === '—' || body[dashStart - 1] === '–' || body[dashStart - 1] === '-')) {
+        dashStart--
+    }
+    if (dashStart === body.length) return null;
+
+    const beforeDash = body.slice(0, dashStart);
+    if (!beforeDash.endsWith(' ') && !beforeDash.endsWith('\t')) return null;
+
+    return beforeDash.trim()
+}
+
+/**
  * @summary Returns true when a prose line declares a real `Zero-paint witness: <command> — 0 differences` waiver.
  * @param {String} [line='']
  * @returns {Boolean}
  */
 function isZeroPaintWitnessLine(line = '') {
-    const stripped = stripInlineCodeSpans(line);
+    const strippedRest = afterDirectivePrefix(stripInlineCodeSpans(line), ZERO_PAINT_WITNESS_ANCHOR);
+    if (strippedRest === null || textBeforeZeroDiffSuffix(strippedRest) === null) return false;
 
-    if (!/^\s*(?:[-*]\s+)?(?:\*\*)?Zero-paint witness:(?:\*\*)?(?:\s|$)/.test(stripped)) return false;
-    if (!/\s+[—–-]+\s*0 differences\.?\s*$/.test(stripped)) return false;
+    const rawRest = afterDirectivePrefix(line, ZERO_PAINT_WITNESS_ANCHOR);
+    if (rawRest === null) return false;
 
-    const match = line.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Zero-paint witness:(?:\*\*)?\s*(.+?)\s+[—–-]+\s*0 differences\.?\s*$/);
-    if (!match) return false;
+    const rawCommand = textBeforeZeroDiffSuffix(rawRest);
+    if (!rawCommand) return false;
 
-    let command = match[1].trim();
-    const backticks = command.match(/^(`+)([\s\S]*)\1$/);
-
-    if (backticks && !backticks[2].includes(backticks[1])) {
-        command = backticks[2].trim()
-    }
-
+    const command = unwrapBackticks(rawCommand);
     return Boolean(command) && !command.startsWith('<')
 }
 
