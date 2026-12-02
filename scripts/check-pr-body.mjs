@@ -664,27 +664,53 @@ function isZeroPaintWitnessLine(line = '') {
 }
 
 /**
- * @summary Removes HTML comments (`<!-- ... -->`, single-line, multi-line, or unterminated) from prose lines in linear time.
+ * @summary Projects raw Markdown to visible prose lines in a single linear pass, tracking code fences, indented
+ * code blocks, and HTML comments together so a fence marker inside an HTML comment cannot swallow visible prose
+ * that follows and a `<!--` inside a code fence cannot open a comment.
  *
- * Operates on `markdownContentLines(body)` (already outside fenced and indented code blocks) and preserves
- * inline code spans so a literal `` `<!--` `` in prose never opens a comment. When a line begins with `<!--`
- * (CommonMark HTML block type 2), trailing text after `-->` on that line is not a Markdown heading either,
- * while inline trailing comments after visible content (e.g. `![after](url) <!-- note -->`) leave the visible
- * prefix intact.
- * @param {String[]} lines
+ * Inline code spans are preserved intact so a literal `` `<!--` `` never opens a comment. Leading `<!--` lines
+ * (up to 3 spaces indent) follow CommonMark §4.6 HTML block type 2, while inline trailing comments after visible
+ * content (e.g. `![after](url) <!-- note -->`) retain the visible text outside the comment.
+ * @param {String} [body='']
  * @returns {String[]}
  */
-function stripHtmlComments(lines) {
-    const out = [];
-    let inComment = false;
+function visibleMarkdownLines(body = '') {
+    const lines = String(body).split('\n'),
+          out   = [];
+
+    let fence       = null,
+        inComment   = false,
+        inHtmlBlock = false;
 
     for (const line of lines) {
-        if (!inComment && /^ {0,3}<!--/.test(line)) {
-            if (!line.includes('-->', line.indexOf('<!--') + 4)) {
-                inComment = true
+        if (fence) {
+            const opener = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
+            continue
+        }
+
+        if (inComment && inHtmlBlock) {
+            if (line.includes('-->')) {
+                inComment   = false;
+                inHtmlBlock = false
             }
             out.push('');
             continue
+        }
+
+        if (!inComment) {
+            const opener = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (opener) { fence = opener[1]; continue }
+            if (/^(?: {4,}|\t)/.test(line)) continue;
+
+            if (/^ {0,3}<!--/.test(line)) {
+                if (!line.includes('-->', line.indexOf('<!--') + 4)) {
+                    inComment   = true;
+                    inHtmlBlock = true
+                }
+                out.push('');
+                continue
+            }
         }
 
         let result = '',
@@ -737,7 +763,8 @@ function stripHtmlComments(lines) {
             }
 
             if (line.startsWith('<!--', pos)) {
-                inComment = true;
+                inComment   = true;
+                inHtmlBlock = false;
                 pos += 4;
                 continue
             }
@@ -765,7 +792,7 @@ function stripHtmlComments(lines) {
 export function findRenderedSurfaceViolations(body = '', {renderedSurface = true} = {}) {
     if (!renderedSurface) return [];
 
-    const lines = stripHtmlComments(markdownContentLines(body));
+    const lines = visibleMarkdownLines(body);
 
     if (lines.some(isZeroPaintWitnessLine)) return [];
 

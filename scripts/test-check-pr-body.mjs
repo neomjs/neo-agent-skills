@@ -674,6 +674,36 @@ VISIBLE_PR_BODY_ANCHORS.concat(INVISIBLE_PR_BODY_ANCHORS).filter(spec => spec.ma
     assert.deepEqual(findRenderedSurfaceViolations(visibleWithTrailingComment), [],
         'visible frame pair with trailing HTML comments still passes');
 
+    const visibleAfterCommentContainingFence = goodBody([
+        '',
+        '<!--',
+        '```',
+        '-->',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `![before](${baseImg})`,
+        `![after](${headImg})`,
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 9/10.'
+    ].join('\n'));
+    assert.deepEqual(findRenderedSurfaceViolations(visibleAfterCommentContainingFence), [],
+        'a standalone fence marker inside an HTML comment must not swallow visible evidence that follows');
+
+    const visibleAfterFenceContainingCommentOpen = goodBody([
+        '',
+        '```html',
+        '<!-- literal comment inside code fence',
+        '```',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `![before](${baseImg})`,
+        `![after](${headImg})`,
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 9/10.'
+    ].join('\n'));
+    assert.deepEqual(findRenderedSurfaceViolations(visibleAfterFenceContainingCommentOpen), [],
+        'a comment opener inside a fenced code block must not swallow visible evidence that follows');
+
     // AC-2: Zero-paint witness waives BOTH ## Before and after and ## Cold look
     for (const witness of [
         `${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences`,
