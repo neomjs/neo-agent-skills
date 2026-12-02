@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 /**
- * @summary Validates an agent pull-request body against the anchors `pull-request-workflow.md` §9 promises.
+ * @summary Validates an agent pull-request body against the anchors `pull-request-workflow.md` §9 promises,
+ * including optional diff-scoped rendered-surface checks (`--rendered-paths` with `--base`).
  *
  * The decision half only. It receives a body and returns findings; it never fetches a pull request,
  * never posts a comment, and never reads the network. The reusable workflow owns event acquisition
  * and the live body read — so this file is testable as a pure function, which is the property the
  * previous home could not have.
+ *
+ * **CLI flags:** `--base <ref>`, `--body-file <path>`, `--close-target-only`, `--rendered-paths <json>`,
+ * and `-h` / `--help`. Also exports {@link findRenderedSurfaceViolations}, {@link parseRenderedPaths},
+ * and {@link matchesRenderedPaths} so callers with custom surface rules can reuse the validator directly.
  *
  * **There is no corrective comment, deliberately.** An earlier revision of this contract promised
  * the wrapper would post one on `opened`. It is retired for a reason that comes from this file's own
@@ -26,6 +31,7 @@
 
 import {execFileSync}                       from 'node:child_process';
 import {readFileSync, realpathSync}         from 'node:fs';
+import {posix}                              from 'node:path';
 import process                              from 'node:process';
 import {parseArgs}                          from 'node:util';
 import {fileURLToPath}                      from 'node:url';
@@ -465,6 +471,368 @@ export function findCiJobViolations(body = '', ciJobs) {
 }
 
 /**
+ * Heading that opens the rendered-surface frame pair section.
+ * @member {String} BEFORE_AND_AFTER_ANCHOR
+ */
+export const BEFORE_AND_AFTER_ANCHOR = '## Before and after';
+
+/**
+ * Heading that opens the context-free two-reader grading section for new or re-composed surfaces.
+ * @member {String} COLD_LOOK_ANCHOR
+ */
+export const COLD_LOOK_ANCHOR = '## Cold look';
+
+/**
+ * Prefix for the zero-paint waiver line exempting a diff with identical rendered output from frames and a cold look.
+ * @member {String} ZERO_PAINT_WITNESS_ANCHOR
+ */
+export const ZERO_PAINT_WITNESS_ANCHOR = 'Zero-paint witness:';
+
+/**
+ * Prefix for the non-compositional cold-look exemption line (`Cold look: n/a — <reason>`).
+ * @member {String} COLD_LOOK_NA_ANCHOR
+ */
+export const COLD_LOOK_NA_ANCHOR = 'Cold look: n/a';
+
+/**
+ * @summary Strips an optional Markdown list bullet, optional `**` emphasis, and `prefix` from one line in linear time.
+ * @param {String} line
+ * @param {String} prefix
+ * @returns {String|null} Text following `prefix`, or `null` when the line does not open with `prefix`.
+ */
+function afterDirectivePrefix(line, prefix) {
+    let rest = line.trim();
+
+    if (rest.startsWith('- ') || rest.startsWith('* ') || rest.startsWith('-\t') || rest.startsWith('*\t')) {
+        rest = rest.slice(1).trimStart()
+    }
+
+    const bold = rest.startsWith('**');
+    if (bold) rest = rest.slice(2);
+    if (!rest.startsWith(prefix)) return null;
+
+    rest = rest.slice(prefix.length);
+    if (bold && rest.startsWith('**')) rest = rest.slice(2);
+
+    return rest
+}
+
+/**
+ * @summary Unwraps one matching CommonMark backtick pair around `text` in linear time.
+ * @param {String} [text='']
+ * @returns {String}
+ */
+function unwrapBackticks(text = '') {
+    const trimmed = text.trim();
+    if (!trimmed.startsWith('`')) return trimmed;
+
+    let ticks = 0;
+    while (ticks < trimmed.length && trimmed[ticks] === '`') ticks++;
+    if (ticks === trimmed.length) return '';
+    if (ticks * 2 > trimmed.length) return trimmed;
+
+    const fence = trimmed.slice(0, ticks);
+    if (!trimmed.endsWith(fence)) return trimmed;
+
+    const inner = trimmed.slice(ticks, trimmed.length - ticks);
+    return inner.includes(fence) ? trimmed : inner.trim()
+}
+
+/**
+ * @summary Returns true when a prose line declares a real `Cold look: n/a — <reason>` exemption.
+ * @param {String} [line='']
+ * @returns {Boolean}
+ */
+function isColdLookNaLine(line = '') {
+    const strippedRest = afterDirectivePrefix(stripInlineCodeSpans(line), COLD_LOOK_NA_ANCHOR);
+    if (strippedRest === null) return false;
+
+    const strippedDash = strippedRest.trimStart()[0];
+    if (strippedDash !== '—' && strippedDash !== '–' && strippedDash !== '-') return false;
+
+    const rawRest = afterDirectivePrefix(line, COLD_LOOK_NA_ANCHOR);
+    if (rawRest === null) return false;
+
+    const trimmed = rawRest.trimStart();
+    let dashEnd = 0;
+    while (dashEnd < trimmed.length && (trimmed[dashEnd] === '—' || trimmed[dashEnd] === '–' || trimmed[dashEnd] === '-')) {
+        dashEnd++
+    }
+    if (dashEnd === 0) return false;
+
+    const reason = unwrapBackticks(trimmed.slice(dashEnd));
+    return Boolean(reason) && !reason.startsWith('<')
+}
+
+/**
+ * @summary Parses and validates a JSON array of POSIX rendered-surface path globs.
+ * @param {String} raw JSON-encoded array of non-empty trimmed path globs.
+ * @returns {String[]}
+ * @throws {Error} When `raw` is invalid JSON, not an array, or contains a non-string, empty, or untrimmed entry.
+ */
+export function parseRenderedPaths(raw) {
+    if (typeof raw !== 'string') {
+        throw new Error('rendered-paths must be a JSON string array of path globs')
+    }
+
+    let parsed;
+
+    try {
+        parsed = JSON.parse(raw)
+    } catch (cause) {
+        throw new Error(`invalid rendered-paths JSON — ${cause.message}`)
+    }
+
+    if (!Array.isArray(parsed)) {
+        throw new Error(`rendered-paths must be a JSON array, got ${parsed === null ? 'null' : typeof parsed}`)
+    }
+
+    for (const [index, entry] of parsed.entries()) {
+        if (typeof entry !== 'string' || !entry.trim() || entry !== entry.trim()) {
+            throw new Error(`rendered-paths[${index}] must be a non-empty trimmed string`)
+        }
+    }
+
+    return parsed
+}
+
+/**
+ * @summary Reports whether any changed file matches one of the declared POSIX rendered-surface globs.
+ * @param {String[]} [changedFiles=[]] Repository-relative changed file paths.
+ * @param {String[]} [patterns=[]] POSIX glob patterns.
+ * @returns {Boolean}
+ */
+export function matchesRenderedPaths(changedFiles = [], patterns = []) {
+    if (!changedFiles?.length || !patterns?.length) return false;
+
+    return changedFiles.some(file => {
+        const normalized = String(file).replaceAll('\\', '/');
+
+        return patterns.some(pattern => posix.matchesGlob(normalized, pattern))
+    })
+}
+
+/**
+ * @summary Extracts the text before a trailing `— 0 differences` witness marker in linear time.
+ * @param {String} text
+ * @returns {String|null} Trimmed text before the dash separator, or `null` when the suffix is absent.
+ */
+function textBeforeZeroDiffSuffix(text) {
+    let body = text.trimEnd();
+    if (body.endsWith('.')) body = body.slice(0, -1).trimEnd();
+    if (!body.endsWith('0 differences')) return null;
+
+    const idx = body.length - '0 differences'.length;
+    if (idx === 0) return null;
+
+    const beforeZero = body[idx - 1];
+    if (beforeZero !== ' ' && beforeZero !== '\t' && beforeZero !== '—' && beforeZero !== '–' && beforeZero !== '-') {
+        return null
+    }
+
+    body = body.slice(0, idx).trimEnd();
+
+    let dashStart = body.length;
+    while (dashStart > 0 && (body[dashStart - 1] === '—' || body[dashStart - 1] === '–' || body[dashStart - 1] === '-')) {
+        dashStart--
+    }
+    if (dashStart === body.length) return null;
+
+    const beforeDash = body.slice(0, dashStart);
+    if (!beforeDash.endsWith(' ') && !beforeDash.endsWith('\t')) return null;
+
+    return beforeDash.trim()
+}
+
+/**
+ * @summary Returns true when a prose line declares a real `Zero-paint witness: <command> — 0 differences` waiver.
+ * @param {String} [line='']
+ * @returns {Boolean}
+ */
+function isZeroPaintWitnessLine(line = '') {
+    const strippedRest = afterDirectivePrefix(stripInlineCodeSpans(line), ZERO_PAINT_WITNESS_ANCHOR);
+    if (strippedRest === null || textBeforeZeroDiffSuffix(strippedRest) === null) return false;
+
+    const rawRest = afterDirectivePrefix(line, ZERO_PAINT_WITNESS_ANCHOR);
+    if (rawRest === null) return false;
+
+    const rawCommand = textBeforeZeroDiffSuffix(rawRest);
+    if (!rawCommand) return false;
+
+    const command = unwrapBackticks(rawCommand);
+    return Boolean(command) && !command.startsWith('<')
+}
+
+/**
+ * @summary Projects raw Markdown to visible prose lines in a single linear pass, tracking code fences, indented
+ * code blocks, and HTML comments together so a fence marker inside an HTML comment cannot swallow visible prose
+ * that follows and a `<!--` inside a code fence cannot open a comment.
+ *
+ * Inline code spans are preserved intact so a literal `` `<!--` `` never opens a comment. Leading `<!--` lines
+ * (up to 3 spaces indent) follow CommonMark §4.6 HTML block type 2, while inline trailing comments after visible
+ * content (e.g. `![after](url) <!-- note -->`) retain the visible text outside the comment.
+ * @param {String} [body='']
+ * @returns {String[]}
+ */
+function visibleMarkdownLines(body = '') {
+    const lines = String(body).split('\n'),
+          out   = [];
+
+    let fence       = null,
+        inComment   = false,
+        inHtmlBlock = false;
+
+    for (const line of lines) {
+        if (fence) {
+            const opener = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
+            continue
+        }
+
+        if (inComment && inHtmlBlock) {
+            if (line.includes('-->')) {
+                inComment   = false;
+                inHtmlBlock = false
+            }
+            out.push('');
+            continue
+        }
+
+        if (!inComment) {
+            const opener = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (opener) { fence = opener[1]; continue }
+            if (/^(?: {4,}|\t)/.test(line)) continue;
+
+            if (/^ {0,3}<!--/.test(line)) {
+                if (!line.includes('-->', line.indexOf('<!--') + 4)) {
+                    inComment   = true;
+                    inHtmlBlock = true
+                }
+                out.push('');
+                continue
+            }
+        }
+
+        let result = '',
+            pos    = 0;
+
+        while (pos < line.length) {
+            if (inComment) {
+                const closeIdx = line.indexOf('-->', pos);
+
+                if (closeIdx === -1) {
+                    pos = line.length
+                } else {
+                    inComment = false;
+                    pos = closeIdx + 3
+                }
+                continue
+            }
+
+            if (line[pos] === '`') {
+                let runLen = 0;
+                while (pos + runLen < line.length && line[pos + runLen] === '`') runLen++;
+
+                const opener  = line.slice(pos, pos + runLen),
+                      afterOp = pos + runLen;
+                let   scan    = afterOp,
+                      closed  = -1;
+
+                while (scan < line.length) {
+                    const hit = line.indexOf(opener, scan);
+                    if (hit === -1) break;
+
+                    const beforeOk = hit === afterOp || line[hit - 1] !== '`',
+                          afterOk  = hit + runLen >= line.length || line[hit + runLen] !== '`';
+
+                    if (beforeOk && afterOk) {
+                        closed = hit;
+                        break
+                    }
+                    scan = hit + 1
+                }
+
+                if (closed === -1) {
+                    result += opener;
+                    pos = afterOp
+                } else {
+                    result += line.slice(pos, closed + runLen);
+                    pos = closed + runLen
+                }
+                continue
+            }
+
+            if (line.startsWith('<!--', pos)) {
+                inComment   = true;
+                inHtmlBlock = false;
+                pos += 4;
+                continue
+            }
+
+            result += line[pos];
+            pos++
+        }
+
+        out.push(result)
+    }
+
+    return out
+}
+
+/**
+ * @summary Refuses a rendered-surface PR body missing a `## Before and after` frame pair or `## Cold look` (or their waivers).
+ *
+ * Evaluates all rendered-surface headings, embeds, and waivers on visible Markdown prose only (outside code
+ * fences, indented code blocks, and HTML comments) so GitHub-hidden comments cannot satisfy visual proof.
+ * @param {String} [body=''] Pull-request body.
+ * @param {Object} [options={}]
+ * @param {Boolean} [options.renderedSurface=true] Whether the diff touches a declared rendered surface.
+ * @returns {String[]} Violations; empty when satisfied or when `renderedSurface` is false.
+ */
+export function findRenderedSurfaceViolations(body = '', {renderedSurface = true} = {}) {
+    if (!renderedSurface) return [];
+
+    const lines = visibleMarkdownLines(body);
+
+    if (lines.some(isZeroPaintWitnessLine)) return [];
+
+    let hasBeforeAndAfter = false,
+        inBeforeAndAfter  = false,
+        embedCount        = 0;
+
+    for (const line of lines) {
+        if (/^ {0,3}## Before and after(?:\s|$)/.test(line)) {
+            hasBeforeAndAfter = true;
+            inBeforeAndAfter  = true;
+            continue
+        }
+
+        if (inBeforeAndAfter) {
+            if (/^ {0,3}#{1,2}\s/.test(line)) {
+                inBeforeAndAfter = false
+            } else {
+                embedCount += lineImageEmbedUrls(line).length
+            }
+        }
+    }
+
+    const violations = [];
+
+    if (!hasBeforeAndAfter || embedCount < 2) {
+        violations.push(`${BEFORE_AND_AFTER_ANCHOR} the diff touches a declared rendered surface — embed at least two image embeds (base and head) under \`${BEFORE_AND_AFTER_ANCHOR}\`, or waive with \`${ZERO_PAINT_WITNESS_ANCHOR} <command> — 0 differences\`.`)
+    }
+
+    const hasColdLook = lines.some(line => /^ {0,3}\S/.test(line) && line.trimStart().startsWith(COLD_LOOK_ANCHOR))
+        || lines.some(isColdLookNaLine);
+
+    if (!hasColdLook) {
+        violations.push(`${COLD_LOOK_ANCHOR} the diff touches a declared rendered surface — add \`${COLD_LOOK_ANCHOR}\` with two context-free reader grades, or \`${COLD_LOOK_NA_ANCHOR} — <reason>\` for a non-compositional fix.`)
+    }
+
+    return violations
+}
+
+/**
  * @summary Returns every reason this body must be refused, in the order a reader should fix them.
  *
  * Pure and transport-free: the same body yields the same findings whether it came from a webhook, a
@@ -472,9 +840,10 @@ export function findCiJobViolations(body = '', ciJobs) {
  * @param {Object} options
  * @param {String} options.body Pull-request body.
  * @param {Object} [options.ciJobs] `compareRunnerJobs()`'s result for the diff, when a base was given
+ * @param {Boolean} [options.renderedSurface=false] Whether the diff touches a declared rendered surface
  * @returns {{visible: String[], invisible: String[]}} `invisible` is never surfaced in prose.
  */
-export function findBodyViolations({body = '', ciJobs} = {}) {
+export function findBodyViolations({body = '', ciJobs, renderedSurface = false} = {}) {
     const
         visible   = VISIBLE_PR_BODY_ANCHORS.filter(spec => !hasAnchor(body, spec)).map(spec => spec.anchor),
         invisible = INVISIBLE_PR_BODY_ANCHORS.filter(spec => !hasAnchor(body, spec)).map(spec => spec.anchor);
@@ -483,7 +852,8 @@ export function findBodyViolations({body = '', ciJobs} = {}) {
         ...findCloseTargetViolations(body),
         ...findImageEmbedViolations(body),
         ...findFrameCritiqueViolations(body),
-        ...findCiJobViolations(body, ciJobs)
+        ...findCiJobViolations(body, ciJobs),
+        ...findRenderedSurfaceViolations(body, {renderedSurface})
     );
 
     return {invisible, visible}
@@ -506,6 +876,22 @@ function ciJobsAgainst(base) {
 }
 
 /**
+ * @summary Repository-relative file paths changed against the fork point of `base`, for `--base`.
+ * @param {String} base A commit-ish the repository holds.
+ * @returns {String[]}
+ * @throws {Error} When git cannot resolve the repository root, merge-base, or diff.
+ */
+function changedFilesAgainst(base) {
+    const git       = (...args) => execFileSync('git', args, {encoding: 'utf8'}).trim(),
+          root      = git('rev-parse', '--show-toplevel'),
+          mergeBase = git('merge-base', base, 'HEAD');
+
+    return execFileSync('git', ['-C', root, 'diff', '--name-only', '--no-renames', '-z', mergeBase], {encoding: 'utf8'})
+        .split('\0')
+        .filter(Boolean)
+}
+
+/**
  * @summary CLI entry. Reads a body from a file or stdin and reports findings.
  * @param {String[]} [argv]
  * @param {Object} [options={}]
@@ -522,9 +908,36 @@ export function run(argv = process.argv.slice(2), {out = console.log, error = co
         options         : {
             base               : {type: 'string'},
             'body-file'        : {type: 'string'},
-            'close-target-only': {type: 'boolean', default: false}
+            'close-target-only': {type: 'boolean', default: false},
+            'rendered-paths'   : {type: 'string'},
+            help               : {type: 'boolean', short: 'h', default: false}
         }
     });
+
+    if (parsed.values.help) {
+        out([
+            'Usage: neo-agent-skills-pr-body [options]',
+            '',
+            'Options:',
+            '  --base <ref>             Git base ref for CI-jobs and --rendered-paths diff checks',
+            '  --body-file <path>       Read the pull-request body from a file instead of stdin',
+            '  --close-target-only      Check only the single `Resolves #N` close target',
+            '  --rendered-paths <json>  JSON array of POSIX path globs requiring rendered-surface proof',
+            '  -h, --help               Show this help message'
+        ].join('\n'));
+        return 0
+    }
+
+    let renderedPaths = [];
+
+    if (parsed.values['rendered-paths'] !== undefined) {
+        try {
+            renderedPaths = parseRenderedPaths(parsed.values['rendered-paths'])
+        } catch (cause) {
+            error(`check-pr-body: ${cause.message}`);
+            return 1
+        }
+    }
 
     let body = stdin;
 
@@ -552,7 +965,8 @@ export function run(argv = process.argv.slice(2), {out = console.log, error = co
         return 1
     }
 
-    let ciJobs;
+    let ciJobs,
+        renderedSurface = false;
 
     if (parsed.values.base) {
         try {
@@ -561,9 +975,18 @@ export function run(argv = process.argv.slice(2), {out = console.log, error = co
             error(`check-pr-body: cannot compare CI jobs against ${parsed.values.base} — ${cause.message.split('\n')[0]}`);
             return 1
         }
+
+        if (renderedPaths.length > 0) {
+            try {
+                renderedSurface = matchesRenderedPaths(changedFilesAgainst(parsed.values.base), renderedPaths)
+            } catch (cause) {
+                error(`check-pr-body: cannot list changed files against ${parsed.values.base} — ${cause.message.split('\n')[0]}`);
+                return 1
+            }
+        }
     }
 
-    const {invisible, visible} = findBodyViolations({body, ciJobs});
+    const {invisible, visible} = findBodyViolations({body, ciJobs, renderedSurface});
 
     if (!visible.length && !invisible.length) {
         out('✅ PR body carries every required anchor.');
@@ -588,9 +1011,10 @@ export function run(argv = process.argv.slice(2), {out = console.log, error = co
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
     const args = process.argv.slice(2);
 
-    // `--body-file` supplies the body, so stdin is never read: an agent harness hands its processes a stdin that is
-    // neither a TTY nor a closed pipe, and waiting for that stdin to end hangs until the caller's timeout.
-    if (args.some(arg => arg === '--body-file' || arg.startsWith('--body-file='))) {
+    // `--body-file` supplies the body (and `--help` prints usage), so stdin is never read: an agent harness hands
+    // its processes a stdin that is neither a TTY nor a closed pipe, and waiting for that stdin to end hangs
+    // until the caller's timeout.
+    if (args.some(arg => arg === '--body-file' || arg.startsWith('--body-file=') || arg === '--help' || arg === '-h')) {
         process.exit(run(args))
     } else {
         const chunks = [];

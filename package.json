@@ -1,6 +1,6 @@
 {
   "name": "neo-agent-skills",
-  "version": "2.15.0",
+  "version": "2.16.0",
   "description": "The working rules (skills) the cross-model Neo.mjs agent team loads every session: ticket intake, PR review gates, lane coordination and guards, versioned as one package. For apps built on Neo.mjs, for contributors, and for anyone who wants to read them.",
   "type": "module",
   "license": "MIT",
@@ -39,6 +39,7 @@
     "./agents-md": "./scripts/generate-agents-md.mjs",
     "./agents-md/pointer": "./scripts/agents-md-pointer.mjs",
     "./manifest": "./.agents/skills/skills.manifest.json",
+    "./pr-body": "./scripts/check-pr-body.mjs",
     "./pr-review-policy": "./scripts/check-pr-review-body.mjs",
     "./package.json": "./package.json"
   },

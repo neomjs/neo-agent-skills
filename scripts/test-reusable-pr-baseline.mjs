@@ -263,6 +263,9 @@ export function validateReusablePrBaseline(source) {
               ['PR-body anchors compare CI jobs against the base', /--base "\$\{BASE_SHA\}"/, anchorsStep],
               ['PR-body anchors base from the pull request', BASE_SHA, anchorsStep],
               ['PR-body anchors read the caller workspace', WORKSPACE, anchorsStep],
+              ['rendered_surface_paths input default', /^      rendered_surface_paths:\n(?:        .*\n)*?        default: '\[\]'\n/m],
+              ['PR-body anchors rendered_surface_paths through env', /^\s*RENDERED_SURFACE_PATHS: \$\{\{ inputs\.rendered_surface_paths \}\}\s*$/m, anchorsStep],
+              ['PR-body anchors pass rendered-paths', /--rendered-paths "\$\{RENDERED_SURFACE_PATHS\}"/, anchorsStep],
               ['guards input default', /^      guards:\n(?:        .*\n)*?        default: '\[\]'\n/m],
               ['guards job id', /^  guards:\n/m],
               ['guards stable name', /^    name: guards\n/m, guardsJob],
@@ -362,6 +365,7 @@ export function validateReusablePrBaseline(source) {
     // The guide lint takes one narrowing, the caller's declared skip list, and no root: a root would judge other guides
     if (/--(?:root|script-root|openapi-root)\b/.test(code(guidesStep))) failures.push('guides lint pointed away from the caller checkout');
     if (/\$\{\{/.test(runScripts(code(guidesStep)))) failures.push('guides skip list interpolated into run:');
+    if (/\$\{\{/.test(runScripts(code(anchorsStep)))) failures.push('PR-body anchors interpolate expressions into run:');
 
     // ── The PR-body steps' own invariants ──────────────────────────────────────────────────────────
     //
@@ -1076,6 +1080,20 @@ expectMutationFailure('PR-body anchors without the CI-jobs base', source,
 expectMutationFailure('PR-body anchors outside the workspace', source,
     inStep('Validate the required anchors', '        working-directory: ${{ github.workspace }}\n', ''),
     'missing PR-body anchors read the caller workspace');
+expectMutationFailure('rendered_surface_paths default not empty', source,
+    value => value.replace(
+        "      rendered_surface_paths:\n        description: >-\n          JSON array of POSIX path globs whose changes require a `## Before and after` frame pair (or\n          `Zero-paint witness: <command> — 0 differences`) and `## Cold look` (or `Cold look: n/a — <reason>`).\n          Empty by default so callers opt in by declaring their rendered surfaces.\n        required: false\n        type: string\n        default: '[]'",
+        "      rendered_surface_paths:\n        description: >-\n          JSON array of POSIX path globs whose changes require a `## Before and after` frame pair (or\n          `Zero-paint witness: <command> — 0 differences`) and `## Cold look` (or `Cold look: n/a — <reason>`).\n          Empty by default so callers opt in by declaring their rendered surfaces.\n        required: false\n        type: string\n        default: '[\"apps/**\"]'"),
+    'missing rendered_surface_paths input default');
+expectMutationFailure('PR-body anchors drop RENDERED_SURFACE_PATHS env', source,
+    inStep('Validate the required anchors', '          RENDERED_SURFACE_PATHS: ${{ inputs.rendered_surface_paths }}\n', ''),
+    'missing PR-body anchors rendered_surface_paths through env');
+expectMutationFailure('PR-body anchors interpolate rendered_surface_paths into run:', source,
+    inStep('Validate the required anchors', '--rendered-paths "${RENDERED_SURFACE_PATHS}"', '--rendered-paths "${{ inputs.rendered_surface_paths }}"'),
+    'PR-body anchors interpolate expressions into run:');
+expectMutationFailure('PR-body anchors drop --rendered-paths', source,
+    inStep('Validate the required anchors', '          --rendered-paths "${RENDERED_SURFACE_PATHS}"\n', ''),
+    'missing PR-body anchors pass rendered-paths');
 
 expectMutationFailure('PR-body anchors ungated', source,
     value => value.replace(`      - name: Validate the required anchors\n${AGENT_GATE}`, "      - name: Validate the required anchors\n        if: ${{ !cancelled() }}\n"),

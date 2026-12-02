@@ -9,13 +9,12 @@ operator read the tab at 5 of 10 beside the released list: nothing had compared 
 
 ## The gate (Required-Action tier)
 
-1. **The whole surface, as a pair.** The body embeds the page, tab or frame a visitor sees as
-   released (base) and as changed (head), never a crop of the changed part, in a form the PR-body
-   check accepts (a `raw.githubusercontent.com` embed 404s in a private repository). A missing pair
-   or cold look is no verdict: drop your own seat (`manage_pr_reviewers`) and DM the author 1:1
-   what is missing; a plain comment keeps you the holder and never wakes them. For an outside
-   contributor the reviewer captures it. Read the body's
-   `Frame critique:` line against the frames: a defect a frame shows that it leaves out is a finding.
+1. **The whole surface, as a pair.** Where the caller declares surfaces (`rendered_surface_paths`
+   or `check-pr-body`'s export), CI enforces `## Before and after` (or `Zero-paint witness: <cmd> — 0 differences`)
+   and `## Cold look` (or `Cold look: n/a — <reason>`). Elsewhere, missing proof gets no verdict:
+   drop your seat (`manage_pr_reviewers`) and DM the author 1:1 (a comment never wakes them).
+   Outside PRs stay reviewer-captured. Reviewers still check full surfaces (never crops) and read
+   `Frame critique:` against them: an omitted visible defect is a finding.
 2. **Geometry before taste.** Record the header's height against the viewport, `scrollTop` when a
    disclosure first opens, summary against detail font size, and clipped children, with
    `npm run geometry-probe` where the repository ships it, otherwise Neural Link `get_dom_rect`
@@ -29,5 +28,5 @@ operator read the tab at 5 of 10 beside the released list: nothing had compared 
 
 ## Retirement trigger
 
-Item 1 retires when the shared PR-body check requires the pair on a rendered-surface diff. Items
-2 to 4 stay reviewer discipline.
+Item 1's pair gate runs in the shared PR-body check where callers declare surfaces; the drop-seat
+fallback retires per caller as each declares them. Items 2 to 4 stay reviewer discipline.

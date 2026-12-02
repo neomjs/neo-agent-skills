@@ -103,6 +103,14 @@ on:
         required: false
         type: string
         default: '[]'
+      rendered_surface_paths:
+        description: >-
+          JSON array of POSIX path globs whose changes require a `## Before and after` frame pair (or
+          `Zero-paint witness: <command> — 0 differences`) and `## Cold look` (or `Cold look: n/a — <reason>`).
+          Empty by default so callers opt in by declaring their rendered surfaces.
+        required: false
+        type: string
+        default: '[]'
 
 jobs:
   pr-baseline:
@@ -393,20 +401,23 @@ jobs:
           echo "${AUTHOR_LOGIN} is a GitHub App, whose pull request resolves no ticket,
           so its close target is not judged."
 
-      # `--base` adds one rule: a diff whose workflows start more runner jobs than the base needs a `CI jobs:` line
-      # saying why they cannot join an existing job (20 runner slots across the org). The guard reads the
-      # checked-out workflows as data and runs none of them, so it needs the workspace as its root.
+      # `--base` adds two diff-scoped rules: a diff starting more runner jobs needs a `CI jobs:` line (20 runner
+      # slots across the org), and a diff matching `rendered_surface_paths` needs a `## Before and after` pair
+      # (or `Zero-paint witness:`) and `## Cold look` (or `Cold look: n/a`). The guard reads workflows and paths as
+      # data and runs none of them, so it needs the workspace as its root.
       - name: Validate the required anchors
         if: ${{ !cancelled() && (startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai')) }}
         working-directory: ${{ github.workspace }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BODY_FILE: ${{ runner.temp }}/pr-body.md
+          RENDERED_SURFACE_PATHS: ${{ inputs.rendered_surface_paths }}
           SKILLS_ROOT: ${{ runner.temp }}/neo-agent-skills-guards
         run: >-
           "${SKILLS_ROOT}/node_modules/.bin/neo-agent-skills-pr-body"
           --base "${BASE_SHA}"
           --body-file "${BODY_FILE}"
+          --rendered-paths "${RENDERED_SURFACE_PATHS}"
 
   skills-materialized:
     name: Skills materialized
