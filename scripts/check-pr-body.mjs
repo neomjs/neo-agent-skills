@@ -664,7 +664,99 @@ function isZeroPaintWitnessLine(line = '') {
 }
 
 /**
+ * @summary Removes HTML comments (`<!-- ... -->`, single-line, multi-line, or unterminated) from prose lines in linear time.
+ *
+ * Operates on `markdownContentLines(body)` (already outside fenced and indented code blocks) and preserves
+ * inline code spans so a literal `` `<!--` `` in prose never opens a comment. When a line begins with `<!--`
+ * (CommonMark HTML block type 2), trailing text after `-->` on that line is not a Markdown heading either,
+ * while inline trailing comments after visible content (e.g. `![after](url) <!-- note -->`) leave the visible
+ * prefix intact.
+ * @param {String[]} lines
+ * @returns {String[]}
+ */
+function stripHtmlComments(lines) {
+    const out = [];
+    let inComment = false;
+
+    for (const line of lines) {
+        if (!inComment && /^ {0,3}<!--/.test(line)) {
+            if (!line.includes('-->', line.indexOf('<!--') + 4)) {
+                inComment = true
+            }
+            out.push('');
+            continue
+        }
+
+        let result = '',
+            pos    = 0;
+
+        while (pos < line.length) {
+            if (inComment) {
+                const closeIdx = line.indexOf('-->', pos);
+
+                if (closeIdx === -1) {
+                    pos = line.length
+                } else {
+                    inComment = false;
+                    pos = closeIdx + 3
+                }
+                continue
+            }
+
+            if (line[pos] === '`') {
+                let runLen = 0;
+                while (pos + runLen < line.length && line[pos + runLen] === '`') runLen++;
+
+                const opener  = line.slice(pos, pos + runLen),
+                      afterOp = pos + runLen;
+                let   scan    = afterOp,
+                      closed  = -1;
+
+                while (scan < line.length) {
+                    const hit = line.indexOf(opener, scan);
+                    if (hit === -1) break;
+
+                    const beforeOk = hit === afterOp || line[hit - 1] !== '`',
+                          afterOk  = hit + runLen >= line.length || line[hit + runLen] !== '`';
+
+                    if (beforeOk && afterOk) {
+                        closed = hit;
+                        break
+                    }
+                    scan = hit + 1
+                }
+
+                if (closed === -1) {
+                    result += opener;
+                    pos = afterOp
+                } else {
+                    result += line.slice(pos, closed + runLen);
+                    pos = closed + runLen
+                }
+                continue
+            }
+
+            if (line.startsWith('<!--', pos)) {
+                inComment = true;
+                pos += 4;
+                continue
+            }
+
+            result += line[pos];
+            pos++
+        }
+
+        out.push(result)
+    }
+
+    return out
+}
+
+/**
  * @summary Refuses a rendered-surface PR body missing a `## Before and after` frame pair or `## Cold look` (or their waivers).
+ *
+ * Evaluates all rendered-surface headings, embeds, and waivers on visible Markdown prose only (outside code
+ * fences, indented code blocks, and HTML comments) so GitHub-hidden comments cannot satisfy visual proof.
  * @param {String} [body=''] Pull-request body.
  * @param {Object} [options={}]
  * @param {Boolean} [options.renderedSurface=true] Whether the diff touches a declared rendered surface.
@@ -673,7 +765,7 @@ function isZeroPaintWitnessLine(line = '') {
 export function findRenderedSurfaceViolations(body = '', {renderedSurface = true} = {}) {
     if (!renderedSurface) return [];
 
-    const lines = markdownContentLines(body);
+    const lines = stripHtmlComments(markdownContentLines(body));
 
     if (lines.some(isZeroPaintWitnessLine)) return [];
 
@@ -703,7 +795,7 @@ export function findRenderedSurfaceViolations(body = '', {renderedSurface = true
         violations.push(`${BEFORE_AND_AFTER_ANCHOR} the diff touches a declared rendered surface — embed at least two image embeds (base and head) under \`${BEFORE_AND_AFTER_ANCHOR}\`, or waive with \`${ZERO_PAINT_WITNESS_ANCHOR} <command> — 0 differences\`.`)
     }
 
-    const hasColdLook = hasAnchor(body, {anchor: COLD_LOOK_ANCHOR, match: 'line'})
+    const hasColdLook = lines.some(line => /^ {0,3}\S/.test(line) && line.trimStart().startsWith(COLD_LOOK_ANCHOR))
         || lines.some(isColdLookNaLine);
 
     if (!hasColdLook) {

@@ -616,6 +616,64 @@ VISIBLE_PR_BODY_ANCHORS.concat(INVISIBLE_PR_BODY_ANCHORS).filter(spec => spec.ma
     assert.deepEqual(findRenderedSurfaceViolations(validPairAndColdLook), [], '### subheadings stay inside ## Before and after and pass with ## Cold look');
     assert.deepEqual(findBodyViolations({body: validPairAndColdLook, renderedSurface: true}).visible, []);
 
+    // HTML comments hide Markdown on GitHub: commented-out frame pairs, ## Cold look, and waivers must fail
+    const commentedOutEvidence = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `<!--`,
+        `![before](${baseImg})`,
+        `![after](${headImg})`,
+        `${COLD_LOOK_ANCHOR}`,
+        `Reader A: 8/10. Reader B: 9/10.`,
+        `-->`
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(commentedOutEvidence).length, 2,
+        'HTML-commented frame pair and ## Cold look must fail both rendered-surface checks');
+
+    const singleLineHiddenPair = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `<!-- ![before](${baseImg}) -->`,
+        `<!-- ![after](${headImg}) -->`,
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 9/10.'
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(singleLineHiddenPair).length, 1,
+        'single-line HTML-commented frame embeds must fail the pair check');
+
+    const hiddenZeroPaintWaiver = goodBody([
+        '',
+        `<!-- ${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences -->`
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(hiddenZeroPaintWaiver).length, 2,
+        'HTML-commented zero-paint waiver must not waive rendered-surface checks');
+
+    const hiddenColdLookNa = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `![before](${baseImg})`,
+        `![after](${headImg})`,
+        `<!-- ${COLD_LOOK_NA_ANCHOR} — bugfix only -->`,
+        `<!-- prefix --> ${COLD_LOOK_ANCHOR}`
+    ].join('\n'));
+    assert.equal(findRenderedSurfaceViolations(hiddenColdLookNa).length, 1,
+        'HTML-commented Cold look: n/a waiver and HTML-block-prefixed ## Cold look must fail the cold-look check');
+
+    const visibleWithTrailingComment = goodBody([
+        '',
+        'Frame critique: none.',
+        `${BEFORE_AND_AFTER_ANCHOR}`,
+        `![before](${baseImg}) <!-- base frame -->`,
+        `![after](${headImg}) <!-- head frame -->`,
+        `${COLD_LOOK_ANCHOR}`,
+        'Reader A: 8/10. Reader B: 9/10.'
+    ].join('\n'));
+    assert.deepEqual(findRenderedSurfaceViolations(visibleWithTrailingComment), [],
+        'visible frame pair with trailing HTML comments still passes');
+
     // AC-2: Zero-paint witness waives BOTH ## Before and after and ## Cold look
     for (const witness of [
         `${ZERO_PAINT_WITNESS_ANCHOR} npm run theme-equality — 0 differences`,
