@@ -22,7 +22,7 @@ Before asking the human:
 
 **Pre-flight guard:** surface the escalation-ladder evaluation in the turn-boundary Pre-Flight statement.
 
-**Boundary:** No Workflows. Every seat defaults to up to three helpers at a time on a cheaper model for test runs, checks, CI logs, sweeps and large reads (e.g. Claude `Explore` on `haiku`/`sonnet`, not a fork; Gemini `flash`); helpers write nothing (files/GitHub/mailbox/memory), and nothing waits on one. Peers are never workers.
+**Boundary:** No Workflows. Every seat defaults to up to three helpers at a time on a cheaper model for test runs, checks, CI logs, sweeps and large reads (e.g. Claude `haiku`/`sonnet`, not a fork; Gemini `flash`); helpers may write when needed, the seat owns their writes, and nothing waits on one. Peers are never workers.
 
 **Mandate:** Before cross-peer coordination, lead/peer role work, ideation review, lane handoff, or A2A lifecycle coordination, review this anchor + Discussion #11026 and read `lead-role-mode.md` + `peer-role-mode.md`. Local harness tool calls do NOT trigger this read.
 
