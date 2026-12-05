@@ -1,6 +1,6 @@
 ---
 name: session-sunset
-description: "Write a structured session handover before ending a long session (>75% context window), at a quiet point before switching to unrelated work, or on a wrap-up request (never on task completion/waits)."
+description: "Write a structured session handover before ending a long session (>75% of the model window), at a quiet point before unrelated work, or on a wrap-up request (never on task completion/waits)."
 ---
 
 # Session Sunset Skill
