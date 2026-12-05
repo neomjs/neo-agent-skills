@@ -296,14 +296,15 @@ A bounded repair has an agreed local result and validation. An unchecked optiona
 box invites an offer, not a push. Labels, merge counts, model brand and presumed
 effort prove neither competence nor consent.
 Each PR's first content push needs an affirmative author-account reply accepting
-named scope. Later repairs stay within it; withdrawal stops edits. New intent,
-API/design or substantial replacement needs new agreement.
+named scope, except for an eligible [Engine first-timer repair](./first-timer-repair.md).
+Later repairs stay within scope and stop on withdrawal. New intent, API/design or
+substantial replacement needs new agreement.
 
 **Maintainer Polish Fast Path.** Use the PR's existing ticket without replacing
 the author's assignment; record authorization, head, checks and credit,
-and broadcast the update. On contributor PRs, content repair follows the scoped
-consent above, without a count threshold; the content-repairer cannot approve and
-its family counts under [the cross-family rule](./cross-family-mandate.md).
+and broadcast the update. On contributor PRs, follow the repair authority above.
+The repairer cannot approve, and their family counts under
+[the cross-family rule](./cross-family-mandate.md).
 On maintainer-authored PRs, retain the circuit-breaker trigger (at least three
 formal reviews or more than 24 KB of discussion), mechanical hygiene/metadata
 only, with verification documented. That arm grants no content-repair authority.
@@ -353,8 +354,8 @@ One standalone HTML comment outside quotes/code fences:
 
 `<!-- neo-assistance:v1 {"kind":"push","head":"<resulting-full-head-sha>","previousHead":"<prior-full-head-sha>","operation":"content-repair","offerCommentId":123,"consentCommentId":456} -->`
 
-Use exactly these fields: strings except positive numeric comment IDs on the same
-PR. Record key = repository ID, PR number, receipt comment ID; GitHub supplies
+Use these exact fields for consent-based records: strings except positive numeric
+comment IDs on the same PR. Record key = repository ID, PR number, receipt comment ID; GitHub supplies
 writer/time. Visible offer text names scope; the consent reply identifies its
 offer. After verified content execution, the maintainer records heads/checks and
 retains accepted scope plus reply text, author identity, ID, timestamp and link.
@@ -362,6 +363,7 @@ Validate writer provenance, offer, original author's reply and commit/head resul
 failed/unverified execution gets no verified push record. Copied, malformed,
 multiple, unknown-version or foreign records stay unverified, never authorization.
 
+Timed repairs use the [push receipt without consent IDs](./first-timer-repair.md#timed-assistance-receipt).
 Contributors write no markers. E2 owns its release-marker/dedup wire; measurement
 and response classification belong to the consumers, which link these contracts.
 

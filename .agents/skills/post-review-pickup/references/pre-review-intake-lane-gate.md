@@ -22,7 +22,8 @@ If the agent already has an open PR waiting on CI, use
    synthesize role state when no real trigger exists.
 3. **Outside contributions:** before a new internal lane, inspect routed wakes
    and live outside PRs across the organization, including those without a review
-   request. Advance older actionable maintainer work: an eligible review, safe
+   request. Check the [24-hour Engine first-timer repair](../../pull-request/references/first-timer-repair.md)
+   when an actionable author handback has stalled. Advance older maintainer work: an eligible review, safe
    maintenance or a human merge handoff. Separate CI, author, reviewer and operator
    holds; a wake is not delivery. Follow `pull-request-workflow.md` §10 for scoped
    help, independent approval, the one-rebase-request ceiling and merge-method
