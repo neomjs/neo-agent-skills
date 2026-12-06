@@ -26,7 +26,7 @@ When authoring a PR that changes a scoped `config.template.mjs` file:
 - List the changed config keys in the PR body.
 - State whether matching local `config.mjs` files need manual shape/key updates after merge.
 - State whether harness restart is required, recommended, or unnecessary.
-- Send normal-priority A2A peer notifications if the change affects live MCP behavior in other clones.
+- Broadcast a quiet `AGENT:*` A2A notice if the change affects live MCP behavior in other clones.
 - Do not commit any gitignored `config.mjs` file.
 
 ## Reviewer Checklist
@@ -35,6 +35,6 @@ When reviewing a PR that changes a scoped `config.template.mjs` file:
 
 - Verify the PR body lists changed config keys.
 - Verify local `config.mjs` follow-up is explicit when required.
-- Verify peer notification is planned or already sent for live-behavior changes.
+- Verify a quiet `AGENT:*` notice is planned or sent for live-behavior changes.
 - Check shape/key sync expectations, not byte-identical local values.
 - Flag missing clone-sync guidance before approval.

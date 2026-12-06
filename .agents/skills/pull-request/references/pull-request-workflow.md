@@ -144,7 +144,7 @@ open-work wakes carry the handoffs its selector routes (`openWorkHolder.mjs`), s
 no seat DMs those. A2A stays where it routes none: a handback with no new commit
 (a change request on the head keeps the author the holder), a repository without
 CI (`review` needs green), escalations, tie-breakers, declines, operator-only
-asks, GitLab, and outside-contributor PRs until `neomjs/neo-agent-brain#807`.
+asks, and GitLab.
 
 <!-- trigger: maintainer author-side review/re-review request -> read ./ci-green-review-routing.md before reviewer assignment -->
 
