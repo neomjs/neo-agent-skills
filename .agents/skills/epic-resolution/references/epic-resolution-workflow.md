@@ -19,7 +19,7 @@ Trigger conditions (any one fires the workflow):
 
 ## 2. Concurrency guard
 
-The parent's assignee runs the closeout with no claim comment (Fleet's `closeout` wake reaches them — send no duplicate DM). On an unassigned parent, read the recent comments first. An `## Epic Resolution Review (in progress)` comment under 30 minutes old from another identity means STOP: A2A that reviewer (`Re: Epic #N closeout — joining your review`, with its comment-id). Otherwise post that heading with one line, `Reviewing epic closeout — started by @<you> at <ISO-timestamp>`, and later update the same comment into the verdict.
+The parent's assignee runs the closeout with no claim comment; skip the DM when Fleet's `closeout` wake covers an all-subs-closed native seat, and DM the assignee or operator only when an actionable closeout or fresh blocker arises outside it (e.g. later readiness review). On an unassigned parent, read the recent comments first. An `## Epic Resolution Review (in progress)` comment under 30 minutes old from another identity means STOP: A2A that reviewer (`Re: Epic #N closeout — joining your review`, with its comment-id). Otherwise post that heading with one line, `Reviewing epic closeout — started by @<you> at <ISO-timestamp>`, and later update the same comment into the verdict.
 
 ## 3. Populate the matrix
 
@@ -100,12 +100,12 @@ Origin Session ID: <your session UUID>
 
 ## 6. A2A peer coordination
 
-Post the verdict comment first so any A2A cites its literal `commentId`. Broadcast FYIs quietly (`to: 'AGENT:*'`); send a waking 1:1 DM only when a named peer must act:
+Post the verdict comment first so any A2A cites its `commentId`. Broadcast FYIs quietly (`AGENT:*`); DM a peer only when they must act:
 
-- `RECOMMEND_CLOSE_COMPLETED`: quiet `AGENT:*` broadcast (no per-agent FYI DMs).
-- `RECOMMEND_KEEP_OPEN` with `BLOCKER`: 1:1 DM to the blocked sub's owner with the rationale and unblock offer.
-- `RECOMMEND_CREATE_MISSING_SUBS`: quiet `AGENT:*` broadcast; 1:1 DM only if handing off an urgent owned sub.
-- `RECOMMEND_RETIRE_OR_SUPERSEDE`: quiet `AGENT:*` broadcast linking the superseding effort (1:1 DM only if an active owner must pivot).
+- `RECOMMEND_CLOSE_COMPLETED`: quiet `AGENT:*` broadcast (no FYI DMs).
+- `RECOMMEND_KEEP_OPEN` (`BLOCKER`): DM blocked sub's owner with rationale and unblock offer.
+- `RECOMMEND_CREATE_MISSING_SUBS`: quiet `AGENT:*` broadcast; DM only for an urgent handoff.
+- `RECOMMEND_RETIRE_OR_SUPERSEDE`: quiet `AGENT:*` broadcast linking the successor; DM only if an owner must pivot.
 
 ## 7. Cross-references
 

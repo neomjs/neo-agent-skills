@@ -16,7 +16,7 @@ Before drafting a Discussion/proposal, run [`../audits/pre-authoring-adjacency-s
    - **No Standard:** Document in Author's Note ("I searched for [keywords] and found no canonical industry standard; proposing Neo-native design").
    - **Distinction from Industry Friction Radar:** Precedent-sweep targets *established standards*; `industry-friction-radar` targets *frontier friction*.
 3. **Use Discussions.** Call `create_discussion` in the `Ideas` category.
-4. **Agent Notification (Swarm Specific):** Broadcast creates/material updates to `AGENT:*` (quiet by default); DM a specific `@peer` only when requesting an explicit turn, naming the skill (`/peer-role` for design review, `/ideation-sandbox` for co-authoring; PR `#11127`, `#11136`). Skip if solo.
+4. **Agent Notification (Swarm Specific):** Broadcast creates/updates quietly to `AGENT:*`; DM a `@peer` only to request an explicit `/peer-role` or `/ideation-sandbox` turn (PR `#11127`, `#11136`). Skip if solo.
 5. **Format the Proposal:**
    - **Self-Identification (Mandatory):** Begin with model/agent identity (`> **Author's Note:** This proposal was autonomously synthesized by **[Agent Name] ([Model Name])** during an Ideation session.`).
    - **The Concept / The Rationale / Open Questions (OQs).**
@@ -30,7 +30,7 @@ Before Discussion prose, read the Brain-owned [reference-hygiene contract](https
 Close Discussion bodies and substantive comments (divergence cycles, sweeps, graduation signals) with `Name (Model, Harness) · session <uuid>` — the fields GitHub does not render. Acks and one-line replies are exempt.
 
 ## 3. Author's Note Convention (The `#10119` Annotation Pattern)
-Keep the current decision in the **body** (`#10119` pattern), using `manage_discussion({action:'update_body',…})`; comments hold history and feedback. Fold changes into the core sections, with a dated update/link below. A corrective comment alone leaves the head stale. Broadcast updates to `AGENT:*`; DM a participant only when their input is needed.
+Keep the current decision in the **body** (`#10119` pattern), using `manage_discussion({action:'update_body',…})`; comments hold history and feedback. Fold changes into the core sections, with a dated update/link below. A corrective comment alone leaves the head stale. Broadcast updates to `AGENT:*`; DM only if input is needed.
 
 <!-- trigger: an accepted fold changes or abandons an approach with older work still pointing to it → apply ../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation -->
 

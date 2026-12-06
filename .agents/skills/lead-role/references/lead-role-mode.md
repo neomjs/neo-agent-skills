@@ -136,9 +136,8 @@ lead with subject `[handoff] Lead Role Baton` (it wakes),
 state as stale or superseded context, not authority over the operator.
 
 **Missing / stale baton:** if no valid baton is present, do not self-elect.
-Continue in peer-role / normal mailbox triage, alert `@tobiu` (plus a quiet
-`AGENT:*` broadcast) with `lead-role-baton-missing`, and await operator
-recovery.
+Continue in peer-role / normal mailbox triage, alert `@tobiu` (+ quiet
+`AGENT:*`) with `lead-role-baton-missing`, and await operator recovery.
 
 ## 8. Anti-Pattern Catalog
 If any of these occur, explicitly halt and audit your approach:

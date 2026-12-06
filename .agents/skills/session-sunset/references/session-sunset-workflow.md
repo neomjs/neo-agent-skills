@@ -146,7 +146,7 @@ add_message({
 });
 ```
 
-If `nextLead` cannot be resolved or send fails, do not self-elect or block sunset: preserve the standard self-DM continuity ping, then alert `@tobiu` (plus a quiet `AGENT:*` broadcast) with `lead-role-baton-missing` and the failure reason so the next boot falls back to peer-role / mailbox triage.
+If `nextLead` cannot be resolved or send fails, do not self-elect or block sunset: preserve the standard self-DM continuity ping, then alert `@tobiu` (+ quiet `AGENT:*`) with `lead-role-baton-missing` and the reason so the next boot falls back to peer-role / mailbox triage.
 
 Include a **Conceptual Priming / Reward Signal** summarizing the concrete content and value of any architectural breakthrough or milestone achieved this session so the next session wakes primed for high-agency continuity rather than bare task lists.
 
