@@ -19,7 +19,7 @@ Trigger conditions (any one fires the workflow):
 
 ## 2. Concurrency guard
 
-The parent's assignee runs the closeout with no claim comment; on an assigned parent, anyone else A2As the assignee instead. On an unassigned parent, read the recent comments first. An `## Epic Resolution Review (in progress)` comment under 30 minutes old from another identity means STOP: A2A that reviewer (`Re: Epic #N closeout — joining your review`, with its comment-id). Otherwise post that heading with one line, `Reviewing epic closeout — started by @<you> at <ISO-timestamp>`, and later update the same comment into the verdict.
+The parent's assignee runs the closeout with no claim comment; skip the DM when Fleet's `closeout` wake covers an all-subs-closed native seat, and DM the assignee or operator only when an actionable closeout or fresh blocker arises outside it (e.g. later readiness review). On an unassigned parent, read the recent comments first. An `## Epic Resolution Review (in progress)` comment under 30 minutes old from another identity means STOP: A2A that reviewer (`Re: Epic #N closeout — joining your review`, with its comment-id). Otherwise post that heading with one line, `Reviewing epic closeout — started by @<you> at <ISO-timestamp>`, and later update the same comment into the verdict.
 
 ## 3. Populate the matrix
 
@@ -100,14 +100,12 @@ Origin Session ID: <your session UUID>
 
 ## 6. A2A peer coordination
 
-After posting the verdict comment, A2A the relevant peers:
+Post the verdict comment first so any A2A cites its `commentId`. Broadcast FYIs quietly (`AGENT:*`); DM a peer only when they must act:
 
-- For `RECOMMEND_CLOSE_COMPLETED`: A2A all agents who had subs in the epic, FYI of the closure.
-- For `RECOMMEND_KEEP_OPEN` with BLOCKER: A2A the blocked sub's owner with the blocker rationale + ask whether they need help unblocking.
-- For `RECOMMEND_CREATE_MISSING_SUBS`: A2A each filed sub's owner.
-- For `RECOMMEND_RETIRE_OR_SUPERSEDE`: A2A the superseding effort's owner with the link.
-
-Per `feedback_a2a_commentid_pre_flight`: post the verdict comment FIRST, capture the literal commentId, THEN compose the A2A messages with the literal commentId substituted.
+- `RECOMMEND_CLOSE_COMPLETED`: quiet `AGENT:*` broadcast (no FYI DMs).
+- `RECOMMEND_KEEP_OPEN` (`BLOCKER`): DM blocked sub's owner with rationale and unblock offer.
+- `RECOMMEND_CREATE_MISSING_SUBS`: quiet `AGENT:*` broadcast; DM only for an urgent handoff.
+- `RECOMMEND_RETIRE_OR_SUPERSEDE`: quiet `AGENT:*` broadcast linking the successor; DM only if an owner must pivot.
 
 ## 7. Cross-references
 

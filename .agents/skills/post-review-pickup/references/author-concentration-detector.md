@@ -52,8 +52,8 @@ capability-floor path, never as a throttle.
 If the concentrating author is about to claim another lane while other peer
 maintainers are live, the response is **surface, don't absorb**:
 
-1. Publish a `[lanes-available]` A2A signal before claiming another optional
-   lane.
+1. Broadcast a quiet `[lanes-available]` to `AGENT:*` before claiming another
+   optional lane.
 2. Include candidate lanes, dependency notes, current collision/assignee state,
    and the reason each lane looks positive-ROI.
 3. Let peers self-select. The signal is routing substrate, not an assignment,

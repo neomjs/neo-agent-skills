@@ -83,7 +83,7 @@ Detect your checkout class **mechanically** — never guess from harness names. 
 
 `sandman_handoff.md` (incl. the `## Active PR Cycle State`) is written **exclusively by the orchestrator-daemon's periodic `dream` + `golden-path` service-tasks** (`ai/daemons/TaskDefinitions.mjs`) — the canonical SSOT writer (the REM / Golden-Path "sandman" pipeline is orchestrator-owned; Epic #12065). This step therefore requires **no agent action**.
 
-**Agents must NOT trigger sandman (`ai/scripts/runners/runSandman.mjs` / `GoldenPathSynthesizer`) at sunset, under any scope (`solo-refresh` or `convergent`).** Running it ad-hoc duplicates the daemon, contends on the shared SQLite + Chroma substrate (parallel invocations serialize for ~45min, last-write-wins), and couples a deployment-specific local command into the sunset flow. If `sandman_handoff.md` is stale (mtime > 4h) or the daemon is verified dead, **surface it as a daemon-health issue** (A2A the swarm / file a ticket) — do NOT run the pipeline yourself. Session continuity is preserved without it by the Step 10 Sandman memory + the A2A continuity ping + Memory Core context-priming.
+**Agents must NOT trigger sandman (`ai/scripts/runners/runSandman.mjs` / `GoldenPathSynthesizer`) at sunset, under any scope (`solo-refresh` or `convergent`).** Running it ad-hoc duplicates the daemon, contends on the shared SQLite + Chroma substrate (parallel invocations serialize for ~45min, last-write-wins), and couples a deployment-specific local command into the sunset flow. If `sandman_handoff.md` is stale (mtime > 4h) or the daemon is verified dead, **surface it as a daemon-health issue** (broadcast to `AGENT:*` / file a ticket) — do NOT run the pipeline yourself. Session continuity is preserved without it by the Step 10 Sandman memory + the A2A continuity ping + Memory Core context-priming.
 
 Do NOT edit `sandman_handoff.md` manually under any scope — it is overwritten by the canonical daemon writer.
 
@@ -146,7 +146,7 @@ add_message({
 });
 ```
 
-If `nextLead` cannot be resolved or send fails, do not self-elect or block sunset: preserve the standard self-DM continuity ping, then send a targeted `lead-role-baton-missing` A2A alert to peers/operator with the failure reason so the next boot falls back to peer-role / mailbox triage.
+If `nextLead` cannot be resolved or send fails, do not self-elect or block sunset: preserve the standard self-DM continuity ping, then alert `@tobiu` (+ quiet `AGENT:*`) with `lead-role-baton-missing` and the reason so the next boot falls back to peer-role / mailbox triage.
 
 Include a **Conceptual Priming / Reward Signal** summarizing the concrete content and value of any architectural breakthrough or milestone achieved this session so the next session wakes primed for high-agency continuity rather than bare task lists.
 

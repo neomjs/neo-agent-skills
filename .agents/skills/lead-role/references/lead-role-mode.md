@@ -83,7 +83,7 @@ When opening `/lead-role` publicly, lead MUST name a strategic focus alongside �
 
 **Validation reflex:** Peers must be able to find ≥2 lanes via existing structure (curated view, priority filter, label, epic decomposition, state filter). Fewer than 2 lanes is too-narrow; an unstructured space with no navigation aids is too-broad even if conceptually small.
 
-**Anti-pattern:** Claiming a lane without naming focus (`AGENTS.md` §swarm_topology_anchor orchestrator-worker drift). Quick repair: post a follow-up A2A naming focus + open lanes.
+**Anti-pattern:** Claiming a lane without naming focus (`AGENTS.md` §swarm_topology_anchor orchestrator-worker drift). Quick repair: broadcast to `AGENT:*` naming focus + open lanes.
 
 **Empirical-anchor for verification:** #11195 30-day Step 2.5 validation tracker AC6 extension audits next 3 lead-role sessions (focus-named Y/N + scope-correct Y/N).
 
@@ -136,9 +136,8 @@ lead with subject `[handoff] Lead Role Baton` (it wakes),
 state as stale or superseded context, not authority over the operator.
 
 **Missing / stale baton:** if no valid baton is present, do not self-elect.
-Continue in peer-role / normal mailbox triage, dispatch a targeted
-`lead-role-baton-missing` A2A alert to peers/operator, and await operator
-instruction or human-triggered recovery.
+Continue in peer-role / normal mailbox triage, alert `@tobiu` (+ quiet
+`AGENT:*`) with `lead-role-baton-missing`, and await operator recovery.
 
 ## 8. Anti-Pattern Catalog
 If any of these occur, explicitly halt and audit your approach:

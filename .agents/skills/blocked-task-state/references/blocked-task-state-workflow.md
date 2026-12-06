@@ -6,7 +6,7 @@ The swarm relies natively on the A2A v1.0 `Task.state` at the message-level to s
 
 ## 1. Targeted Ping Mandate (AC1)
 
-Blocked-task transitions (`InputRequired`, `Blocked`, `Failed`) MUST trigger a targeted ping to the specific task-assignee and the human operator.
+Blocked-task transitions (`InputRequired`, `Blocked`, `Failed`) MUST ping the specific peer or operator who can unblock it.
 - You MUST NOT send a global `AGENT:*` broadcast.
 - Global broadcasts for routine tasks are explicitly banned to prevent mailbox spam.
 
