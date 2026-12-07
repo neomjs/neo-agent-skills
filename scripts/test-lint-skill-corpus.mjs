@@ -574,7 +574,7 @@ const cases = [
     [`${nextSkillCount} skills in manifest with only the first README count updated still fails naming the subset count line`, 1, w => {
         addExtraSkill(w);
         const readme = join(w, 'README.md');
-        writeFileSync(readme, readFileSync(readme, 'utf8').replace(`${currentSkillCount} skills:`, `${nextSkillCount} skills:`))
+        writeFileSync(readme, readFileSync(readme, 'utf8').replace(new RegExp(`(?<!of the )\\b${currentSkillCount} skills\\b`), `${nextSkillCount} skills`))
     }, 'tying "28 of the N skills" to the manifest count forces recounting the MCP-coupled subset too',
         {expectedOut: new RegExp(`README\\.md:${readmeSubsetLine}\\b`)}],
 
@@ -586,19 +586,19 @@ const cases = [
 
     ['removing a skill count from the README opening fails naming README.md', 1, w => {
         const readme = join(w, 'README.md');
-        writeFileSync(readme, readFileSync(readme, 'utf8').replace(`, ${currentSkillCount} skills`, ''))
+        writeFileSync(readme, readFileSync(readme, 'utf8').replace(new RegExp(`(?<!of the )\\b${currentSkillCount} skills\\b`), ''))
     }, 'removing the counts violates the opening-count contract',
         {expectedOut: /README\.md:1\b/}],
 
     [`inserting lines above the README opening counts stays green at ${currentSkillCount} skills`, 0, w => {
         const readme = join(w, 'README.md');
-        writeFileSync(readme, readFileSync(readme, 'utf8').replace('# neo-agent-skills\n', '# neo-agent-skills\n<!-- layout shift -->\n\n'))
+        writeFileSync(readme, `<!-- layout shift -->\n\n${readFileSync(readme, 'utf8')}`)
     }, 'layout edits above the counts must not trip hardcoded line numbers while counts stay true'],
 
     [`inserting lines above the README opening counts shifts reported lines at ${nextSkillCount} skills`, 1, w => {
         addExtraSkill(w);
         const readme = join(w, 'README.md');
-        writeFileSync(readme, readFileSync(readme, 'utf8').replace('# neo-agent-skills\n', '# neo-agent-skills\n<!-- layout shift -->\n\n'))
+        writeFileSync(readme, `<!-- layout shift -->\n\n${readFileSync(readme, 'utf8')}`)
     }, 'the lint still reports the shifted 1-based lines when counts disagree after a header edit',
         {expectedOut: new RegExp(`README\\.md:${readmeTotalLine + 2}\\b[\\s\\S]*README\\.md:${readmeSubsetLine + 2}\\b`)}]
 ],
