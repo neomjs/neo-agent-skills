@@ -14,8 +14,6 @@ Write your **patch-blind** premise **before** reading the diff: the *premise aut
 4. **Patch-verdict** — does the diff **match / improve / contradict** the expected shape? Name the specific evidence that changed (or confirmed) your mind. "Matches" with no evidence is not a verdict.
 5. **Premise-coherence** — the value-coherence verdict, or a scoped "N/A — no value-surface".
 
-**Accretion & regression rows (`Request Changes`, not Drop+Supersede):** (a) net LOC growth in a consolidating domain with no named deletion → `Request Changes`; (b) a regression fix must name and repair or delete the failed layer — adding a sibling layer beside it → `Request Changes`.
-
 **Then run the premise catalog** ([`../audits/cycle-1-premise-preflight.md`](../audits/cycle-1-premise-preflight.md)), before any defect audit. A firing row ends the review at one premise Required Action (§9.0); otherwise §3–§8 follow.
 
 **Night-shift provisional marker:** when the approval is single-family / human-asleep (no cross-family reviewer awake), label it `single-family — calibration-deferred-to-merge-gate`; §12 reads the marker at the merge-gate.

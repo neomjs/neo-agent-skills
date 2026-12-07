@@ -9,6 +9,7 @@
 Per §9 Strategic-Fit Step-Back:
 - **Decision**: [Approve / Approve+Follow-Up / Request Changes / Drop+Supersede]
 - **Rationale**: [Firing §0 catalog row or "no row fires", plus why this shape wins (`Approve+Follow-Up` is last resort; debt-creating shortcuts get `Request Changes` or `Drop+Supersede`).]
+- **Accretion**: [PR `Deletes:` checked — growth in a consolidating domain without named deletion, or a sibling layer beside a failed layer ⇒ `Request Changes`.]
 
 **Required only when Decision is Drop+Supersede:**
 
