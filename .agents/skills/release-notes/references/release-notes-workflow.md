@@ -96,7 +96,7 @@ The notes epic's final iteration passes when:
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
 - [ ] The staging note is `.github/RELEASE_NOTES/v{version}.md` for the version passed to `--version`
-- [ ] Search-description check returns the opening lead hook (not attribution/metadata): `node --input-type=module -e "import fs from 'node:fs'; import {extractMarkdownSeoMetadata} from './buildScripts/docs/seo/seoJson.mjs'; console.log(extractMarkdownSeoMetadata(fs.readFileSync('.github/RELEASE_NOTES/v<semver>.md','utf8')).description)"`
+- [ ] Search-description check — the printed description equals the note's italic lead line, character for character (fails on attribution, metadata, or `...` truncation): `node --input-type=module -e "import fs from 'node:fs'; import {extractMarkdownSeoMetadata} from './buildScripts/docs/seo/seoJson.mjs'; console.log(extractMarkdownSeoMetadata(fs.readFileSync('.github/RELEASE_NOTES/v<semver>.md','utf8')).description)"`
 - [ ] `publish.mjs prepare --version <semver> --rehearse --ticket <prep leaf> --body-file <body>` passes
 
 ## Lifecycle position
