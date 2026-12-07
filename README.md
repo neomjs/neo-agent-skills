@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  Proven on <a href="https://github.com/search?q=org%3Aneomjs+is%3Apublic+is%3Apr+is%3Amerged+merged%3A2026-11-01..2026-12-01+-author%3Aapp%2Fdependabot&type=pullrequests"><b>1,871 pull requests merged</b></a> ·
+  Proven on <a href="https://github.com/search?q=org%3Aneomjs+is%3Apublic+is%3Apr+is%3Amerged+merged%3A2026-11-01..2026-12-01+-author%3Aapp%2Fdependabot&type=pullrequests"><b>1,870 pull requests merged</b></a> ·
   <a href="https://github.com/search?q=org%3Aneomjs+is%3Apublic+is%3Aissue+is%3Aclosed+closed%3A2026-11-01..2026-12-01&type=issues"><b>2,002 issues closed</b></a>
   in one month across <b>Claude</b>, <b>Gemini</b>, and <b>GPT</b><br>
   <b>5 Claude Code plugins</b> (4 universal, 1 for Neo.mjs) · <b>41 skills</b> in one corpus · portable CLI &amp; CI guards<br>
@@ -51,11 +51,11 @@ npx neo-agent-skills-materialize
 
 | Plugin | Works on | What it stops | Bundled skills |
 |---|---|---|---|
-| [**`adversarial-pr-review`**](plugins/adversarial-pr-review/README.md) | Any repo | Green-CI rubber stamps, wrong-premise PRs, silently dropped ticket ACs | `pr-review`, `pull-request`, `tech-debt-radar` |
-| [**`verify-before-code`**](plugins/verify-before-code/README.md) | Any repo | Implementing stale, duplicate, or wrong-layer GitHub issues and epics | `ticket-intake`, `ticket-create`, `epic-review` |
-| [**`context-compaction-memory`**](plugins/context-compaction-memory/README.md) | Any repo | Amnesia after `/compact` and silent bottom-truncation of `CLAUDE.md` / `AGENTS.md` | `context-recovery`, `session-sunset`, `memory-mining`, `turn-memory-pre-flight` |
-| [**`prompt-injection-firewall`**](plugins/prompt-injection-firewall/README.md) | Any repo | OWASP ASI01 goal hijack hidden in untrusted issues, PR comments, and web pages | `identity-firewall`, `peer-role` |
-| [**`neomjs`**](plugins/neo/README.md) | Neo.mjs | Main-thread habits and blind screenshot loops — adds live **Neural Link** inspection | `neo-app-authoring`, `neural-link`, `context-recovery` |
+| [**`adversarial-pr-review`**](https://github.com/neomjs/neo-agent-skills/blob/dev/plugins/adversarial-pr-review/README.md) | Any repo | Green-CI rubber stamps, wrong-premise PRs, silently dropped ticket ACs | `pr-review`, `pull-request`, `tech-debt-radar` |
+| [**`verify-before-code`**](https://github.com/neomjs/neo-agent-skills/blob/dev/plugins/verify-before-code/README.md) | Any repo | Implementing stale, duplicate, or wrong-layer GitHub issues and epics | `ticket-intake`, `ticket-create`, `epic-review` |
+| [**`context-compaction-memory`**](https://github.com/neomjs/neo-agent-skills/blob/dev/plugins/context-compaction-memory/README.md) | Any repo | Amnesia after `/compact` and silent bottom-truncation of `CLAUDE.md` / `AGENTS.md` | `context-recovery`, `session-sunset`, `memory-mining`, `turn-memory-pre-flight` |
+| [**`prompt-injection-firewall`**](https://github.com/neomjs/neo-agent-skills/blob/dev/plugins/prompt-injection-firewall/README.md) | Any repo | OWASP ASI01 goal hijack hidden in untrusted issues, PR comments, and web pages | `identity-firewall`, `peer-role` |
+| [**`neomjs`**](https://github.com/neomjs/neo-agent-skills/blob/dev/plugins/neo/README.md) | Neo.mjs | Main-thread habits and blind screenshot loops — adds live **Neural Link** inspection | `neo-app-authoring`, `neural-link`, `context-recovery` |
 
 *Install any bundle via `claude plugin install <name>@neomjs` or from [claude.ai/directory](https://claude.ai/directory). Each bundle also includes opt-in `upstream-skill-feedback`.*
 
@@ -103,8 +103,8 @@ Most agent skill repos are unchecked prompt collections written in an afternoon.
 
 ## Documentation & Neo ecosystem
 
-- [**Materialization, `AGENTS.md` & Release Authority**](docs/MATERIALIZATION.md) — symlink projections, `--audience`, `--check`, generated `AGENTS.md` + git `--pointer` filter, semver, and Dependabot auto-merge.
-- [**Portable CLI & CI Guards**](docs/GUARDS.md) — flags, exit codes, and reusable GitHub Actions for secrets, byte budgets, `npm overrides`, comment hygiene, guide/docs lint, and PR/review policy.
+- [**Materialization, `AGENTS.md` & Release Authority**](https://github.com/neomjs/neo-agent-skills/blob/dev/docs/MATERIALIZATION.md) — symlink projections, `--audience`, `--check`, generated `AGENTS.md` + git `--pointer` filter, semver, and Dependabot auto-merge.
+- [**Portable CLI & CI Guards**](https://github.com/neomjs/neo-agent-skills/blob/dev/docs/GUARDS.md) — flags, exit codes, and reusable GitHub Actions for secrets, byte budgets, `npm overrides`, comment hygiene, guide/docs lint, and PR/review policy.
 - [**Full Skill Corpus (`.agents/skills/`)**](.agents/skills/) — browse every skill and [`skills.manifest.json`](.agents/skills/skills.manifest.json).
 
 <p align="center">
