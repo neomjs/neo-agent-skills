@@ -1,12 +1,10 @@
 # Release Notes Workflow — epic-scale, memory-mined, iterated to the bar
 
-Authoritative protocol for authoring Neo.mjs release notes. Born from the v13.1 lineage (epic `#14483`): the v13.0 notes reached their bar through seven *unformalized* iteration leaves (`#12695` → `#12700`/`#12716`/`#12729`/`#12811`/`#12815`/`#12924`) and the process was lost — every release re-derived it. This payload is that process, kept.
-
-Release notes are a **public narrated release**, ingested twice: humans read the story; the KB/graph ingests the chunked mirror (`ReleaseNotesSyncer` / `ReleaseNotesSource`). Both consumers punish a changelog dump.
+Authoritative protocol for authoring Neo.mjs release notes (formalized from v13.0/v13.1, `#14483`). Humans read the narrative; the KB/graph ingests the chunked mirror (`ReleaseNotesSyncer` / `ReleaseNotesSource`). Both punish a changelog dump.
 
 ## §1 The iteration model (the core rule) — `DISCIPLINE-ONLY`
 
-**Release notes are an EPIC with multiple iterations BY DESIGN — never a single-pass PR.** (Operator directive, 2026-07-02: "multiple iterations ARE needed"; the single-pass v13.1 first draft empirically carried environment errors, one-lens narration, and downplaying.)
+**Release notes are an EPIC with multiple iterations BY DESIGN — never a single-pass PR** (operator directive 2026-07-02; single-pass drafts carry environment drift, one-lens narration, and downplaying).
 
 1. File the notes epic per `/epic-create` (problem + intended solution; leaves link incrementally). The authoring leaf, the cut-mechanics leaf, and refinement leaves are separate one-PR deliverables.
 2. **Iteration 1 merges deliberately early** with an explicit in-document banner: `> **Status: iteration 1 of N — a deliberately-early draft.** …` — the draft is a living staging document on dev.
@@ -29,9 +27,8 @@ Derive the window from **multiple sources, trusting none alone**:
   node "$T/r/buildScripts/release/analyzeClosedSinceRelease.mjs" "$(gh release view 13.1.0 -R neomjs/neo --json publishedAt -q .publishedAt)" --format markdown
   ```
   For another release line, swap `neo` for its repository and `13.1.0` for its previous release. After the split, a window spans several lines: count PRs and tickets, never commits, and split lines by title scope and parent epic. Re-run at the cut against a live GitHub count.
-- The release project board(s) — but **board state ≠ shipped reality in EITHER direction**: a board can look "mostly done" simply because tickets for the remaining work were never filed (v13.1: 19 todo / 2 in progress / 139 done, with 300–500 changes never ticketed), and done-columns can contain deferred-in-substance items.
-- Milestone views and **the operator's magnitude estimate** — ask; the human carries the unfiled-work picture no tracker has.
-- Whether to *mention* the unfiled mass in the notes is an editorial call per iteration ("maybe!") — but it must inform scope framing either way.
+- Release project boards — **board state ≠ shipped reality either way**: unfiled work makes boards look done (v13.1: 300–500 unfiled changes), and done-columns can hold deferred work.
+- Milestone views and **the operator's magnitude estimate** — the human carries the unfiled-work picture; whether to mention unfiled mass is an editorial call, but it must inform scope framing.
 
 ## §3 Heavy Memory-Core mining per arc — `DISCIPLINE-ONLY`
 
@@ -44,12 +41,12 @@ Ticket titles do not tell stories; sessions do. Per candidate hero chapter, run 
 
 ## §4 Truth is the floor: anchors while drafting, one fact check at the end — `MACHINE-ENFORCEABLE-CANDIDATE` (review-side)
 
-Every factual claim in the notes carries a verifiable source (ticket, PR, commit, measurement artifact), copied from the PRIMARY while drafting, never from memory. The notes are pitch text, so V-B-A class (3) sets the cadence: a seat that did not draft the claims runs one consolidated fact check at the final version (`blog-authoring-guide.md` §2), never a sweep per revision (#438). The v13.1 iteration-1 miss ledger is the empirical anchor for the claim classes that slip:
+Every factual claim carries a verifiable primary source (ticket, PR, commit, measurement) copied while drafting, never from memory. Because notes are pitch text, V-B-A class (3) applies: a non-authoring seat runs one consolidated fact check at the final version (`blog-authoring-guide.md` §2), never per revision (#438). Common slip classes from v13.1:
 
-- **Environment claims:** the `#13999` incident was the LOCAL Agent OS deployment; the draft framed it cloud. Self-healing is cloud-MOTIVATED, not cloud-LIMITED. State deployment environments only from the incident's primary tickets.
-- **Scope claims:** "X is an <subsystem> release" / "Y unchanged" require a window-wide check, not a headline-epic check (§2).
-- **Designation claims:** `Release Type` / `Stability` lines are operator-confirmed, never inferred (v13.0 shipped as "Release Candidate"; the successor's designation is the operator's call).
-- Reviewer side: the cross-family review (§5) spot-verifies claims against their anchors; an unanchored claim is a Required Action, not a nit.
+- **Environment claims:** state deployment scope from primary tickets (`#13999` was local, cloud-motivated not cloud-limited).
+- **Scope claims:** "X is an `<subsystem>` release" / "Y unchanged" require a window-wide check, not one epic (§2).
+- **Designation claims:** `Release Type` / `Stability` are operator-confirmed, never inferred.
+- Reviewer side: cross-family review (§5) spot-verifies claims against anchors; an unanchored claim is a Required Action.
 
 ## §5 The quality bar — impact first, then the precedent SET — `DISCIPLINE-ONLY`
 
@@ -64,7 +61,7 @@ The measurable precedent is a **set, never one file** — majors AND minors both
 
 **Minor releases are NOT lean changelogs** — same hero-piece discipline at scoped size: one named case study or principle may lead instead of five chapters, but the narrative, sourcing, and honesty contract is identical. Structural contract (shared across the set):
 
-- **Header block:** `# Neo.mjs vX.Y.Z Release Notes` (the H1 becomes the GitHub-release title, §6) + `Release Type` / `Stability` / `Upgrade Path` lines.
+- **Header block:** `# Neo.mjs vX.Y.Z Release Notes` (H1 = GitHub release title, §6), followed immediately by an italic lead hook (≤160 chars, unique to the release, naming what it ships — populates `meta description`, `og:description`, and GitHub's release description, as in `v14.0.0`), then the attribution line (*Written and reviewed by the maintainers who built the release. Tobias Uhlig challenged the drafts and merged it.*), then `Release Type` / `Stability` / `Upgrade Path`. Never lead with attribution or metadata.
 - **TL;DR blockquote** — the release in one breath, positioned against what came before.
 - **"vX.Y in 2 Minutes"** — the one line, the stat, the gates/proofs, the honest bound.
 - **Hero chapters** — the mined arcs (§3); v13.0 carried five. Each narrates change, evidence, and numbers; each stands alone.
@@ -99,6 +96,7 @@ The notes epic's final iteration passes when:
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
 - [ ] The staging note is `.github/RELEASE_NOTES/v{version}.md` for the version passed to `--version`
+- [ ] Search-description check returns the opening lead hook (not attribution/metadata): `node --input-type=module -e "import fs from 'node:fs'; import {extractMarkdownSeoMetadata} from './buildScripts/docs/seo/seoJson.mjs'; console.log(extractMarkdownSeoMetadata(fs.readFileSync('.github/RELEASE_NOTES/v<semver>.md','utf8')).description)"`
 - [ ] `publish.mjs prepare --version <semver> --rehearse --ticket <prep leaf> --body-file <body>` passes
 
 ## Lifecycle position
