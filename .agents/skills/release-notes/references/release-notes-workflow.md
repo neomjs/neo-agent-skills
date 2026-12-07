@@ -73,6 +73,14 @@ The measurable precedent is a **set, never one file** — majors AND minors both
 - **Bans:** changelog-dump structure (grouped appendices SUPPORT the story via the §2 script, never replace it); a link ledger woven through the chapters (anchors gather in the Full Changelog tail; a chapter links what a reader would open); caveats scattered across chapters (they sit in Honest bounds); unsourced superlatives; scope-shrinking framings (§1, rule 4).
 - **Cross-family review before every iteration merges** — same rule as blog posts: it opens with the whole-note verdict, read beside the previous major, and answers the impact questions; authority-adjacent claims reviewed LAST per the blog bar.
 
+## Illustrated release books — Engine 14.2.0 onward — `DISCIPLINE-ONLY`
+
+Every Engine release from 14.2.0, including patches, gets its **own original illustrated GalleryBook**, with version-specific narrative, images, cover and edition manifest. Other repositories retain their own release processes. Set the manifest `releaseVersion` to the exact full release version. Use `engine-14-2` for 14.2.0 and `engine-14-2-1` for 14.2.1; follow the Engine release validator for prerelease slugs.
+
+Author the edition and its assets alongside the staging note. Place `<!-- neo-gallery-book: <edition-slug> -->` immediately before `[![<descriptive alt text>](<cover URL>)](<standalone reader URL>)`. The cover URL must use the full Git commit containing that edition’s cover, whose bytes must match the candidate; the reader URL targets that edition. GitHub displays the linked cover, and the same release body reaches the Portal through the content corpus, where the marker upgrades it to the native reader. Keep the fallback useful if enhancement fails.
+
+The Engine release validator (once landed) checks the marker, expected slug and exact manifest version, linked-cover shape and destination, asset availability and pinned cover object. It cannot judge originality or editorial quality, or replace browser readbacks. Before the cut, render the outgoing GitHub body and inspect the cover; verify the correct edition, original content, images and navigation on a release candidate at the equivalent reader path if the public link does not exist until deployment. After publication and corpus/Pages deployment, follow the public cover link and open the actual Portal release route; verify the correct native edition, spread navigation, fullscreen entry and exit/return. Record the deployed corpus and Pages revisions. Track deployed readback as an open release residual until it passes.
+
 ## §6 Publish-flow mechanics — the staging-file lifecycle — `MACHINE-ENFORCEABLE-CANDIDATE`
 
 The authoring surface is **`.github/RELEASE_NOTES/v{version}.md`** in the engine, one flat file per version — a hard `buildScripts/release/publish.mjs` contract, not a convention:
@@ -95,6 +103,7 @@ The notes epic's final iteration passes when:
 - [ ] Scope numbers regenerated at the cut boundary (§2 re-run) and reconciled in-document
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
+- [ ] For Engine 14.2.0 and later, the version-specific illustrated book and linked-cover fallback pass the pre-cut readback; deployed Portal native-reader/fullscreen readback remains tracked through completion (Illustrated release books)
 - [ ] The staging note is `.github/RELEASE_NOTES/v{version}.md` for the version passed to `--version`
 - [ ] Search-description check — the printed description equals the note's italic lead line, character for character (fails on attribution, metadata, or `...` truncation): `node --input-type=module -e "import fs from 'node:fs'; import {extractMarkdownSeoMetadata} from './buildScripts/docs/seo/seoJson.mjs'; console.log(extractMarkdownSeoMetadata(fs.readFileSync('.github/RELEASE_NOTES/v<semver>.md','utf8')).description)"`
 - [ ] `publish.mjs prepare --version <semver> --rehearse --ticket <prep leaf> --body-file <body>` passes
