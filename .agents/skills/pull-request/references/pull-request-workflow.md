@@ -2,13 +2,9 @@
 
 PR creation is an architectural handoff, not proof that a polished diff has the right shape.
 
-This workflow follows the declared audience, `maintainer` or `contributor`; omission means
-`maintainer`. Never infer audience from available tools. In `neomjs` repositories, contributors
-follow public issue-claim policy, tests, branch/commit steps and canonical §9 body, then report CI
-and answer feedback on the PR without private services, managed assignment or reviewer seats;
-maintainer-only steps below retain their force, and contributor completion returns to their operator.
+Follow declared audience `maintainer` (default) or `contributor`; never infer it from tools. In `neomjs` repos, contributors follow public issue-claim policy, tests, branch/commit steps, and §9 body, then report CI and answer feedback without private services, managed assignment, or reviewer seats; maintainer-only steps keep force, and contributor completion returns to their operator.
 
-> **Standalone / non-`neomjs` repository (plugin install):** apply §1 (Stepping-Back reflection), §4's pre-open AC/contract re-anchor, and `review-response-protocol.md` §§1, 3–7, 12, while following **that repository's own** commit format, `Co-Authored-By` policy, PR template, and default branch (`CONTRIBUTING.md`, recent `git log`, `.github/PULL_REQUEST_TEMPLATE*`, `gh repo view --json defaultBranchRef`). The `(#TICKET_ID)` subject rule (§3), `<noreply@*>` / backlink stripping (§3.2, §5), `--base dev` (§2, §4), and §9 anchor skeleton apply **only** to `neomjs` repositories; deliver drafted PR/reply text in chat unless asked to run `gh pr`, and never run `gh pr merge` unasked.
+> **Standalone / non-`neomjs` repo (plugin install):** apply §1, §4's AC/contract re-anchor, and `review-response-protocol.md` §§1, 3–7, 12 using **that repo's** commit format, `Co-Authored-By`, PR template, and default branch (`CONTRIBUTING.md`, `git log`, `.github/PULL_REQUEST_TEMPLATE*`, `gh repo view --json defaultBranchRef`). The `(#TICKET_ID)` rule (§3), `<noreply@*>`/backlink stripping (§3.2, §5), `--base dev` (§2, §4), and §9 anchors apply only to `neomjs` repos; deliver PR/reply text in chat unless asked to run `gh pr`, and never run `gh pr merge` unasked.
 
 ## 1. The "Stepping Back" Reflection Protocol (Pre-Commit Gate)
 
@@ -16,6 +12,7 @@ Before `git commit` and `gh pr create`, step back as an Architect:
 - **Minor gaps:** fix JSDoc/Anchor & Echo, edge cases, and test placement on the branch first.
 - **Major refactors:** keep the bounded fix and file a linked follow-up ticket.
 - **Deliberate duplication:** duplicate only when importing is structurally impossible, pinned by a shared-fixture spec ([`deliberate-duplication-audit.md`](../../pr-review/audits/deliberate-duplication-audit.md)).
+- **Write-helper brief & diff audit:** any write-helper brief names exact existing primitives to reuse, superseded code to delete, and a LOC cap; the owning seat audits the full `git diff` line-by-line before commit.
 - **Tier 2.5 foreign-authority:** if a change alters a named peer's contract/surface, send fork + recommendation + evidence and continue independent work without waiting.
 
 Declare §3.1's class before committing. Where hosted (Brain checkouts; never add `--silent` or call a separate checkout), run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]` and add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>` (`--pr-base <ref>` off-dev) before handoff. Where absent, report `agent-preflight: not hosted here; baseline <jobs> ran`. Retire this fallback when runner portability or hosting resolves.
@@ -216,16 +213,9 @@ filed first (`ticket-create` §1e). **Contributors:** report it on the issue/PR;
 Before PR prose, read the [reference-hygiene guide](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/process/reference-hygiene.md): relationships stay bare; descriptive tokens use backticks.
 
 **Close-target rules (Mandatory, CI-enforced):**
-- `Resolves #N` only targets the leaf ticket fully delivered by the PR; never an
-  Epic. Reference parent epics with `Related: #N` or `Refs #N`.
-- Every PR — any author, draft or ready — resolves exactly ONE ticket: one
-  standalone `Resolves #N`, no second line, no `Resolves #X, #Y`. `Closes` and
-  `Fixes` are forbidden. An AC the PR cannot deliver moves to the ticket's
-  `## Post-Merge Validation` or the ticket is split; `Refs` never replaces it.
-- No commit message carries a closing keyword: squash bodies built from commit
-  messages carry it to the default branch, which closes the issue. The
-  `Commit authorship` guard refuses one at pre-push and in CI; reword before
-  pushing. A pushed one needs a fresh superseding branch/PR.
+- `Resolves #N` targets one delivered leaf ticket; never an Epic (use `Related: #N` or `Refs #N` for epics).
+- Every PR — any author, draft or ready — carries one standalone `Resolves #N` (no second line, no `Resolves #X, #Y`; `Closes`/`Fixes` fail). Undelivered ACs move to `## Post-Merge Validation` or split the ticket; `Refs` never replaces `Resolves`.
+- Never put closing keywords in commit messages (squash merges close issues); `Commit authorship` rejects them at pre-push/CI — reword before pushing, or supersede a pushed one.
 
 **Merge order:** to merge after another PR, mark your close target `blocked_by` the prerequisite's ticket: `update_issue_relationship` within one repository, [GitHub's dependency route](https://docs.github.com/en/rest/issues/issue-dependencies) across them.
 The Fleet holds the merge until that ticket closes; a body line is not read.
@@ -237,6 +227,8 @@ Resolves #N
 <one-paragraph outcome — what shipped, not a restatement of the ticket>
 
 Evidence: L<X> (<sandbox-ceiling description>) → L<Y> required (<close-target ACs requiring it>). Residual: AC<N>, Residual-Owner: #<EXISTING open ticket, NOT the close target>.
+
+Deletes: <net LOC (tests included) + layer replaced/removed, or none — <why>>
 
 Micro-review eligible: <class> — <one line why>   ← optional (pr-review-guide §6.4)
 
@@ -269,19 +261,14 @@ frame ⇒ a `Frame critique:` line: each visible defect, cold readers' too, and 
 <one compressed paragraph per pivot — why direction changed, not the old text>
 ```
 
-The shared baseline enforces six unconditional anchors:
+The shared baseline enforces seven unconditional anchors:
 - **Content-line headings**, ≤3-space indent, outside fences/indented code/table rows: `## AC Evidence`, `## Test Evidence`, `## Post-Merge Validation`, `## Deltas`.
+- **Filled content line:** `Deletes:` (net LOC incl. tests + replaced/removed layer, or `none — <why>`).
 - **Substring prefixes:** `Evidence:`, `Authored by `.
 
-`Resolves #N` must stand alone. A heading mentioned in prose is not a heading; do not tighten
-substring prefixes. Brain preflight checks AC count, coverage and residual owners only where
-hosted; the shared job checks anchor presence, not rows or consistency.
+`Resolves #N` stands alone; prose mentions never satisfy headings, and substring prefixes stay loose. Brain preflight validates AC count, coverage, and residual owners where hosted; the shared job checks anchor presence only.
 
-Write `## AC Evidence` last. Cross-read each row against the finished body and actual job selection:
-CI-covered must really run in CI; a blocking pre-merge gate cannot hide under Post-Merge Validation.
-Declare achieved versus required evidence and unavailable-environment residuals in `Evidence:` and
-`## Post-Merge Validation` ([Evidence Ladder](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/process/evidence-ladder.md)).
-Green anchors prove neither coverage nor consistency; reviewers still count and cross-check ACs.
+Write `## AC Evidence` last and cross-read against the body and actual CI jobs: `CI-covered` must run in CI, and blocking gates cannot hide under `## Post-Merge Validation`. Record achieved vs. required evidence and residuals in `Evidence:` and `## Post-Merge Validation` ([Evidence Ladder](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/process/evidence-ladder.md)); reviewers still count and cross-check ACs.
 
 ## 10. Authorship Respect
 
