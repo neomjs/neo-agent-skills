@@ -9,8 +9,9 @@
  * previous home could not have.
  *
  * **CLI flags:** `--base <ref>`, `--body-file <path>`, `--close-target-only`, `--rendered-paths <json>`,
- * and `-h` / `--help`. Also exports {@link findRenderedSurfaceViolations}, {@link parseRenderedPaths},
- * and {@link matchesRenderedPaths} so callers with custom surface rules can reuse the validator directly.
+ * and `-h` / `--help`. Also exports {@link findDeletesViolations}, {@link findRenderedSurfaceViolations},
+ * {@link parseRenderedPaths}, and {@link matchesRenderedPaths} so callers with custom surface rules can reuse the
+ * validator directly.
  *
  * **There is no corrective comment, deliberately.** An earlier revision of this contract promised
  * the wrapper would post one on `opened`. It is retired for a reason that comes from this file's own
@@ -833,6 +834,74 @@ export function findRenderedSurfaceViolations(body = '', {renderedSurface = true
 }
 
 /**
+ * The line every agent PR carries naming net LOC (tests included) and the replaced/removed layer, or `none — <why>`.
+ * @member {String} DELETES_ANCHOR
+ */
+export const DELETES_ANCHOR = 'Deletes:';
+
+/**
+ * @summary Returns true when a visible prose line declares a filled `Deletes:` line (deletion summary or `none — <why>`).
+ * @param {String} [line='']
+ * @returns {Boolean}
+ */
+function isDeletesLine(line = '') {
+    if (afterDirectivePrefix(stripInlineCodeSpans(line), DELETES_ANCHOR) === null) return false;
+
+    const rawRest = afterDirectivePrefix(line, DELETES_ANCHOR);
+    if (rawRest === null) return false;
+
+    const value = unwrapBackticks(rawRest);
+    if (!value || value.startsWith('<')) return false;
+
+    const lower = value.toLowerCase();
+    let noneLen = 0;
+
+    if (lower.startsWith('none')) {
+        noneLen = 4
+    } else if (lower.startsWith('n/a')) {
+        noneLen = 3
+    }
+
+    if (noneLen > 0) {
+        const after = value.slice(noneLen);
+
+        if (after.length === 0 || /^[\s—–\-:;,.()]/.test(after)) {
+            let rest = after.trimStart(),
+                sep  = 0;
+
+            while (
+                sep < rest.length
+                && (rest[sep] === '—' || rest[sep] === '–' || rest[sep] === '-' || rest[sep] === ':' || rest[sep] === ';' || rest[sep] === ',')
+            ) {
+                sep++
+            }
+
+            if (sep === 0) {
+                if (!rest.startsWith('(') || !rest.endsWith(')')) return false;
+                const inner = unwrapBackticks(rest.slice(1, -1));
+                return Boolean(inner) && !inner.startsWith('<')
+            }
+
+            const reason = unwrapBackticks(rest.slice(sep));
+            return Boolean(reason) && !reason.startsWith('<')
+        }
+    }
+
+    return true
+}
+
+/**
+ * @summary Refuses an agent PR body missing a filled `Deletes:` line outside code blocks and HTML comments.
+ * @param {String} [body=''] Pull-request body.
+ * @returns {String[]} The one violation, or none.
+ */
+export function findDeletesViolations(body = '') {
+    if (visibleMarkdownLines(body).some(isDeletesLine)) return [];
+
+    return [`${DELETES_ANCHOR} name net LOC (tests included) and the replaced/removed layer, or write "${DELETES_ANCHOR} none — <why>" with the reason filled in.`]
+}
+
+/**
  * @summary Returns every reason this body must be refused, in the order a reader should fix them.
  *
  * Pure and transport-free: the same body yields the same findings whether it came from a webhook, a
@@ -850,6 +919,7 @@ export function findBodyViolations({body = '', ciJobs, renderedSurface = false} 
 
     visible.push(
         ...findCloseTargetViolations(body),
+        ...findDeletesViolations(body),
         ...findImageEmbedViolations(body),
         ...findFrameCritiqueViolations(body),
         ...findCiJobViolations(body, ciJobs),

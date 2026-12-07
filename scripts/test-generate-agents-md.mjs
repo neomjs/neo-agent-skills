@@ -627,7 +627,10 @@ for (const [skill, refusal] of [['missing-skill', /unknown skill/], ['constructo
     // The public author uses the shipped canonical body, without inventing private session identity.
     const workflow = readFileSync(join(installed, '.agents/skills/pull-request/references/pull-request-workflow.md'), 'utf8'),
           template = /\*\*Minimum-viable PR body structure:\*\*\n```markdown\n([\s\S]*?)```/.exec(workflow)[1],
-          publicBody = template.replace('Resolves #N', 'Resolves #1') + '\nAuthored by external-author fixture (test model, test harness).\n',
+          publicBody = template
+              .replace('Resolves #N', 'Resolves #1')
+              .replace(/^Deletes:.*$/m, 'Deletes: none — public author fixture')
+              + '\nAuthored by external-author fixture (test model, test harness).\n',
           bodyPath = join(consumer, 'public-author-body.md'),
           bodyBin = join(binDir, 'neo-agent-skills-pr-body');
 

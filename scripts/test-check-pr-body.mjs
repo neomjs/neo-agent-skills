@@ -13,12 +13,14 @@ import {
     CI_JOBS_ANCHOR,
     COLD_LOOK_ANCHOR,
     COLD_LOOK_NA_ANCHOR,
+    DELETES_ANCHOR,
     FRAME_CRITIQUE_ANCHOR,
     INVISIBLE_PR_BODY_ANCHORS,
     VISIBLE_PR_BODY_ANCHORS,
     ZERO_PAINT_WITNESS_ANCHOR,
     findBodyViolations,
     findCiJobViolations,
+    findDeletesViolations,
     findFrameCritiqueViolations,
     findImageEmbedViolations,
     findRenderedSurfaceViolations,
@@ -42,6 +44,7 @@ function goodBody(extra = '') {
         'Resolves #1234',
         '',
         'Evidence: L2 (unit) → L2 required. No residuals.',
+        'Deletes: none — test fixture.',
         '',
         '## AC Evidence',
         '| AC-1 | covered |',
@@ -316,6 +319,58 @@ VISIBLE_PR_BODY_ANCHORS.concat(INVISIBLE_PR_BODY_ANCHORS).filter(spec => spec.ma
         assert.equal(cli(['--close-target-only'], `Resolves #1\n${line}`).code, 0, `"${line}" is not a closing reference`);
         assert.deepEqual(findBodyViolations({body: `${line}\n${goodBody()}`}).visible, [], `"${line}" keeps the agent scope green`)
     })
+}
+
+// ── Every agent PR names what it deletes (Deletes: line) ───────────────────────────────────────
+{
+    const withoutDeletes = goodBody()
+        .split('\n').filter(line => !line.startsWith(DELETES_ANCHOR)).join('\n');
+
+    assert.equal(findDeletesViolations(withoutDeletes).length, 1, 'a body without Deletes: must be refused');
+    assert.ok(findDeletesViolations(withoutDeletes)[0].startsWith(DELETES_ANCHOR), 'the finding names Deletes:');
+    assert.ok(findBodyViolations({body: withoutDeletes}).visible.some(v => v.startsWith(DELETES_ANCHOR)),
+        'findBodyViolations surfaces missing Deletes: as a visible violation');
+
+    const cliMissing = cli([], withoutDeletes);
+
+    assert.equal(cliMissing.code, 1, 'CLI exits 1 when Deletes: is absent');
+    assert.ok(cliMissing.text.includes(`First missing: ${DELETES_ANCHOR}`), 'CLI names Deletes: on failure');
+
+    for (const valid of [
+        `${DELETES_ANCHOR} -1,749 LOC (tests included) — retired seven run-done one-shot scripts`,
+        `${DELETES_ANCHOR} +12 / -45 (-33 net LOC, tests included) — replaced legacy parser`,
+        `${DELETES_ANCHOR} none — docs-only pointer update`,
+        `${DELETES_ANCHOR} N/A — new mechanical guard, no superseded layer`,
+        `${DELETES_ANCHOR} none (bug fix in existing path)`,
+        `- **${DELETES_ANCHOR}** -42 LOC — removed duplicate helper`,
+        `${DELETES_ANCHOR} nonessential wrapper removed (-20 LOC)`
+    ]) {
+        const body = `${withoutDeletes}\n${valid}`;
+
+        assert.deepEqual(findDeletesViolations(body), [], `valid Deletes: line must pass: ${valid}`);
+        assert.deepEqual(findBodyViolations({body}).visible, [], `valid Deletes: keeps body green: ${valid}`)
+    }
+
+    for (const invalid of [
+        DELETES_ANCHOR,
+        `${DELETES_ANCHOR}   `,
+        `${DELETES_ANCHOR} <net LOC (tests included) + layer replaced/removed, or none — <why>>`,
+        `${DELETES_ANCHOR} none`,
+        `${DELETES_ANCHOR} none.`,
+        `${DELETES_ANCHOR} N/A`,
+        `${DELETES_ANCHOR} none —`,
+        `${DELETES_ANCHOR} none — <why>`,
+        `${DELETES_ANCHOR} none — \`<why>\``,
+        `${DELETES_ANCHOR} none ()`,
+        `\`${DELETES_ANCHOR}\` none — inline mention`,
+        `The ${DELETES_ANCHOR} line is documented elsewhere.`,
+        `\`\`\`md\n${DELETES_ANCHOR} none — fenced\n\`\`\``,
+        `    ${DELETES_ANCHOR} none — indented`,
+        `<!-- ${DELETES_ANCHOR} none — hidden in HTML comment -->`
+    ]) {
+        assert.equal(findDeletesViolations(`${withoutDeletes}\n${invalid}`).length, 1,
+            `invalid Deletes: form must be refused: ${invalid}`)
+    }
 }
 
 // ── raw.githubusercontent.com image embeds 404 on private repos ────────────────────────────────
