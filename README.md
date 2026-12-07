@@ -400,6 +400,75 @@ A release carries every commit merged since the last tag, Dependabot's and forks
 
 `scripts/check-version-bump.mjs` checks that a maintainer's version is new and that Dependabot and forks keep the base version. The pull request body names which part it bumps, and why.
 
+## Contributing
+
+To pick up an issue, check current assignees and linked pull requests and leave a short claim comment before starting.
+Open pull requests against `dev` (never `main`), keep the base `package.json` and `package-lock.json` version on pull
+requests from forks (see [Versioning](#versioning) and [Authority](#authority)), and use the repository PR template
+anchors — including a standalone `Resolves #<issue-id>` line and the closing `Authored by @<github-handle> (<model +
+version>, reasoning: <effort or default>, <agent or harness>).` disclosure (or `(no LLM)` when none assisted).
+
+### Scoped maintainer help, branch updates, timing, and credit
+
+A correct first pull request can be approved as-is. When changes are needed, the reviewer leaves actionable feedback and
+the first meaningful content revision stays with you unless you ask for help sooner.
+
+**Inviting help and giving consent (choice stays yours):**
+- **Optional invitation:** Whether you open your PR in the GitHub web UI, via `gh pr create`, or through an agent, you
+  can add a plain note in the PR description or a comment — for example, *"Open to scoped maintainer help on `<area>` —
+  please propose a scope first."* That welcomes an offer; it never authorizes an automatic push.
+- **Affirmative, scoped consent:** Before a maintainer pushes a first content edit to your PR branch, they propose a
+  specific scope and validation plan and wait for an affirmative reply from your GitHub account accepting that scope.
+  Later edits stay within that agreement; new intent, API or design changes, or a substantial replacement require a new
+  agreement.
+- **Decline or withdraw anytime:** You can decline any offer or withdraw consent in a new PR comment at any time;
+  withdrawal stops further maintainer edits.
+- **What never counts as consent or a gate:** No pre-checked or default field and no GitHub edit-access flag
+  (*Allow edits by maintainers*) counts as consent. No issue label, merge count, or model brand is a competence test or
+  proof of consent, and you never need any private tool or internal ceremony to contribute or request help.
+
+**Next owner, branch updates, and safe local handback:**
+- **Who owns the next step:** While review, CI approval/reruns, or authorized mechanical base integration are pending,
+  a maintainer owns the next step. Once feedback, a help offer, or a branch update is handed back to you, you own the
+  next step (revising, accepting/declining/withdrawing an offer, or pulling the updated branch). If a maintainer cannot
+  run a CI or integration step on your PR, they name the limitation on the PR and stay responsible for coordinating it
+  rather than asking you to use private tools.
+- **Mechanical base churn vs. semantic conflicts:** Maintainers handle mechanical base updates where authorized, so you
+  are asked to rebase for our moving `dev` branch at most once. Maintainer base updates preserve your commits by
+  merging `dev` into your PR branch rather than rebasing or force-pushing. When handed back, pull cleanly with
+  `git pull --ff-only` on your tracking branch; if you already have unpushed local commits that diverge, keep them and
+  let the maintainer know so we can reconcile without losing your work. Any semantic conflict or behavioral change is a
+  content decision that requires your agreement.
+
+**Timing, waits, credit, and residuals:**
+- **Our waits never count against you:** Time spent waiting on maintainer review, CI, or integration never counts as
+  contributor inactivity.
+- **Dependency dates vs. check-ins and claims:** A concrete reply-by date is used only when there is a named blocked
+  dependency and an available author action; it gives at least three working days from the latest legitimate
+  action-adding handback and states the date and timezone. Repeating an unchanged request does not reset the date.
+  Ordinary check-ins stay separate, and existing repository claim conventions, competing-PR precedence, and disclosure or
+  close-target rules remain unchanged (scoped help creates no priority over another PR).
+- **Truthful credit and merged close targets:** Your commit authorship and original PR merge credit stay intact, and
+  declining help alone never justifies replacing your PR. If the original close-target issue merges through another PR
+  while your PR still carries useful remaining work, a maintainer compares the residual diff against `dev` and offers
+  to retarget your existing PR to a focused follow-up issue before considering a separate replacement.
+
+**Examples:**
+- **Consent:** You comment *"Open to scoped maintainer help on the link check failure — please propose a scope first."*
+  A maintainer replies naming the exact file and check they plan to run; only after your GitHub account replies
+  *"Go ahead with that scope"* do they push, and if you later reply *"Stop here, I'll take the rest,"* maintainer edits
+  stop immediately.
+- **Our wait:** You push a fix and wait four days for maintainer CI approval and review. None of those four days counts
+  as contributor inactivity or starts a dependency clock.
+- **Mechanical vs. semantic conflict:** Another PR edits an unrelated section of a file — a maintainer merges `dev` into
+  your PR branch (preserving your commits) and hands it back for `git pull --ff-only`. By contrast, if `dev` changed
+  the same rule's contract and resolving it changes behavior, the maintainer stops and agrees on the resolution with
+  you first.
+- **Residual retargeting:** Another PR merges and resolves an open issue while your PR for that issue also includes a
+  valid edge-case fix not yet on `dev`. Instead of silently closing your PR, a maintainer compares your remaining
+  changes against `dev` and offers to link a focused issue so the remaining fix can land on your PR with your credit
+  intact.
+
 ## Authority
 
 Skills are authored on `dev`:
