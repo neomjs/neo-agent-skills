@@ -117,7 +117,7 @@ Graduation is the transition from speculative Discussion to actionable Epic / ti
 
 ### 6.1 Scope Classification (mandatory in Discussion body header)
 
-Author declares scope in Discussion body via `Scope: high-blast` or `Scope: low-blast`. Default on ambiguity: **high-blast** (conservative). Cross-family reviewers can challenge classification via `[GRADUATION_DEFERRED — reclassification request]`. Operator can override classification under AGENTS.md §0 Invariant. Blast-class governs the §6 Consensus Mandate only; §5.2's Step-Back triggers fire independently (an epic-bound wave is Step-Back-mandatory even when low-blast here).
+Author declares scope in Discussion body via `Scope: high-blast` or `Scope: low-blast`. Default on ambiguity: **high-blast** (conservative). Cross-family reviewers can challenge classification via `[GRADUATION_DEFERRED — reclassification request]`. The operator can override the classification. Blast-class governs the §6 Consensus Mandate only; §5.2's Step-Back triggers fire independently (an epic-bound wave is Step-Back-mandatory even when low-blast here).
 
 | Class | Definition | Graduation gate |
 |-------|------------|-----------------|
