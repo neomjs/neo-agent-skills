@@ -73,6 +73,14 @@ The measurable precedent is a **set, never one file** — majors AND minors both
 - **Bans:** changelog-dump structure (grouped appendices SUPPORT the story via the §2 script, never replace it); a link ledger woven through the chapters (anchors gather in the Full Changelog tail; a chapter links what a reader would open); caveats scattered across chapters (they sit in Honest bounds); unsourced superlatives; scope-shrinking framings (§1, rule 4).
 - **Cross-family review before every iteration merges** — same rule as blog posts: it opens with the whole-note verdict, read beside the previous major, and answers the impact questions; authority-adjacent claims reviewed LAST per the blog bar.
 
+## Illustrated release books — Engine 14.2.0 onward — `DISCIPLINE-ONLY`
+
+Every Engine release from 14.2.0, including patches, gets its **own original illustrated GalleryBook**, with version-specific narrative, images, cover and edition manifest. Do not reuse the previous release’s book as the new release’s content. Other repositories retain their own release processes.
+
+Author the edition and its assets alongside the staging note. Place the Neo Markdown edition marker immediately before a publicly accessible linked cover in the note: `<!-- neo-gallery-book: <edition-slug> -->`, followed by `[![<descriptive alt text>](<public cover URL>)](<public reader URL>)`. Use the actual edition slug and durable published asset URLs. GitHub renders the linked cover as the readable fallback; the same release body is archived into the content corpus, from which the Portal upgrades the marked cover to its native reader. Keep the fallback useful if enhancement fails.
+
+Before the cut, render the outgoing GitHub body, inspect the cover and follow its reader link to the correct edition; verify its original content, images and navigation. After publication and corpus/Pages deployment, open the actual Portal release route and verify the correct native edition, spread navigation, fullscreen entry and exit/return. Record the deployed corpus and Pages revisions with this readback. A staged preview or GitHub cover alone does not prove the deployed Portal; retain that verification as an open release residual until it passes.
+
 ## §6 Publish-flow mechanics — the staging-file lifecycle — `MACHINE-ENFORCEABLE-CANDIDATE`
 
 The authoring surface is **`.github/RELEASE_NOTES/v{version}.md`** in the engine, one flat file per version — a hard `buildScripts/release/publish.mjs` contract, not a convention:
@@ -95,6 +103,7 @@ The notes epic's final iteration passes when:
 - [ ] Scope numbers regenerated at the cut boundary (§2 re-run) and reconciled in-document
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
+- [ ] For Engine 14.2.0 and later, the version-specific illustrated book and linked-cover fallback pass the pre-cut readback; deployed Portal native-reader/fullscreen readback remains tracked through completion (Illustrated release books)
 - [ ] The staging note is `.github/RELEASE_NOTES/v{version}.md` for the version passed to `--version`
 - [ ] Search-description check — the printed description equals the note's italic lead line, character for character (fails on attribution, metadata, or `...` truncation): `node --input-type=module -e "import fs from 'node:fs'; import {extractMarkdownSeoMetadata} from './buildScripts/docs/seo/seoJson.mjs'; console.log(extractMarkdownSeoMetadata(fs.readFileSync('.github/RELEASE_NOTES/v<semver>.md','utf8')).description)"`
 - [ ] `publish.mjs prepare --version <semver> --rehearse --ticket <prep leaf> --body-file <body>` passes
