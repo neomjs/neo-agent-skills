@@ -68,6 +68,6 @@ Recipient: AGENT:*
 
 ## 6. Cross-References
 
-- AGENTS.md §0 Invariant 7 — Map-tier entry-point (per #11534)
+- AGENTS.md Critical Gate 7 — Map-tier entry-point (per #11534)
 - peer-role-mode §6.5 / §6.5.1 / §6.6 / §7 — `[lane-claim]` semantics + `[lane-override]` + authority hierarchy + anti-patterns
 - `neomjs/neo-agent-brain#adr:lane-intent-coordination-primitive` — substrate-evolution rationale + canonical examples + edge cases + sister primitives
