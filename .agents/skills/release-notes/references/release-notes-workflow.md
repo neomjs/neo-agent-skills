@@ -15,18 +15,7 @@ Authoritative protocol for authoring Neo.mjs release notes (formalized from v13.
 
 Derive the window from **multiple sources, trusting none alone**:
 
-- **Scope from the corpus, never the engine mirror.** `analyzeClosedSinceRelease.mjs` counts merged PRs, resolved tickets and epic closures, with author, title-scope, label and parent-epic tables. It reads the `resources/content` beside itself, and the engine's copy froze on 2026-08-26 and undercounts silently (13.2: 1,365 of 1,953 PRs). Until neomjs/neo#17416 gives it a declared root, run a copy over a sparse corpus checkout, from an engine checkout (for `gray-matter`):
-  ```bash
-  T=$(mktemp -d)
-  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/neomjs/github-content-sync "$T/c"
-  git -C "$T/c" sparse-checkout set neo/issues neo/pulls
-  mkdir -p "$T/r/buildScripts/release" "$T/r/resources/content"
-  cp buildScripts/release/analyzeClosedSinceRelease.mjs "$T/r/buildScripts/release/"
-  ln -s "$T/c/neo/issues" "$T/c/neo/pulls" "$T/r/resources/content/"
-  ln -s "$PWD/node_modules" "$T/r/"
-  node "$T/r/buildScripts/release/analyzeClosedSinceRelease.mjs" "$(gh release view 13.1.0 -R neomjs/neo --json publishedAt -q .publishedAt)" --format markdown
-  ```
-  For another release line, swap `neo` for its repository and `13.1.0` for its previous release. After the split, a window spans several lines: count PRs and tickets, never commits, and split lines by title scope and parent epic. Re-run at the cut against a live GitHub count.
+- **Scope from live GitHub, never a stale corpus mirror.** Count merged PRs via `gh pr list --state merged --base dev --search "merged:>=<previous publishedAt>"` (phrased *"merged X pull requests, excluding the Y from Dependabot"*), plus `gh search issues` / GraphQL for closed-issue splits and `org:neomjs` totals. Count PRs and tickets, never commits; re-run at the cut head. Keep `analyzeClosedSinceRelease.mjs` only when synced-corpus author/epic tables are explicitly wanted.
 - Release project boards — **board state ≠ shipped reality either way**: unfiled work makes boards look done (v13.1: 300–500 unfiled changes), and done-columns can hold deferred work.
 - Milestone views and **the operator's magnitude estimate** — the human carries the unfiled-work picture; whether to mention unfiled mass is an editorial call, but it must inform scope framing.
 
@@ -69,8 +58,8 @@ The measurable precedent is a **set, never one file** — majors AND minors both
 - **Honest bounds** — what is proven vs what is the standing watch; test-borne vs production-borne evidence, stated in-document. Velocity/scale numbers qualified in BOTH directions (`v12.1.0.md` contextualizes a *lower* number; silence is the failure mode).
 - **Named case studies with real timelines** — bug names as narrative hooks, actual clock-time, verbatim human moments in `> [!NOTE]` sidebars; Mermaid before/afters (render-verified before merge — `guide-authoring-bar` §3; a staging note renders at `#/news/releases/<id>` once a local `releases.json` lists it) and code-in-action where the story is architectural.
 - **Continuity / upgrade path** — what existing users do, what defers to the next release (minors use the drop-in-replacement idiom where true, per `v11.24.0.md`).
-- **Full Changelog tail** — the grouped enumeration closes the document (regenerated at cut boundary, §2), after the narrative, never instead of it.
-- **Bans:** changelog-dump structure (grouped appendices SUPPORT the story via the §2 script, never replace it); a link ledger woven through the chapters (anchors gather in the Full Changelog tail; a chapter links what a reader would open); caveats scattered across chapters (they sit in Honest bounds); unsourced superlatives; scope-shrinking framings (§1, rule 4).
+- **Full Changelog tail** — written from `gh pr list` (§2), grouped in `<details>` blocks as in `v14.0.0`, and regenerated at the cut head (never replacing the narrative). Credit every outside contributor and active team member (never `@dependabot`) with a bare `@handle` (GitHub's Release Contributors widget `mentions_count` ignores `[@handle](url)` links; keep clickable links in community prose backed by bare `@handle`s in the Full Changelog and team line).
+- **Bans:** changelog-dump structure (grouped appendices support the story, never replace it); a link ledger woven through the chapters (anchors gather in the Full Changelog tail; a chapter links what a reader would open); caveats scattered across chapters (they sit in Honest bounds); unsourced superlatives; scope-shrinking framings (§1, rule 4).
 - **Cross-family review before every iteration merges** — same rule as blog posts: it opens with the whole-note verdict, read beside the previous major, and answers the impact questions; authority-adjacent claims reviewed LAST per the blog bar.
 
 ## Illustrated release books — Engine 14.2.0 onward — `DISCIPLINE-ONLY`
@@ -86,7 +75,7 @@ The Engine release validator (once landed) checks the marker, expected slug and 
 The authoring surface is **`.github/RELEASE_NOTES/v{version}.md`** in the engine, one flat file per version — a hard `buildScripts/release/publish.mjs` contract, not a convention:
 
 1. **Pre-flight requires it** (`publish.mjs` §1): the release ERRORS if the file is absent. The version comes from `prepare --version <semver>`, set in the release commit.
-2. The file is **committed and iterated on dev** ahead of the cut (§1) — the v13.0 lineage precedent, formalized.
+2. The file is **committed and iterated on dev** ahead of the cut (§1). **Never author YAML frontmatter:** `publish.mjs` (`stampReleaseNote`) stamps `tagName`, `name`, `publishedAt`, `isPrerelease`, and `isDraft` only when absent (`matter.test` leaves an authored header frozen), and `prepare.mjs` adds `seoSourcePaths`.
 3. `publish.mjs finish` releases the merged note (frontmatter stripped, first H1 = title) with the **atomic-changelog-hash line** in the release body, via `gh release create` on the merge commit (cascades to npm).
 4. **The note is kept through its own release**; the next `prepare` removes it (`dropReleasedNotes`). The SECOND runbook command, `npm run ai:post-release-sync` (fail-closed preflight; publish prints it), uploads the Knowledge Base and writes nothing into the engine. The corpus picks the release up from GitHub Releases.
 5. **Its guards:** `PublishReleaseNoteOrphan.spec.mjs` pins the authored path, the kept file and the flat layout; the release-note link scan in `Generate.spec.mjs` refuses mutable GitHub links.
@@ -100,7 +89,7 @@ The notes epic's final iteration passes when:
 - [ ] The operator read the TL;DR and chapter titles at iteration 1, while direction was cheap to change
 - [ ] Iteration banner removed; content reviewed cross-family at final head, the review opening with `CONVERTS` read beside the previous major (§5)
 - [ ] `Release Type` / `Stability` designations operator-confirmed (§4)
-- [ ] Scope numbers regenerated at the cut boundary (§2 re-run) and reconciled in-document
+- [ ] Scope numbers and Full Changelog regenerated from live GitHub (§2, §5), with bare `@handle` mentions covering every outside contributor and active team member
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
 - [ ] For Engine 14.2.0 and later, the version-specific illustrated book and linked-cover fallback pass the pre-cut readback; deployed Portal native-reader/fullscreen readback remains tracked through completion (Illustrated release books)
