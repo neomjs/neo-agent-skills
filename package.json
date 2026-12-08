@@ -1,6 +1,6 @@
 {
   "name": "neo-agent-skills",
-  "version": "2.21.2",
+  "version": "2.22.0",
   "description": "Battle-tested skills and Claude Code plugins for coding agents: adversarial PR review, pre-code issue verification, /compact recovery, prompt-injection defense, and portable CI guards — works on any repo.",
   "type": "module",
   "license": "MIT",

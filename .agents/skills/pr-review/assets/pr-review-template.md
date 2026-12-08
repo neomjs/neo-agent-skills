@@ -34,7 +34,7 @@ Per §9 Strategic-Fit Step-Back:
 *Source from substrate inputs below, never the PR's self-description.*
 
 *   **Inputs Read Before Patch:** [Ticket (`Design authority:` first on behavior changes), changed-file list, base `dev` source, verified siblings, owning ADR/guide.]
-*   **In Practice:** [Real-run or public-flow receipt for the handled state (guide §0), or scoped `N/A — no handled state`. None ⇒ Premise-invalid.]
+*   **In Practice:** [Real-run/public-flow receipt for handled state. For refusal/guard/cutover, census rejected upgraded-host states (terminal or eligible + live migration; no stubs). `N/A — no handled state` only if neither applies. Missing receipt ⇒ Premise-invalid.]
 *   **Expected Solution Shape:** [1–3 sentences: owning surface (on a view: where the host already keeps this kind of information; a green-field view: its `Design authority:` line and the design seat's read), simplest idiomatic shape, what boundary NOT to hardcode, required test isolation.]
 *   **Patch Verdict:** [Matches / improves / contradicts expected shape, citing exact diff/source evidence.]
 *   **Premise Coherence:** [Specific verdict against verify-before-assert · friction→gold · flat-peer-team · no-hold · two-hemisphere organism, or scoped `N/A — no value-surface (scope: …)`.]
