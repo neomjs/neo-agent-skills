@@ -5,7 +5,7 @@ repos: neo, neo-agent-brain, neo-agent-skills, neo-agent-institution, devindex
 audiences: maintainer
 ---
 ## §mailbox_check_protocol
-At turn start you MUST first drain broadcasts blind, `mark_read({all: true, includeUnseenBroadcasts: true})` (never read one, not even its subject; unseen direct messages survive), then read the headlines, `list_messages({status:'unread', projection:'compact', limit:10})`, and state the count. **Missing/erroring ≠ empty inbox — that is degradation: `/self-repair` before resuming the lane.**
+Check mail on boot/recovery, before a new lane, on an idle wake, or mid-lane on `priority: 'high'` only (`normal`/`low` wait until the lane releases): blind-drain broadcasts, `mark_read({all: true, includeUnseenBroadcasts: true})` (DMs survive), then `list_messages({status:'unread', projection:'compact', limit:10})`. **Missing/erroring ≠ empty: `/self-repair` first.**
 
 **Lead-role baton intake:** a **valid targeted** unread `lead-role-baton` ⇒ `/lead-role` immediately, unless the operator's current-turn instruction overrides; broadcast/stale/malformed never authorizes self-election. Constraints: §lead_role_baton_intake.
 
