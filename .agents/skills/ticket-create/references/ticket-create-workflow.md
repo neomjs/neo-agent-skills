@@ -17,7 +17,7 @@ A ticket that calls an existing behavior wrong carries its `Design authority:` l
 ### 1a. The Content Sweep (Duplicate Detection)
 Verify no equivalent ticket or closed exclusion already exists. Redundant tickets pollute the Knowledge Base.
 
-Duplicates hide in **two substrates**; sweep **both as the LAST step immediately before `create_issue`** — never at turn-start or before drafting. A pre-draft sweep goes stale while you write: in a thundering herd, a peer's ticket can land in between. The turn-start mailbox check (`§mailbox_check_protocol`) is for general coordination, **not** the dup gate.
+Duplicates hide in **two substrates**; sweep **both as the LAST step immediately before `create_issue`** — never at lane-start or before drafting. A pre-draft sweep goes stale while you write: in a thundering herd, a peer's ticket can land in between. The boundary mailbox check (`§mailbox_check_protocol`) is for general coordination, **not** the dup gate.
 
 **(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates, older open owners and closed rulings:** read at least the latest 20 open GitHub issues from the live tracker (issue number, title, author, labels, URL), then query open and closed state on the problem's nouns: an open owner older than the latest 20 is the one a fold needs.
 
@@ -41,7 +41,7 @@ Record them on one attestation line in the ticket body, e.g. `Live latest-open +
 list_messages({ status: 'all', projection: 'compact', limit: 30 })  // ALL read-states
 ```
 
-**Filter by recency + scope, NOT read-status.** A `[lane-claim]` already marked read during turn-start mailbox triage is still an active claim — `status: 'unread'` hides it and causes duplicate filing (read-status tracks consumption, not relevance). Keep messages whose `sentAt` falls in the herd window (~last 30–60 min) **and** whose `[lane-claim]`/`[lane-intent]` subject overlaps your scope (`taggedConcepts: ['lane-claim']` is optional; subject-scan stays primary).
+**Filter by recency + scope, NOT read-status.** A `[lane-claim]` already marked read during routine mailbox triage is still an active claim — `status: 'unread'` hides it and causes duplicate filing (read-status tracks consumption, not relevance). Keep messages whose `sentAt` falls in the herd window (~last 30–60 min) **and** whose `[lane-claim]`/`[lane-intent]` subject overlaps your scope (`taggedConcepts: ['lane-claim']` is optional; subject-scan stays primary).
 
 **Tiebreak — first-claim-timestamp-wins:** the **earliest claim/file timestamp wins**, and an earlier *unfiled claim* outranks a later *filed ticket*. The later party stands down; if it already filed, it closes its duplicate and ports unique substance onto the survivor (earlier claimant absorbs later filer's content, **not** the reverse). A contested-lane resolution MUST set `wakeSuppressed: false` — claim-class is quiet by default (#15987), so omitting it leaves the signal mailbox-only.
 
