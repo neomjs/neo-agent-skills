@@ -22,13 +22,18 @@ on:
 permissions: {}
 
 jobs:
-  analyze:
+  # Each language analyzes in parallel with `upload: never` and stages its post-processed SARIF file
+  # (which already carries its `/language:<language>/` category, fingerprints, and diff filtering).
+  # Uploading per leg would let fast legs (`actions`, `c-cpp`) report minutes before `javascript-typescript`,
+  # leaving GitHub Code Scanning displaying a transient neutral "1 configuration not found" check until the
+  # slowest leg finishes. Job `analyze` below publishes all staged runs atomically once every leg succeeds.
+  scan:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
       actions: read          # CodeQL reads its own run in a private repository
       contents: read
-      security-events: write # upload the analysis
+      security-events: write # preserve default-branch CodeQL database upload
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +52,65 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
+          upload: never
+          post-processed-sarif-path: ${{ runner.temp }}/codeql-sarif/${{ matrix.language }}
+
+      - name: Stage SARIF artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: ${{ runner.temp }}/codeql-sarif/${{ matrix.language }}/upload.sarif
+          retention-days: 1
+          if-no-files-found: error
+
+  # Keep this job's YAML ID as `analyze` so GitHub Code Scanning records the same `analysis_key`
+  # (`.github/workflows/codeql.yml:analyze`) already present on consumer default branches.
+  analyze:
+    name: Upload SARIF
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read          # download artifacts and read run metadata
+      contents: read
+      security-events: write # upload the combined SARIF atomically
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Download staged SARIF artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: codeql-sarif-*
+          merge-multiple: false
+          path: ${{ runner.temp }}/codeql-sarif
+
+      - name: Fetch SARIF merger
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REPO: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: >-
+          gh api -H 'Accept: application/vnd.github.raw+json'
+          "repos/${WORKFLOW_REPO}/contents/scripts/merge-codeql-sarif.mjs?ref=${WORKFLOW_SHA}"
+          > "${RUNNER_TEMP}/merge-codeql-sarif.mjs"
+
+      - name: Merge per-language SARIF runs
+        env:
+          EXPECTED_LANGUAGES: ${{ inputs.languages }}
+        run: >-
+          node "${RUNNER_TEMP}/merge-codeql-sarif.mjs"
+          "${RUNNER_TEMP}/codeql-sarif"
+          "${RUNNER_TEMP}/codeql-combined.sarif"
+
+      - name: Upload combined SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ runner.temp }}/codeql-combined.sarif
+          wait-for-processing: true
 
   # A file CodeQL cannot parse emits no alerts and clears the alert gate: "unparseable" and "clean" look
   # the same there. This job reads every completed Analyze log and fails naming each dropped file. The
@@ -54,7 +118,7 @@ jobs:
   # checkout, where a pull request could relax the gate it is judged by.
   extraction-guard:
     name: CodeQL extraction guard
-    needs: analyze
+    needs: scan
     runs-on: ubuntu-latest
     permissions:
       actions: read  # read the Analyze jobs' logs
