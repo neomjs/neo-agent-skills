@@ -286,7 +286,8 @@ export function validateReusablePrBaseline(source) {
               ['guards base check uses the event head', /^ {10}EVENT_PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}$/m, guardsBaseStep],
               ['guards base in history', /^ {10}git cat-file -e "\$\{base_sha\}\^\{commit\}"$/m, guardsBaseStep],
               ['guards base SHA', /^ {10}BASE_SHA: \$\{\{ steps\.guard-base\.outputs\.base_sha \}\}$/m, guardsRunStep],
-              ['guards body file', /^\s*BODY_FILE: \$\{\{ runner\.temp \}\}\/pr-body\.md\s*$/m, guardsRunStep]
+              ['guards body file', /^\s*BODY_FILE: \$\{\{ runner\.temp \}\}\/pr-body\.md\s*$/m, guardsRunStep],
+              ['guards agent-PR flag', /^ {10}PR_IS_AGENT: \$\{\{ startsWith\(github\.event\.pull_request\.user\.login, 'neo-'\) \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'ai'\) \}\}$/m, guardsRunStep]
           ];
 
     required.forEach(([label, pattern, target = source]) => {
@@ -525,6 +526,13 @@ export function validateReusablePrBaseline(source) {
     }
     if (/^    needs:/m.test(guardsJob)) failures.push('guards job waits on another job');
 
+    const anchorPredicate = anchorsStep.match(/^\s+if: \$\{\{ !cancelled\(\) && \((.+)\) \}\}$/m)?.[1] || '',
+          guardsAgentExpr = guardsRunStep.match(/^ {10}PR_IS_AGENT: \$\{\{ (.+) \}\}$/m)?.[1] || '';
+
+    if (anchorPredicate && guardsAgentExpr && guardsAgentExpr !== anchorPredicate) {
+        failures.push('guards PR_IS_AGENT drifts from Validate the required anchors')
+    }
+
     const guardsRun    = guardsRunStep.match(/        run: \|\n((?:          .*\n|\n)+)/)?.[1] || '',
           guardsScript = guardsRun.match(/          node - <<'EOF'\n([\s\S]*?)\n          EOF\n/)?.[1] || '';
 
@@ -568,10 +576,10 @@ export function validateReusablePrBaseline(source) {
 
             writeFileSync(bodyFile, 'live body');
 
-            const inputs = runAll([{name: 'inputs', run: `[ "$(cat "$BODY_FILE")" = 'live body' ] && [ "$BASE_SHA" = 'base-sha' ] && printf '%s\\n' inputs >> ran`}],
-                {BASE_SHA: 'base-sha', BODY_FILE: bodyFile});
+            const inputs = runAll([{name: 'inputs', run: `[ "$(cat "$BODY_FILE")" = 'live body' ] && [ "$BASE_SHA" = 'base-sha' ] && [ "$PR_IS_AGENT" = 'false' ] && printf '%s\\n' inputs >> ran`}],
+                {BASE_SHA: 'base-sha', BODY_FILE: bodyFile, PR_IS_AGENT: 'false'});
 
-            if (inputs.status !== 0 || inputs.ran !== 'inputs\n') failures.push('guards do not receive BASE_SHA and BODY_FILE');
+            if (inputs.status !== 0 || inputs.ran !== 'inputs\n') failures.push('guards do not receive BASE_SHA, BODY_FILE and PR_IS_AGENT');
 
             // Each list carries a guard that WOULD write, so a malformed list that runs anything shows in `ran`
             const malformed = ['', 'x', 'null', '{}', '[]', '[1]', [mark('a'), {name: 'b'}], [mark('a'), {...mark('b'), extra: 1}],
@@ -1245,9 +1253,18 @@ expectMutationFailure('guards read the body after the caller install', source,
 expectMutationFailure('guards wait on PR baseline', source,
     inJob('guards', '    runs-on: ubuntu-latest\n', '    runs-on: ubuntu-latest\n    needs: pr-baseline\n'),
     'guards job waits on another job');
+expectMutationFailure('guards run without PR_IS_AGENT', source,
+    inStep('Run the declared guards', "          PR_IS_AGENT: ${{ startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai') }}\n", '', 'guards'),
+    'missing guards agent-PR flag');
+expectMutationFailure('guards PR_IS_AGENT drifts from anchor predicate', source,
+    inStep('Run the declared guards', " || contains(github.event.pull_request.labels.*.name, 'ai')", '', 'guards'),
+    'guards PR_IS_AGENT drifts from Validate the required anchors');
+expectMutationFailure('guards PR_IS_AGENT hardcoded true', source,
+    inStep('Run the declared guards', "startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai')", 'true', 'guards'),
+    'missing guards agent-PR flag');
 expectMutationFailure('a guard runs without the step environment', source,
     value => value.replace("spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {stdio: 'inherit'})",
         "spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {stdio: 'inherit', env: {PATH: process.env.PATH}})"),
-    'guards do not receive BASE_SHA and BODY_FILE');
+    'guards do not receive BASE_SHA, BODY_FILE and PR_IS_AGENT');
 
 console.log(`reusable-pr-baseline: canonical contract + ${mutationCount} negative mutations + the tracked-path collision control passed`);
