@@ -506,12 +506,13 @@ jobs:
 
       # The list reaches the script through `env:`, never a shell. A list that is not a non-empty JSON array of
       # {name, run} fails before any guard runs. Every guard runs, even after a red, and the job fails if one did.
-      # Each guard inherits the step's environment, `BASE_SHA` and `BODY_FILE` included.
+      # Each guard inherits the step's environment, `BASE_SHA`, `BODY_FILE` and `PR_IS_AGENT` included.
       - name: Run the declared guards
         env:
           BASE_SHA: ${{ steps.guard-base.outputs.base_sha }}
           BODY_FILE: ${{ runner.temp }}/pr-body.md
           GUARDS: ${{ inputs.guards }}
+          PR_IS_AGENT: ${{ startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai') }}
         run: |
           node - <<'EOF'
           const {spawnSync}      = require('node:child_process');
