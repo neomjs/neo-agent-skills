@@ -1,6 +1,6 @@
 {
   "name": "neo-agent-skills",
-  "version": "2.23.1",
+  "version": "2.23.2",
   "description": "Battle-tested skills and Claude Code plugins for coding agents: adversarial PR review, pre-code issue verification, /compact recovery, prompt-injection defense, and portable CI guards — works on any repo.",
   "type": "module",
   "license": "MIT",
@@ -67,7 +67,7 @@
   "scripts": {
     "materialize": "node scripts/materialize-harness-skills.mjs",
     "lint": "node scripts/lint-skill-corpus.mjs",
-    "test": "node scripts/test-lint-skill-corpus.mjs && node scripts/test-reusable-pr-baseline.mjs && node scripts/test-reusable-dependabot-automerge.mjs && node scripts/test-ticket-archaeology.mjs && node scripts/test-substrate-size.mjs && node scripts/test-check-pr-body.mjs && node scripts/test-check-pr-review-body.mjs && node scripts/test-reusable-pr-review.mjs && node scripts/test-check-ticket-body.mjs && node scripts/test-workflow-concurrency.mjs && node scripts/test-generate-agents-md.mjs && node scripts/test-agents-md-pointer.mjs && node scripts/test-materialize-harness-skills.mjs && node scripts/test-claude-plugin.mjs && node scripts/test-npm-overrides.mjs && node scripts/test-secrets.mjs && node scripts/test-commit-authorship.mjs && node scripts/test-check-discussion-fidelity.mjs && node scripts/test-check-guides.mjs && node scripts/test-check-public-docs.mjs && node scripts/test-tag-release.mjs && node scripts/test-check-version-bump.mjs && node scripts/test-release-origin.mjs && node scripts/test-check-codeql-extraction.mjs && node scripts/test-reusable-codeql.mjs",
+    "test": "node scripts/test-lint-skill-corpus.mjs && node scripts/test-reusable-pr-baseline.mjs && node scripts/test-reusable-dependabot-automerge.mjs && node scripts/test-ticket-archaeology.mjs && node scripts/test-substrate-size.mjs && node scripts/test-check-pr-body.mjs && node scripts/test-check-pr-review-body.mjs && node scripts/test-reusable-pr-review.mjs && node scripts/test-check-ticket-body.mjs && node scripts/test-workflow-concurrency.mjs && node scripts/test-generate-agents-md.mjs && node scripts/test-agents-md-pointer.mjs && node scripts/test-materialize-harness-skills.mjs && node scripts/test-claude-plugin.mjs && node scripts/test-npm-overrides.mjs && node scripts/test-secrets.mjs && node scripts/test-commit-authorship.mjs && node scripts/test-check-discussion-fidelity.mjs && node scripts/test-check-guides.mjs && node scripts/test-check-public-docs.mjs && node scripts/test-tag-release.mjs && node scripts/test-check-version-bump.mjs && node scripts/test-release-origin.mjs && node scripts/test-check-codeql-extraction.mjs && node scripts/test-merge-codeql-sarif.mjs && node scripts/test-reusable-codeql.mjs",
     "generate-agents-md": "node scripts/generate-agents-md.mjs",
     "generate-claude-plugin": "node scripts/generate-claude-plugin.mjs",
     "version": "node scripts/generate-claude-plugin.mjs && git add plugins .claude-plugin",

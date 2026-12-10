@@ -33,19 +33,27 @@ const
  * @type {Object<String, Function>}
  */
 const LANE = {
-    'workflow_call entrypoint'      : src => /^on:\s*\n\s+workflow_call:\s*$/m.test(src),
-    'languages input drives matrix' : src => /^\s{6}languages:\s*$/m.test(src) && /language: \$\{\{ fromJSON\(inputs\.languages\) \}\}/.test(src),
-    'no default permissions'        : src => /^permissions: \{\}\s*$/m.test(src),
-    'build-mode none'               : src => /^\s*build-mode: none\s*$/m.test(src),
-    'per-language category'         : src => /^\s*category: \/language:\$\{\{ matrix\.language \}\}\s*$/m.test(src),
-    'analyze may upload'            : src => /security-events: write/.test(jobOf(src, 'analyze')),
-    'analyze reads contents only'   : src => /contents: read/.test(jobOf(src, 'analyze')) && !/contents: write/.test(jobOf(src, 'analyze')),
-    'guard runs after analyze'      : src => /^\s*needs: analyze\s*$/m.test(jobOf(src, 'extraction-guard')),
-    'guard reads job logs only'     : src => /actions: read/.test(jobOf(src, 'extraction-guard')) && !/: write/.test(jobOf(src, 'extraction-guard')),
+    'workflow_call entrypoint'       : src => /^on:\s*\n\s+workflow_call:\s*$/m.test(src),
+    'languages input drives matrix'  : src => /^\s{6}languages:\s*$/m.test(src) && /language: \$\{\{ fromJSON\(inputs\.languages\) \}\}/.test(jobOf(src, 'scan')),
+    'no default permissions'         : src => /^permissions: \{\}\s*$/m.test(src),
+    'build-mode none'                : src => /^\s*build-mode: none\s*$/m.test(jobOf(src, 'scan')),
+    'per-language category'          : src => /^\s*category: \/language:\$\{\{ matrix\.language \}\}\s*$/m.test(jobOf(src, 'scan')),
+    'scan defers upload'             : src => /^\s*upload: never\s*$/m.test(jobOf(src, 'scan'))
+        && /^\s*post-processed-sarif-path: \$\{\{ runner\.temp \}\}\/codeql-sarif\/\$\{\{ matrix\.language \}\}\s*$/m.test(jobOf(src, 'scan')),
+    'scan stages SARIF artifact'     : src => /actions\/upload-artifact@v7/.test(jobOf(src, 'scan'))
+        && /name: codeql-sarif-\$\{\{ matrix\.language \}\}/.test(jobOf(src, 'scan')),
+    'scan reads contents only'       : src => /contents: read/.test(jobOf(src, 'scan')) && !/contents: write/.test(jobOf(src, 'scan')),
+    'analyze uploads after scan'     : src => /^\s*needs: scan\s*$/m.test(jobOf(src, 'analyze'))
+        && /security-events: write/.test(jobOf(src, 'analyze'))
+        && /github\/codeql-action\/upload-sarif@v4/.test(jobOf(src, 'analyze')),
+    'merger fetched at own commit'   : src => /WORKFLOW_SHA: \$\{\{ job\.workflow_sha \}\}/.test(jobOf(src, 'analyze'))
+        && /contents\/scripts\/merge-codeql-sarif\.mjs\?ref=\$\{WORKFLOW_SHA\}/.test(jobOf(src, 'analyze')),
+    'guard runs after scan'          : src => /^\s*needs: scan\s*$/m.test(jobOf(src, 'extraction-guard')),
+    'guard reads job logs only'      : src => /actions: read/.test(jobOf(src, 'extraction-guard')) && !/: write/.test(jobOf(src, 'extraction-guard')),
     'guard fetched at its own commit': src => /WORKFLOW_SHA: \$\{\{ job\.workflow_sha \}\}/.test(jobOf(src, 'extraction-guard'))
         && /contents\/scripts\/check-codeql-extraction\.mjs\?ref=\$\{WORKFLOW_SHA\}/.test(jobOf(src, 'extraction-guard')),
-    'guard runs from runner.temp'   : src => /^\s*run: node "\$\{RUNNER_TEMP\}\/check-codeql-extraction\.mjs"\s*$/m.test(jobOf(src, 'extraction-guard')),
-    'guard never checks out'        : src => !/actions\/checkout/.test(jobOf(src, 'extraction-guard'))
+    'guard runs from runner.temp'    : src => /^\s*run: node "\$\{RUNNER_TEMP\}\/check-codeql-extraction\.mjs"\s*$/m.test(jobOf(src, 'extraction-guard')),
+    'guard never checks out'         : src => !/actions\/checkout/.test(jobOf(src, 'extraction-guard'))
 };
 
 /**
@@ -70,10 +78,13 @@ test("Skills' caller holds every property", () => assert.deepEqual(failing(CALLE
 [
     ['per-language category',          src => src.replace(/category: \/language:\$\{\{ matrix\.language \}\}/, 'category: /codeql')],
     ['build-mode none',                src => src.replace(/^(\s*)build-mode: none$/m, '$1build-mode: autobuild')],
+    ['scan defers upload',             src => src.replace(/^(\s*)upload: never$/m, '$1upload: always')],
     ['no default permissions',         src => src.replace('permissions: {}', 'permissions: write-all')],
-    ['guard runs after analyze',       src => src.replace('needs: analyze', '')],
-    ['guard never checks out',         src => src.replace('      - uses: actions/setup-node@v7', '      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7')],
-    ['guard fetched at its own commit',src => src.replace('job.workflow_sha', 'github.sha')],
+    ['analyze uploads after scan',     src => src.replace('  analyze:\n    name: Upload SARIF\n    needs: scan', '  analyze:\n    name: Upload SARIF')],
+    ['merger fetched at own commit',   src => src.replace('contents/scripts/merge-codeql-sarif.mjs?ref=${WORKFLOW_SHA}', 'contents/scripts/merge-codeql-sarif.mjs?ref=dev')],
+    ['guard runs after scan',          src => src.replace('  extraction-guard:\n    name: CodeQL extraction guard\n    needs: scan', '  extraction-guard:\n    name: CodeQL extraction guard')],
+    ['guard never checks out',         src => src.replace('  extraction-guard:\n    name: CodeQL extraction guard\n    needs: scan\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read  # read the Analyze jobs\' logs\n      contents: read # read the guard at this workflow\'s commit\n    steps:\n      - uses: actions/setup-node@v7', '  extraction-guard:\n    name: CodeQL extraction guard\n    needs: scan\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read  # read the Analyze jobs\' logs\n      contents: read # read the guard at this workflow\'s commit\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7')],
+    ['guard fetched at its own commit',src => src.replace('contents/scripts/check-codeql-extraction.mjs?ref=${WORKFLOW_SHA}', 'contents/scripts/check-codeql-extraction.mjs?ref=dev')],
     ['guard reads job logs only',      src => src.replace('actions: read  # read the Analyze', 'actions: write # read the Analyze')]
 ].forEach(([property, mutate]) => test(`turns red without: ${property}`, () => {
     const mutated = mutate(reusable);
