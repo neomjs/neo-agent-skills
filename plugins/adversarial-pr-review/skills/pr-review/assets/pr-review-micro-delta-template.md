@@ -2,6 +2,8 @@
 
 > **Context:** This review uses the Micro-Delta format because prior semantic review is complete and only mechanical-hygiene or metadata-drift remains.
 
+In plain words: [Outside authors only, on approval: what someone using the engine now sees or can do, without the project's vocabulary.]
+
 ### State Vector
 - **Target SHA:** `[Insert precise SHA being reviewed]`
 - **Origin Session ID:** `[Neo Memory Core UUID, not harness/task/transcript]`

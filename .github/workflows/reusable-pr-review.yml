@@ -158,7 +158,7 @@ jobs:
 
             require('node:fs').writeFileSync(process.env.ENVELOPE_FILE, JSON.stringify({
                 budgetActivation,
-                pullRequest: {createdAt: pullRequest.created_at, number: pullRequest.number},
+                pullRequest: {authorAssociation: pullRequest.author_association, authorType: pullRequest.user.type, createdAt: pullRequest.created_at, number: pullRequest.number},
                 repository : `${owner}/${repo}`,
                 review     : {body: review.body ?? '', id: review.id, reviewer: review.user?.login ?? '', state: review.state}
             }));

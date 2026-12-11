@@ -23,6 +23,8 @@ Per §9 Strategic-Fit Step-Back:
 
 **Peer-Review Opening:** [Thanks naming what landed well. For external/first-time contributors, include canonical pointers: what Neo is, touched subsystem, how to run it, next pickup.]
 
+In plain words: [Outside authors only, on approval: what someone using the engine now sees or can do, without the project's vocabulary.]
+
 **Self-Review Opening:** [Clinical first-person assessment: approach, rejected alternative, trade-offs, and gaps.]
 
 *(Use exactly one opening per guide §2.3.)*

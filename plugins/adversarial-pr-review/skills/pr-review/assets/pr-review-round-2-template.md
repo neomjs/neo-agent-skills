@@ -6,6 +6,8 @@
 
 **Opening:** [One sentence: which prior actions this dispositions, at which head.]
 
+In plain words: [Outside authors only, on approval: what someone using the engine now sees or can do, without the project's vocabulary.]
+
 ### ⚓ Anchor
 
 *   **PR / Target Issue:** #[PR] / #[Issue]
