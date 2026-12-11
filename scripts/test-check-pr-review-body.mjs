@@ -18,7 +18,7 @@ import {fileURLToPath}                                         from 'node:url';
 import {
     EFFORT_PROFILES, INVISIBLE_STRUCTURE_ANCHORS, NUMERIC_METRIC_ANCHORS, PLAIN_WORDS_ANCHOR, PREMISE_ANCHORS, REMEDIES,
     REVIEW_TEMPLATES, ROUND_2_FINAL_METRICS_HEADING, SKELETON_ANCHORS, VISIBLE_METRIC_ANCHORS, assertEnvelope,
-    commentMarker, correctiveComment, isOutsideAuthor, judgeReview, reviewShape
+    commentMarker, correctiveComment, isOutsideAuthor, judgeReview, plainWordsMissing, reviewShape
 } from './check-pr-review-body.mjs';
 
 const
@@ -29,7 +29,9 @@ const
     scratch  = [],
     failures = [];
 
-let arms = 0;
+let arms         = 0,
+    // While true, every verdict must agree with the exported `plainWordsMissing`, the rule a pre-submit gate imports
+    askPredicate = false;
 
 /** @summary A scratch directory removed at the end of the run. */
 function tempDir() {
@@ -83,7 +85,12 @@ function expect(label, body, options, code, finding) {
     assert.equal(verdict.code, code, `${label}: expected ${code}, got ${verdict.code} (${verdict.finding})`);
     finding !== undefined && assert.equal(verdict.finding, finding, `${label}: finding`);
     verdict.outcome === 'fail' && failures.push({input, verdict});
-    arms++
+    arms++;
+
+    if (askPredicate) {
+        assert.equal(plainWordsMissing({body, pullRequest: input.pullRequest, state: input.review.state}), code === 'PLAIN_WORDS_MISSING', `${label}: plainWordsMissing disagrees with the verdict`);
+        arms++
+    }
 }
 
 /** @summary A mutation arm: the mutation must change the body, and the result must carry the given code. */
@@ -344,6 +351,8 @@ const
     written     = swap(canonical, slot, sentence),
     withoutLine = dropLine(canonical);
 
+askPredicate = true;
+
 [['full', canonical], ['micro', micro], ['Micro-Delta', microDelta], ['Round 2', round2]].forEach(([label, body]) => {
     expect(`${label} approval of an outside author keeps the placeholder`, body, outside, 'PLAIN_WORDS_MISSING', null);
     expect(`${label} approval of an outside author writes its sentence`, swap(body, slot, sentence), outside, 'REVIEW_SHAPE_VALID', null);
@@ -371,6 +380,11 @@ expect('a Bot author\'s approval without the line', withoutLine, {authorAssociat
 expect('an outside Request Changes without the line', `${withoutLine}\n[review-budget-managed]`, {...outside, state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID', null);
 expect('an outside comment without the line', note, {...outside, state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY', null);
 expect('a dismissed approval of an outside author', withoutLine, {...outside, state: 'DISMISSED'}, 'REVIEW_DISMISSED', null);
+
+// The predicate reads the review and its author, never the reviewer: a person's review is outside the lint, and a gate
+// that imports the predicate serves agent seats only
+askPredicate = false;
+
 expect('a person approves an outside author\'s pull request', withoutLine, {...outside, reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT', null);
 
 [...outsiders, ...team].forEach(authorAssociation => {
