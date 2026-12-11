@@ -49,6 +49,11 @@ and a new message can redirect the lane.
      negative result absent from inbox, memories, and GitHub), including
      `readAt: null`. None → `outbox: none-in-window`.
 
+1b. **Open asks:** read the handover's `Open asks to a person` block plus outbox
+   `InputRequired` rows to a person (`list_messages({box: 'outbox', taskStates:
+   ['InputRequired'], projection: 'compact'})`). Your first output to the person
+   is the asks still open, before any lane.
+
 **Currency rule:** with a handover and no newer outbox row, run step 2 with
 `limit: 3` and skip steps 3–4 unless those turns add new facts; otherwise (or
 after compaction) run steps 2–4 in full. **Falsifier:** a short-path recovery
@@ -106,6 +111,7 @@ context-recovery:
 - mailbox: <count + actionable ids>
 - sunset-body: <messageId read in full | none-found> · <successor | rescinded: messageId>
 - outbox: <commitments already published | none-in-window>
+- open-asks: <each ask: answered: <anchor> | re-asked | none>
 - recency: <last ticket/PR/branch/action>
 - semantic: <memory ids or clear miss>
 - live-state: <issue/PR/branch verification>
@@ -116,6 +122,7 @@ lane-state: next-lane (<specific resumed lane or fresh claimable lane>)
 
 `recovered`: recency, memory, and live checks agree on the lane and next action.
 `degraded`: a required surface failed or conflicted; name it and the next probe.
+`recovered` also requires `open-asks:`; without it the recovery is `degraded`.
 
 ## 5. Routing Rules
 
