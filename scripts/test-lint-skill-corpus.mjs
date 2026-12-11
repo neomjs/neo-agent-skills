@@ -661,7 +661,82 @@ if (!suiteParityOk) {
     console.log('  ok  package.json test suites and skill-corpus workflow suites match')
 }
 
-const total = cases.length + consumerCases.length + 1;
+/**
+ * @summary Verifies root `.gitattributes` keeps representative tracked `.md`, `.yml`, and `.mjs` files LF
+ * under `git -c core.autocrlf=true` checkout, and confirms removing `.gitattributes` reproduces CRLF (#368).
+ * @returns {{ok: Boolean, detail: String}}
+ */
+function checkAutocrlfGitattributes() {
+    const
+        sampleFiles = [
+            '.agents/skills/pull-request/references/pull-request-workflow.md',
+            '.github/workflows/skill-corpus.yml',
+            'scripts/generate-agents-md.mjs'
+        ],
+        gitattributesPath = join(repoRoot, '.gitattributes'),
+        work              = mkdtempSync(join(tmpdir(), 'gitattributes-crlf-')),
+        cleanEnv          = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
+        git               = args => execFileSync('git', args, {cwd: work, encoding: 'utf8', env: cleanEnv});
+
+    try {
+        if (!readFileSync(gitattributesPath, 'utf8').includes('eol=lf')) {
+            return {ok: false, detail: 'root .gitattributes must declare eol=lf'}
+        }
+
+        git(['init', '-q']);
+        git(['config', 'user.email', 'ci@local']);
+        git(['config', 'user.name', 'ci']);
+        git(['config', 'core.autocrlf', 'true']);
+
+        cpSync(gitattributesPath, join(work, '.gitattributes'));
+
+        for (const rel of sampleFiles) {
+            mkdirSync(dirname(join(work, rel)), {recursive: true});
+            cpSync(join(repoRoot, rel), join(work, rel))
+        }
+
+        git(['add', '.']);
+        git(['commit', '-qm', 'fixture']);
+        git(['rm', '--cached', '-qr', '.']);
+        git(['reset', '--hard', '-q']);
+
+        const crlfWithAttr = sampleFiles.filter(rel => readFileSync(join(work, rel), 'utf8').includes('\r\n'));
+
+        if (crlfWithAttr.length > 0) {
+            return {ok: false, detail: `CRLF persisted under .gitattributes: ${crlfWithAttr.join(', ')}`}
+        }
+
+        // Mutation guard: removing .gitattributes must make core.autocrlf=true materialize CRLF
+        rmSync(join(work, '.gitattributes'));
+        git(['add', '-A']);
+        git(['commit', '-qm', 'remove gitattributes']);
+        git(['rm', '--cached', '-qr', '.']);
+        git(['reset', '--hard', '-q']);
+
+        const crlfWithoutAttr = sampleFiles.filter(rel => readFileSync(join(work, rel), 'utf8').includes('\r\n'));
+
+        if (crlfWithoutAttr.length !== sampleFiles.length) {
+            return {ok: false, detail: `expected CRLF without .gitattributes on all ${sampleFiles.length} files, got ${crlfWithoutAttr.length}`}
+        }
+
+        return {ok: true, detail: 'core.autocrlf=true stays LF with .gitattributes and flips to CRLF without it'}
+    } catch (err) {
+        return {ok: false, detail: err.message}
+    } finally {
+        rmSync(work, {recursive: true, force: true})
+    }
+}
+
+const autocrlfCheck = checkAutocrlfGitattributes();
+
+if (!autocrlfCheck.ok) {
+    failed++;
+    console.log(`  FAIL root .gitattributes enforces LF under core.autocrlf=true — ${autocrlfCheck.detail}`)
+} else {
+    console.log(`  ok  root .gitattributes enforces LF under core.autocrlf=true — ${autocrlfCheck.detail}`)
+}
+
+const total = cases.length + consumerCases.length + 2;
 
 console.log(`\n${total - failed}/${total} passed`);
 process.exit(failed ? 1 : 0);

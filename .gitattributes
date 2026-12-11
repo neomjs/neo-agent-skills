@@ -1,0 +1,3 @@
+# Keep canonical LF line endings across platforms (including Windows core.autocrlf=true)
+# so published skill Markdown, generated AGENTS.md bytes, workflows, and tests stay deterministic.
+* text=auto eol=lf
