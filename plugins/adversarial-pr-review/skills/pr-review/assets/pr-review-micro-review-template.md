@@ -2,6 +2,8 @@
 
 **Opening** *(external contributor only — omit for maintainer PRs)*: thanks for the specific judgement this PR shows, then pointers into Neo, each linked at its canonical owner: what Neo is, the part this PR touched, how to run it, what to pick up next. Link setup, never paste commands — this package's consumers have no `build-themes`. e.g. *"Thank you — specifically for [their choice]. [What Neo is](neomjs/neo:learn/benefits/Introduction.md); your change sits in [its subsystem]; [run it](neomjs/neo:CONTRIBUTING.md#set-up-the-engine-from-a-clone); next, [a help-wanted issue](https://github.com/neomjs/neo/labels/help%20wanted). Your agent needs neither our Knowledge Base nor Memory Core — `neo-agent-skills` is on npm."*
 
+In plain words: [Outside authors only, on approval: what someone using the engine now sees or can do, without the project's vocabulary.]
+
 **Class:** [micro | contained | mechanical] — [why this PR teaches no architectural concept]
 
 **Verdict:** [Approved / Request Changes]

@@ -16,9 +16,9 @@ import {tmpdir}                                                from 'node:os';
 import {dirname, join}                                         from 'node:path';
 import {fileURLToPath}                                         from 'node:url';
 import {
-    EFFORT_PROFILES, INVISIBLE_STRUCTURE_ANCHORS, NUMERIC_METRIC_ANCHORS, PREMISE_ANCHORS, REMEDIES, REVIEW_TEMPLATES,
-    ROUND_2_FINAL_METRICS_HEADING, SKELETON_ANCHORS, VISIBLE_METRIC_ANCHORS, assertEnvelope, commentMarker,
-    correctiveComment, judgeReview, reviewShape
+    EFFORT_PROFILES, INVISIBLE_STRUCTURE_ANCHORS, NUMERIC_METRIC_ANCHORS, PLAIN_WORDS_ANCHOR, PREMISE_ANCHORS, REMEDIES,
+    REVIEW_TEMPLATES, ROUND_2_FINAL_METRICS_HEADING, SKELETON_ANCHORS, VISIBLE_METRIC_ANCHORS, assertEnvelope,
+    commentMarker, correctiveComment, isOutsideAuthor, judgeReview, reviewShape
 } from './check-pr-review-body.mjs';
 
 const
@@ -63,9 +63,9 @@ function swap(body, from, to) {
     return body.replace(from, to)
 }
 
-/** @summary A review envelope around a body. */
-function envelope(body, {activation = null, createdAt = '2026-10-28T12:00:00Z', reviewer = 'neo-opus-vega', state = 'APPROVED'} = {}) {
-    return {budgetActivation: activation, pullRequest: {createdAt, number: 42}, repository: 'neomjs/neo-agent-skills', review: {body, id: 7, reviewer, state}}
+/** @summary A review envelope around a body; the pull request is a team member's unless the options say otherwise. */
+function envelope(body, {activation = null, authorAssociation = 'MEMBER', authorType = 'User', createdAt = '2026-10-28T12:00:00Z', reviewer = 'neo-opus-vega', state = 'APPROVED'} = {}) {
+    return {budgetActivation: activation, pullRequest: {authorAssociation, authorType, createdAt, number: 42}, repository: 'neomjs/neo-agent-skills', review: {body, id: 7, reviewer, state}}
 }
 
 /**
@@ -113,16 +113,22 @@ function bindingFailures(read) {
     [ROUND_2_FINAL_METRICS_HEADING, ...VISIBLE_METRIC_ANCHORS]
         .forEach(anchor => !read('round-2').includes(anchor) && missing.push(`round-2: ${anchor}`));
 
+    // The line the judge counts is a line: a template that only mentions the words does not carry it
+    ['canonical', 'micro', 'round-2']
+        .forEach(shape => !read(shape).split('\n').some(line => line.startsWith(PLAIN_WORDS_ANCHOR)) && missing.push(`${shape}: ${PLAIN_WORDS_ANCHOR}`));
+
     return missing
 }
 
 assert.deepEqual(bindingFailures(shape => template(shape)), [], 'a shipped template lost an anchor the policy declares');
 
 {
-    const renamed = shape => shape === 'round-2' ? template(shape).replace('### 🔚 Verdict', '### Verdict') : template(shape);
+    const renamed = shape => shape === 'round-2' ? template(shape).replace('### 🔚 Verdict', '### Verdict') : template(shape),
+          unlined = shape => shape === 'micro'   ? template(shape).replace(PLAIN_WORDS_ANCHOR, 'In other words:') : template(shape);
 
     assert.deepEqual(bindingFailures(renamed), ['round-2: ### 🔚 Verdict'], 'the binding check must name a renamed heading');
-    arms++
+    assert.deepEqual(bindingFailures(unlined), [`micro: ${PLAIN_WORDS_ANCHOR}`], 'the binding check must name a template that lost the plain-words line');
+    arms += 2
 }
 
 // ── Passing fixtures: each shipped template, filled only where it prints a placeholder ───────────────
@@ -324,6 +330,56 @@ expect('an unreadable history', canonical, rc({activation: {base: 'dev', closing
 expect('an activated budget and no creation time', canonical, rc({activation: activated, createdAt: 'soon'}), 'BUDGET_COHORT_UNKNOWN');
 expect('no coordinate needs no creation time', `${canonical}\n[review-budget-managed]`, rc({createdAt: 'soon'}), 'REVIEW_SHAPE_VALID');
 
+// ── An approval of an outside author's pull request carries one plain-words line ─────────────────────
+//
+// Each approving template prints the line as a bracketed placeholder in its opening slot, so a template left as shipped
+// is the red and a sentence in its place the green. Only an outside author's APPROVED review is judged for it.
+const
+    slot        = `${PLAIN_WORDS_ANCHOR} [Outside authors only, on approval: what someone using the engine now sees or can do, without the project's vocabulary.]`,
+    sentence    = `${PLAIN_WORDS_ANCHOR} You can now drag a card from one window into another.`,
+    outside     = {authorAssociation: 'FIRST_TIME_CONTRIBUTOR'},
+    outsiders   = ['CONTRIBUTOR', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', 'NONE'],
+    team        = ['COLLABORATOR', 'MEMBER', 'OWNER'],
+    dropLine    = text => text.replace(`${slot}\n\n`, ''),
+    written     = swap(canonical, slot, sentence),
+    withoutLine = dropLine(canonical);
+
+[['full', canonical], ['micro', micro], ['Round 2', round2]].forEach(([label, body]) => {
+    expect(`${label} approval of an outside author keeps the placeholder`, body, outside, 'PLAIN_WORDS_MISSING', null);
+    expect(`${label} approval of an outside author writes its sentence`, swap(body, slot, sentence), outside, 'REVIEW_SHAPE_VALID', null);
+    mutate(`${label} approval of an outside author drops the line`, body, dropLine, outside, 'PLAIN_WORDS_MISSING', null)
+});
+
+mutate('an outside approval writes two lines', written, text => swap(text, sentence, `${sentence}\n\n${PLAIN_WORDS_ANCHOR} Cards move between windows now.`), outside, 'PLAIN_WORDS_MISSING', null);
+mutate('an outside approval leaves the line empty', written, text => swap(text, sentence, PLAIN_WORDS_ANCHOR), outside, 'PLAIN_WORDS_MISSING', null);
+mutate('an outside approval writes TBD', written, text => swap(text, sentence, `${PLAIN_WORDS_ANCHOR} TBD`), outside, 'PLAIN_WORDS_MISSING', null);
+mutate('an outside approval bullets the line', written, text => swap(text, sentence, `- ${sentence}`), outside, 'PLAIN_WORDS_MISSING', null);
+mutate('an outside approval indents the line', written, text => swap(text, sentence, `   ${sentence}`), outside, 'REVIEW_SHAPE_VALID', null);
+mutate('an outside approval parts two lines with a lone CR', written, text => swap(text, sentence, `${sentence}\r${PLAIN_WORDS_ANCHOR} Cards move between windows now.`), outside, 'PLAIN_WORDS_MISSING', null);
+expect('an outside Round 2 approval with CRLF line ends', swap(round2, slot, sentence).replaceAll('\n', '\r\n'), outside, 'REVIEW_SHAPE_VALID', null);
+expect('an outside approval quotes the template line in a fence', swap(written, sentence, `${sentence}\n\n\`\`\`\n${slot}\n\`\`\``), outside, 'REVIEW_SHAPE_VALID', null);
+expect('an outside Micro-Delta re-approval without the line', microDelta, outside, 'REVIEW_SHAPE_VALID', null);
+
+outsiders.forEach(authorAssociation => {
+    expect(`${authorAssociation} approval without the line`, withoutLine, {authorAssociation}, 'PLAIN_WORDS_MISSING', null)
+});
+
+team.forEach(authorAssociation => {
+    expect(`${authorAssociation} approval without the line`, withoutLine, {authorAssociation}, 'REVIEW_SHAPE_VALID', null)
+});
+
+expect('a Bot author\'s approval without the line', withoutLine, {authorAssociation: 'NONE', authorType: 'Bot'}, 'REVIEW_SHAPE_VALID', null);
+expect('an outside Request Changes without the line', `${withoutLine}\n[review-budget-managed]`, {...outside, state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID', null);
+expect('an outside comment without the line', note, {...outside, state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY', null);
+expect('a dismissed approval of an outside author', withoutLine, {...outside, state: 'DISMISSED'}, 'REVIEW_DISMISSED', null);
+expect('a person approves an outside author\'s pull request', withoutLine, {...outside, reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT', null);
+
+[...outsiders, ...team].forEach(authorAssociation => {
+    assert.equal(isOutsideAuthor({authorAssociation, authorType: 'User'}), outsiders.includes(authorAssociation), `${authorAssociation} is ${team.includes(authorAssociation) ? 'the team' : 'outside'}`);
+    assert.equal(isOutsideAuthor({authorAssociation, authorType: 'Bot'}), false, `a Bot with ${authorAssociation} is never outside`)
+});
+arms += (outsiders.length + team.length) * 2;
+
 // ── Nothing invisible, and nothing the reviewer wrote, reaches a finding or the comment ──────────────
 {
     const
@@ -368,12 +424,21 @@ expect('no coordinate needs no creation time', `${canonical}\n[review-budget-man
     const budgetComment = correctiveComment(input, {code: 'BUDGET_PROVENANCE_MISSING', finding: null, outcome: 'fail', shape: 'canonical'});
 
     assert.ok(Object.values(REVIEW_TEMPLATES).every(path => !budgetComment.includes(path)), 'a budget failure names no template');
-    arms += 5
+
+    const plainWordsComment = correctiveComment(input, {code: 'PLAIN_WORDS_MISSING', finding: null, outcome: 'fail', shape: 'micro'});
+
+    assert.ok(plainWordsComment.includes(REVIEW_TEMPLATES.micro), 'a missing plain-words line points at the template whose opening slot carries it');
+    assert.ok(plainWordsComment.includes(`${PLAIN_WORDS_ANCHOR} …`) && plainWordsComment.includes('opening slot'), 'its remedy names the line and the opening slot');
+    arms += 7
 }
 
 // ── The envelope is validated before anything is judged ──────────────────────────────────────────────
 [
     ['a missing budgetActivation key', input => { delete input.budgetActivation }],
+    ['a pull request without its author association', input => { delete input.pullRequest.authorAssociation }],
+    ['a pull request without its author type', input => { delete input.pullRequest.authorType }],
+    ['an empty author association', input => { input.pullRequest.authorAssociation = '' }],
+    ['an author type that is not text', input => { input.pullRequest.authorType = null }],
     ['a bare repository name', input => { input.repository = 'neo' }],
     ['a review without an id', input => { delete input.review.id }],
     ['a pending review', input => { input.review.state = 'PENDING' }],
@@ -432,6 +497,15 @@ function cli(args, input, guard = GUARD) {
 
     assert.match(cli([], withoutKey).stderr, /budgetActivation/, 'a missing key is named');
     assert.equal(cli([], withoutKey).code, 2);
+
+    const unattributed = envelope(canonical),
+          unwritten    = cli([], envelope(canonical, outside));
+
+    delete unattributed.pullRequest.authorType;
+    assert.match(cli([], unattributed).stderr, /malformed review envelope: pullRequest\.authorType/, 'a missing author type is named');
+    assert.equal(cli([], unattributed).code, 2);
+    assert.equal(unwritten.code, 1, 'an outside approval without its plain-words line exits 1');
+    assert.match(unwritten.stderr, /PLAIN_WORDS_MISSING/);
     assert.equal(cli(['--bogus'], passing).code, 2, 'an unknown flag exits 2');
     assert.equal(spawnSync(process.execPath, [GUARD], {encoding: 'utf8'}).status, 2, 'no --envelope exits 2');
 
@@ -440,7 +514,7 @@ function cli(args, input, guard = GUARD) {
 
     symlinkSync(GUARD, link);
     assert.equal(cli([], failing, link).code, 1, 'the guard runs through a symlinked entrypoint');
-    arms += 12
+    arms += 16
 }
 
 // ── The published package: policy, bin, subpath and templates in; workflows and tests out ───────────
@@ -480,6 +554,8 @@ function cli(args, input, guard = GUARD) {
     assert.deepEqual(bindingFailures(shape => template(shape, packageRoot)), [], 'the packed templates carry every declared anchor');
     assert.equal(run(envelope(canonical)), 0, 'the packed bin passes a valid review');
     assert.equal(run(envelope('LGTM')), 1, 'the packed bin fails an invalid one');
+    assert.equal(run(envelope(canonical, outside)), 1, 'the packed bin fails an outside approval that keeps the plain-words placeholder');
+    assert.equal(run(envelope(written, outside)), 0, 'the packed bin passes one that writes its sentence');
 
     const imported = spawnSync(process.execPath, ['--input-type=module', '-e', "import('neo-agent-skills/pr-review-policy').then(m => process.stdout.write(typeof m.judgeReview))"], {cwd: installDir, encoding: 'utf8'});
 

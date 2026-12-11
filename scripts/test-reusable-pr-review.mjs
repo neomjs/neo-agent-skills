@@ -150,11 +150,11 @@ function githubScript(step, globals) {
     const
         readStep = stepSource(jobSource(source, 'review-body'), 'Read the review and its budget cohort'),
         closers  = {nodes: [{baseRefName: 'dev', mergedAt: '2026-07-16T20:54:31Z', number: 15307, state: 'MERGED'}], pageInfo: {hasNextPage: false}, totalCount: 1},
-        read     = async issue => {
+        read     = async (issue, {association = 'COLLABORATOR', type = 'User'} = {}) => {
             let written = null;
 
             await githubScript(readStep, {
-                context: {payload: {pull_request: {created_at: '2026-10-28T12:00:00Z', number: 42}, review: {id: 9}}, repo: {owner: 'neomjs', repo: 'neo'}},
+                context: {payload: {pull_request: {author_association: association, created_at: '2026-10-28T12:00:00Z', number: 42, user: {type}}, review: {id: 9}}, repo: {owner: 'neomjs', repo: 'neo'}},
                 github : {
                     graphql: async (query, variables) => (assert.equal(variables.issue, 15257), {repository: {issue: {closedByPullRequestsReferences: closers}}}),
                     rest   : {pulls: {getReview: async ({review_id}) => ({data: {body: 'LGTM', id: review_id, state: 'APPROVED', user: {login: 'neo-gpt'}}})}}
@@ -170,9 +170,14 @@ function githubScript(step, globals) {
         const envelope = await read(issue);
 
         assert.doesNotThrow(() => assertEnvelope(envelope), `the envelope written with activation issue ${issue} is the one the policy accepts`);
+        assert.deepEqual([envelope.pullRequest.authorAssociation, envelope.pullRequest.authorType], ['COLLABORATOR', 'User'], 'the pull request\'s author class is the payload\'s');
         assert.equal(judgeReview(envelope).code, 'TEMPLATE_INCOMPLETE', 'the live body is the one judged');
         assert.equal(envelope.budgetActivation === null, issue === 0, 'issue 0 declares no activation coordinate')
     }
+
+    // The class the workflow writes is the one that decides who owes the plain-words line
+    assert.equal(judgeReview(await read(0, {association: 'FIRST_TIME_CONTRIBUTOR'})).code, 'PLAIN_WORDS_MISSING', 'an outside author\'s approval owes its line');
+    assert.equal(judgeReview(await read(0, {association: 'NONE', type: 'Bot'})).code, 'TEMPLATE_INCOMPLETE', 'a bot author\'s approval owes none')
 }
 
 {

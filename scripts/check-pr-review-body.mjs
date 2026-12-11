@@ -140,6 +140,13 @@ export const FOLLOW_UP_HINTS = Object.freeze([
 export const REVIEW_STATES = Object.freeze(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED']);
 
 /**
+ * The line an outside author's approval carries in its opening slot: the reviewer's own sentence. The full, micro and Round-2 templates print it;
+ * a Micro-Delta re-approval owes none, because it follows an approval that carried one.
+ * @member {String} PLAIN_WORDS_ANCHOR
+ */
+export const PLAIN_WORDS_ANCHOR = 'In plain words:';
+
+/**
  * What each failure code asks of the reviewer. The CLI and the corrective comment print the same line.
  * @member {Object<String, String>} REMEDIES
  */
@@ -153,6 +160,7 @@ export const REMEDIES = Object.freeze({
     DROP_SUPERSEDE_INCOMPLETE   : 'A Drop+Supersede carries its Status and Decision lines, a disposition and every contract field of pr-review §9, on the full or follow-up template.',
     DROP_SUPERSEDE_STATE        : 'A terminal Drop+Supersede is submitted as a Request Changes.',
     NAMED_DEFECT_UNROUTED       : 'An approving Round 2 routes every defect it names: an ADDRESSED row or `Frame critique:` line that defers one carries its filed `#N` or retracts it.',
+    PLAIN_WORDS_MISSING         : 'An approval of an outside author\'s pull request carries exactly one `In plain words: …` line in the opening slot: your own sentence on what someone using the engine now sees or can do.',
     ROUND_2_STATE_INCOHERENT    : 'A Round 2 states one legal `**Status:**` (Approved, Approve+Follow-Up, Comment), and any STILL_OPEN row makes it Comment.',
     TEMPLATE_INCOMPLETE         : 'The body does not follow the template its shape selects.'
 });
@@ -187,6 +195,7 @@ const
     BUDGET_MANAGED         = '[review-budget-managed]',
     BUDGET_OVERRIDE        = '[review-budget-override]',
     BUDGET_BYPASS          = /^\[review-budget-bypass\]\s+reason:\s*\S.*$/im,
+    TEAM_ASSOCIATIONS      = ['OWNER', 'MEMBER', 'COLLABORATOR'],
     // The template a failure points at, when the code decides it rather than the body's shape.
     CODE_TEMPLATE          = {COMMENTED_CLOSURE_STATE: 'micro-delta', DROP_SUPERSEDE_INCOMPLETE: 'follow-up', DROP_SUPERSEDE_STATE: 'follow-up', NAMED_DEFECT_UNROUTED: 'round-2', ROUND_2_STATE_INCOHERENT: 'round-2'};
 
@@ -278,6 +287,18 @@ function fieldValue(body, label) {
  */
 function isPlaceholder(value) {
     return !value || /^\[.*\]$/.test(value) || /^(?:todo|tbd)$/i.test(value)
+}
+
+/**
+ * @summary Whether a body carries exactly one `In plain words:` line holding a sentence, not a placeholder; its length and use belong to whoever renders it.
+ * @param {String} body
+ * @returns {Boolean}
+ */
+function hasPlainWordsLine(body) {
+    // A template line quoted in a fence is not the reviewer's sentence
+    const lines = unfencedLines(body).map(line => line.trim()).filter(line => line.startsWith(PLAIN_WORDS_ANCHOR));
+
+    return lines.length === 1 && !isPlaceholder(lines[0].slice(PLAIN_WORDS_ANCHOR.length).trim())
 }
 
 const
@@ -482,11 +503,14 @@ function budgetFailure({budgetActivation, pullRequest, review: {body}}) {
 /**
  * @summary Throws unless the envelope carries every field the verdict reads, in its documented shape.
  * @param {Object} envelope
+ * @param {{authorAssociation: String, authorType: String, createdAt: String, number: Number}} envelope.pullRequest
+ *     The author's GitHub `author_association` and account `user.type`, which decide `isOutsideAuthor`.
  * @throws {TypeError} Naming the first malformed field.
  */
 export function assertEnvelope(envelope) {
     const
         fail       = field => { throw new TypeError(`malformed review envelope: ${field}`) },
+        filled     = value => typeof value === 'string' && value !== '',
         positive   = value => Number.isInteger(value) && value > 0,
         activation = envelope?.budgetActivation;
 
@@ -494,9 +518,11 @@ export function assertEnvelope(envelope) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(envelope.repository ?? ''))                    fail('repository');
     if (!positive(envelope.pullRequest?.number))                                  fail('pullRequest.number');
     if (typeof envelope.pullRequest.createdAt !== 'string')                       fail('pullRequest.createdAt');
+    if (!filled(envelope.pullRequest.authorAssociation))                          fail('pullRequest.authorAssociation');
+    if (!filled(envelope.pullRequest.authorType))                                 fail('pullRequest.authorType');
     if (!positive(envelope.review?.id))                                           fail('review.id');
     if (!REVIEW_STATES.includes(envelope.review.state))                           fail('review.state');
-    if (typeof envelope.review.reviewer !== 'string' || !envelope.review.reviewer) fail('review.reviewer');
+    if (!filled(envelope.review.reviewer))                                        fail('review.reviewer');
     if (typeof envelope.review.body !== 'string')                                 fail('review.body');
 
     // Required even when there is none: an absent key is a wrapper that forgot the read, never "no budget".
@@ -506,6 +532,15 @@ export function assertEnvelope(envelope) {
         typeof activation.base !== 'string' || !activation.base || typeof activation.closingPullRequests !== 'object')) {
         fail('budgetActivation')
     }
+}
+
+/**
+ * @summary Whether a pull request's author is outside the team: not an owner, member or collaborator, and not a bot.
+ * @param {{authorAssociation: String, authorType: String}} pullRequest The envelope's `pullRequest`.
+ * @returns {Boolean}
+ */
+export function isOutsideAuthor({authorAssociation, authorType}) {
+    return !TEAM_ASSOCIATIONS.includes(authorAssociation) && authorType !== 'Bot'
 }
 
 /**
@@ -569,6 +604,11 @@ export function judgeReview(envelope) {
 
     if (budget) return verdict('fail', budget);
 
+    // A Micro-Delta re-approval follows an approval that carried the line, and the renderer takes the latest one
+    if (state === 'APPROVED' && shape !== 'micro-delta' && isOutsideAuthor(envelope.pullRequest) && !hasPlainWordsLine(body)) {
+        return verdict('fail', 'PLAIN_WORDS_MISSING')
+    }
+
     const {invisible, visible} = templateMisses(body, shape);
 
     return visible.length || invisible.length
@@ -593,7 +633,7 @@ export function commentMarker(reviewId) {
 export function correctiveComment({pullRequest, repository, review}, {code, finding, shape}) {
     const
         url      = `https://github.com/${repository}/pull/${pullRequest.number}#pullrequestreview-${review.id}`,
-        template = REVIEW_TEMPLATES[code === 'TEMPLATE_INCOMPLETE' ? shape : CODE_TEMPLATE[code]];
+        template = REVIEW_TEMPLATES[code === 'TEMPLATE_INCOMPLETE' || code === 'PLAIN_WORDS_MISSING' ? shape : CODE_TEMPLATE[code]];
 
     return [
         commentMarker(review.id),
