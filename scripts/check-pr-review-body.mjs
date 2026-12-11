@@ -140,8 +140,7 @@ export const FOLLOW_UP_HINTS = Object.freeze([
 export const REVIEW_STATES = Object.freeze(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED']);
 
 /**
- * The line an outside author's approval carries in its opening slot: the reviewer's own sentence. The full, micro and Round-2 templates print it;
- * a Micro-Delta re-approval owes none, because it follows an approval that carried one.
+ * The line an outside author's approval carries in its opening slot: the reviewer's own sentence. Every approving template prints it.
  * @member {String} PLAIN_WORDS_ANCHOR
  */
 export const PLAIN_WORDS_ANCHOR = 'In plain words:';
@@ -604,8 +603,7 @@ export function judgeReview(envelope) {
 
     if (budget) return verdict('fail', budget);
 
-    // A Micro-Delta re-approval follows an approval that carried the line, and the renderer takes the latest one
-    if (state === 'APPROVED' && shape !== 'micro-delta' && isOutsideAuthor(envelope.pullRequest) && !hasPlainWordsLine(body)) {
+    if (state === 'APPROVED' && isOutsideAuthor(envelope.pullRequest) && !hasPlainWordsLine(body)) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 

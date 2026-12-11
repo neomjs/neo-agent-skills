@@ -114,7 +114,7 @@ function bindingFailures(read) {
         .forEach(anchor => !read('round-2').includes(anchor) && missing.push(`round-2: ${anchor}`));
 
     // The line the judge counts is a line: a template that only mentions the words does not carry it
-    ['canonical', 'micro', 'round-2']
+    ['canonical', 'micro', 'micro-delta', 'round-2']
         .forEach(shape => !read(shape).split('\n').some(line => line.startsWith(PLAIN_WORDS_ANCHOR)) && missing.push(`${shape}: ${PLAIN_WORDS_ANCHOR}`));
 
     return missing
@@ -344,7 +344,7 @@ const
     written     = swap(canonical, slot, sentence),
     withoutLine = dropLine(canonical);
 
-[['full', canonical], ['micro', micro], ['Round 2', round2]].forEach(([label, body]) => {
+[['full', canonical], ['micro', micro], ['Micro-Delta', microDelta], ['Round 2', round2]].forEach(([label, body]) => {
     expect(`${label} approval of an outside author keeps the placeholder`, body, outside, 'PLAIN_WORDS_MISSING', null);
     expect(`${label} approval of an outside author writes its sentence`, swap(body, slot, sentence), outside, 'REVIEW_SHAPE_VALID', null);
     mutate(`${label} approval of an outside author drops the line`, body, dropLine, outside, 'PLAIN_WORDS_MISSING', null)
@@ -358,7 +358,6 @@ mutate('an outside approval indents the line', written, text => swap(text, sente
 mutate('an outside approval parts two lines with a lone CR', written, text => swap(text, sentence, `${sentence}\r${PLAIN_WORDS_ANCHOR} Cards move between windows now.`), outside, 'PLAIN_WORDS_MISSING', null);
 expect('an outside Round 2 approval with CRLF line ends', swap(round2, slot, sentence).replaceAll('\n', '\r\n'), outside, 'REVIEW_SHAPE_VALID', null);
 expect('an outside approval quotes the template line in a fence', swap(written, sentence, `${sentence}\n\n\`\`\`\n${slot}\n\`\`\``), outside, 'REVIEW_SHAPE_VALID', null);
-expect('an outside Micro-Delta re-approval without the line', microDelta, outside, 'REVIEW_SHAPE_VALID', null);
 
 outsiders.forEach(authorAssociation => {
     expect(`${authorAssociation} approval without the line`, withoutLine, {authorAssociation}, 'PLAIN_WORDS_MISSING', null)
