@@ -101,6 +101,14 @@ Most agent skill repos are unchecked prompt collections written in an afternoon.
 
 ---
 
+## Contributing
+
+Comment on an open issue to claim it, target `dev`, and follow the [PR template](https://github.com/neomjs/neo-agent-skills/blob/dev/.github/PULL_REQUEST_TEMPLATE.md) (one standalone `Resolves #<issue-id>` line and `Authored by` model disclosure — web UI, CLI, or agent).
+
+First-time contributor stuck on a pull request? Say what is blocking you in a PR comment. A maintainer can offer a specific fix and agree on the change before editing your branch, keeping your commits and credit on the original PR (maintainer rules: [`pull-request-workflow.md` §10](https://github.com/neomjs/neo-agent-skills/blob/dev/.agents/skills/pull-request/references/pull-request-workflow.md#10-authorship-respect)).
+
+---
+
 ## Documentation & Neo ecosystem
 
 - [**Materialization, `AGENTS.md` & Release Authority**](https://github.com/neomjs/neo-agent-skills/blob/dev/docs/MATERIALIZATION.md) — symlink projections, `--audience`, `--check`, generated `AGENTS.md` + git `--pointer` filter, semver, and Dependabot auto-merge.
