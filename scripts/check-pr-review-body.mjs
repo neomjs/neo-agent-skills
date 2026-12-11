@@ -543,6 +543,20 @@ export function isOutsideAuthor({authorAssociation, authorType}) {
 }
 
 /**
+ * @summary Whether a review owes the plain-words line and lacks it: an APPROVED review of an outside author's pull request
+ * without exactly one unfenced, non-placeholder `In plain words:` line. The post-submit verdict and a pre-submit gate ask this
+ * one question, so neither carries a copy of the rule.
+ * @param {Object} review
+ * @param {String} review.body
+ * @param {{authorAssociation: String, authorType: String}} review.pullRequest The pull request's author fields.
+ * @param {String} review.state A GitHub review state.
+ * @returns {Boolean}
+ */
+export function plainWordsMissing({body, pullRequest, state}) {
+    return state === 'APPROVED' && isOutsideAuthor(pullRequest) && !hasPlainWordsLine(body)
+}
+
+/**
  * @summary The verdict on one submitted review. Pure: the same envelope always yields the same verdict.
  *
  * The order is the reader's fix order: what the review IS, its state against its own declarations, before
@@ -603,7 +617,7 @@ export function judgeReview(envelope) {
 
     if (budget) return verdict('fail', budget);
 
-    if (state === 'APPROVED' && isOutsideAuthor(envelope.pullRequest) && !hasPlainWordsLine(body)) {
+    if (plainWordsMissing({body, pullRequest: envelope.pullRequest, state})) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 
