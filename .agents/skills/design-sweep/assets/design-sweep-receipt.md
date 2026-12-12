@@ -1,17 +1,20 @@
-## Design sweep · `<view key>` · <YYYY-MM-DD HH:MMZ> · by @<seat> (did not build it)
+## Design sweep · `<view key>` · <YYYY-MM-DD HH:MMZ> · by @<seat>
 
 **Binding**
 
 | Field | Value |
 |---|---|
-| build | `installed candidate <letter · sha>` · or `source build` (cannot retire an installed check) |
+| build | `installed candidate <letter · sha>` or `source build` (does not retire installed) |
 | pins | Engine `<sha>` · Brain `<sha>` · Institution `<sha>` (installed: `organism-build-info.json`) |
 | profile | `<profile>` |
-| view key | `<key>` — copied from the owning declaration (dock item id · route · Fleet agent id); `unknown (surface: <what you saw>)` when none is declared |
+| view key | `<key>` from owning declaration (dock/route/agent id) or `unknown (surface: <seen>)` |
+| builders | `<author counts per §2>` · or `unknown (<reason>)` (omit `view:`) |
 | pane | `<w> × <h>` CSS px · `<docked · split · popped out · perspective>` |
-| data scope | the team's own data · or fixture `<which>` |
+| data scope | team data or fixture `<which>` |
 | states exercised | `<empty · loading · degraded · error · selected · …>` |
-| asynchronous transition | `<which>` · observed by `<frames counted · DOM states · observe_motion>` |
+| asynchronous transition | `<which>` · `<frames · DOM states · observe_motion>` |
+
+**First read:** `<screen first, before source/ticket/design page/MC>`
 
 **1 · What it is for, in one sentence, as a stranger:** …
 
@@ -34,11 +37,11 @@
 
 **5 · Against the design page and the contracts:** `<page>` · …
 
-**6 · Defects** (one line each: `class · what was observed · owner · routed to #N`; defect-notes posted; a leaf only for a verified design defect)
+**6 · Defects** (`class · observed · owner · routed to #N`; defect-notes posted; leaf only for verified defects)
 
 - …
 
-**7 · Needs love**
+**7 · Needs love** *(absent from `builders` only; builders and `unknown` omit `view:`)*
 
 ```
 view: <key> · needs love: <one sentence, or "none observed">
