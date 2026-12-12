@@ -15,7 +15,9 @@ Before `git commit` and `gh pr create`, step back as an Architect:
 - **Write-helper brief & diff audit:** any write-helper brief names exact existing primitives to reuse, superseded code to delete, and a LOC cap; the owning seat audits the full `git diff` line-by-line before commit.
 - **Tier 2.5 foreign-authority:** if a change alters a named peer's contract/surface, send fork + recommendation + evidence and continue independent work without waiting.
 
-Declare §3.1's class before committing. Where hosted (Brain checkouts; never add `--silent` or call a separate checkout), run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]` and add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>` (`--pr-base <ref>` off-dev) before handoff. Where absent, report `agent-preflight: not hosted here; baseline <jobs> ran`. Retire this fallback when runner portability or hosting resolves.
+Declare §3.1's class before committing.
+- In Brain run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]`. Add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>` (`--pr-base <ref>` off-dev) before handoff. Never use `--silent` or another checkout.
+- Without that runner, report `agent-preflight: not hosted here; baseline <jobs> ran`. In `neomjs` consumers with the CLI installed locally, require `npx neo-agent-skills-pr-body --body-file <draft-body.md>` to exit 0 before `gh pr create`. In Skills use `node scripts/check-pr-body.mjs --body-file <draft-body.md>`. Run repo diff checks separately. Retire this fallback when hosted.
 
 ### 1.1 The Substrate-Mutation Pre-Flight Gate
 
@@ -244,12 +246,13 @@ e2e/visual/live/mutation. No structured list ⇒ `No structured ACs on #N`. Empt
 <scope additions, better solutions, edge cases — "None substantive" when empty; heading is a lint anchor>
 
 ## Test Evidence
-<OUTSIDE-CI evidence only: e2e/visual/live receipts + mutation/diagonal results (what a green suite
-cannot show). A bug fix ⇒ its real flow red on base: command + receipt, never a manufactured red.
-All coverage in CI ⇒ the single line `All coverage runs in CI.` Never restate
-CI-covered counts (red CI already means no review). A changed rendered surface ⇒ the whole page or
-tab as released and as changed; new or re-composed ⇒ also `## Cold look` (pr-review 📸 audit). A
-frame ⇒ a `Frame critique:` line: each visible defect, cold readers' too, and its fate.>
+<Outside CI only. Include e2e, visual, live and mutation results. Omit CI counts. For a bug, show the real flow
+failing on base with command and receipt. If CI covers everything, write only `All coverage runs in CI.`
+For rendered changes embed both whole pages or tabs (released and changed) under `## Before and after`.
+Use `https://github.com/<owner>/<repo>/blob/<ref>/<path>?raw=true` for repository images.
+Never embed `raw.githubusercontent.com` (private repos can return 404).
+Add `## Cold look` for new or recomposed views (pr-review 📸 audit), else `Cold look: n/a — <reason>`.
+On a `Frame critique:` line list each visible defect, cold readers' too, and its fate.>
 
 ## Post-Merge Validation
 - [ ] <items verifiable only after merge>
@@ -261,14 +264,13 @@ frame ⇒ a `Frame critique:` line: each visible defect, cold readers' too, and 
 <one compressed paragraph per pivot — why direction changed, not the old text>
 ```
 
-The shared baseline enforces seven unconditional anchors:
-- **Content-line headings**, ≤3-space indent, outside fences/indented code/table rows: `## AC Evidence`, `## Test Evidence`, `## Post-Merge Validation`, `## Deltas`.
-- **Filled content line:** `Deletes:` (net LOC incl. tests + replaced/removed layer, or `none — <why>`).
-- **Substring prefixes:** `Evidence:`, `Authored by `.
+The shared baseline requires a standalone `Resolves #N` and these seven anchors.
+- Headings indented ≤3 spaces outside fences and tables (`## AC Evidence`, `## Test Evidence`, `## Post-Merge Validation`, `## Deltas`).
+- A filled `Deletes:` line and the substrings `Evidence:` and `Authored by `.
 
-`Resolves #N` stands alone; prose mentions never satisfy headings, and substring prefixes stay loose. Brain preflight validates AC count, coverage, and residual owners where hosted; the shared job checks anchor presence only.
+Brain preflight also checks AC count, coverage and residual owners.
 
-Write `## AC Evidence` last and cross-read against the body and actual CI jobs: `CI-covered` must run in CI, and blocking gates cannot hide under `## Post-Merge Validation`. Record achieved vs. required evidence and residuals in `Evidence:` and `## Post-Merge Validation` ([Evidence Ladder](neomjs/neo-agent-brain:learn/agentos/process/evidence-ladder.md)); reviewers still count and cross-check ACs.
+Write `## AC Evidence` last. Match each `CI-covered` row to a real job. Keep blockers out of `## Post-Merge Validation`. Record the [Evidence Ladder](neomjs/neo-agent-brain:learn/agentos/process/evidence-ladder.md) gap and residual owners. Reviewers still count and cross-check ACs.
 
 ## 10. Authorship Respect
 
