@@ -17,7 +17,7 @@ import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} 
 import {tmpdir}                                           from 'node:os';
 import {dirname, join}                                    from 'node:path';
 import {fileURLToPath}                                    from 'node:url';
-import {assertEnvelope, commentMarker, judgeReview}       from './check-pr-review-body.mjs';
+import {assertEnvelope, commentMarker, correctiveComment, judgeReview, REVIEW_TEMPLATES} from './check-pr-review-body.mjs';
 
 const
     here         = dirname(fileURLToPath(import.meta.url)),
@@ -88,7 +88,8 @@ export function validateReusablePrReview(text) {
             ['correction runs on a failed verdict only', /if: \$\{\{ always\(\) && needs\.review-body\.outputs\.outcome == 'fail' \}\}/, correction],
             ['correction writes pull requests only', /^    permissions:\n      pull-requests: write\n    steps:/m, correction],
             ['comment through env', /COMMENT: \$\{\{ needs\.review-body\.outputs\.comment \}\}[\s\S]*process\.env\.COMMENT/, postStep],
-            ['one comment per review', new RegExp(`startsWith\\('${MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'\\)[\\s\\S]*'github-actions\\[bot\\]'[\\s\\S]*updateComment[\\s\\S]*createComment`), postStep]
+            ['one comment per review', new RegExp(`startsWith\\('${MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'\\)[\\s\\S]*'github-actions\\[bot\\]'[\\s\\S]*updateComment[\\s\\S]*createComment`), postStep],
+            ['read-only fork summary fallback', /if\s*\(!isFork\s*\|\|\s*status !== 403[\s\S]*resource not accessible by integration[\s\S]*throw error[\s\S]*core\.summary[\s\S]*\.write\(\)[\s\S]*core\.notice\(/, postStep]
         ];
 
     required.forEach(([label, pattern, scope = text]) => !pattern.test(scope) && failures.push(label));
@@ -131,8 +132,11 @@ assert.deepEqual(validateReusablePrReview(source), [], 'canonical reusable revie
     ['a verdict that never reds', s => s.replace('run: exit "${STATUS:-1}"', 'run: exit 0'), 'red on a failed verdict'],
     ['a correction on every run', s => s.replace("if: ${{ always() && needs.review-body.outputs.outcome == 'fail' }}", 'if: ${{ always() }}'), 'correction runs on a failed verdict only'],
     ['a correction with contents write', s => s.replace('      pull-requests: write\n    steps:', '      contents: write\n      pull-requests: write\n    steps:'), 'correction writes pull requests only'],
-    ['the comment inlined into the script', s => s.replace("body           = process.env.COMMENT ?? ''", "body           = `${{ needs.review-body.outputs.comment }}`"), 'expression inside a script or run body'],
-    ['a stacked comment', s => s.replace('existing\n                ? await github.rest.issues.updateComment({owner, repo, comment_id: existing.id, body})\n                : await', 'await'), 'one comment per review'],
+    ['the comment inlined into the script', s => s.replace("body          = process.env.COMMENT ?? ''", "body          = `${{ needs.review-body.outputs.comment }}`"), 'expression inside a script or run body'],
+    ['a stacked comment', s => s.replace('existing\n                    ? await github.rest.issues.updateComment({owner, repo, comment_id: existing.id, body})\n                    : await', 'await'), 'one comment per review'],
+    ['fork 403 swallowed on same-repo PRs', s => s.replace('if (!isFork || status !== 403', 'if (status !== 403'), 'read-only fork summary fallback'],
+    ['fork 403 skips run summary', s => s.replace('.write();', ';'), 'read-only fork summary fallback'],
+    ['fork 403 drops delivery notice', s => s.replace("core.notice(`${note} See this job's run summary for the full correction.`)", ''), 'read-only fork summary fallback'],
     ['a caller checkout', s => s.replace('      - uses: actions/setup-node@v7\n', '      - uses: actions/checkout@v7\n\n      - uses: actions/setup-node@v7\n'), 'no caller checkout'],
     ['the payload body', s => s.replace("body: review.body ?? ''", "body: context.payload.review.body ?? ''"), 'review body read from the event'],
     ['an expression in a shell body', s => s.replace('exit 1\n\n      # `job.workflow_*`', 'echo "${{ github.actor }}"\n          exit 1\n\n      # `job.workflow_*`'), 'expression inside a script or run body']
@@ -184,15 +188,39 @@ function githubScript(step, globals) {
     const
         postStep = stepSource(jobSource(source, 'review-correction'), 'Post or update the corrective comment'),
         marker   = commentMarker(9),
-        post     = async (comment, existing) => {
-            const calls = [];
+        makeCore = () => {
+            const notices = [],
+                  summary = {chunks: [], wrote: 0};
+
+            return {
+                core: {
+                    notice : message => notices.push(message),
+                    summary: {
+                        addRaw(text) { summary.chunks.push(text); return this },
+                        async write() { summary.wrote++; return this }
+                    }
+                },
+                notices,
+                summary
+            }
+        },
+        post     = async (comment, existing, {createError = null, listError = null, pullRequest = {number: 42}} = {}) => {
+            const calls = [],
+                  io    = makeCore();
 
             await githubScript(postStep, {
-                context: {payload: {pull_request: {number: 42}}, repo: {owner: 'neomjs', repo: 'neo'}},
+                context: {payload: {pull_request: pullRequest}, repo: {owner: 'neomjs', repo: 'neo'}},
+                core   : io.core,
                 github : {
-                    paginate: async () => existing,
-                    rest    : {issues: {
-                        createComment: async ({body}) => calls.push(['create', body]),
+                    paginate: async () => {
+                        if (listError) throw listError;
+                        return existing
+                    },
+                    rest: {issues: {
+                        createComment: async ({body}) => {
+                            if (createError) throw createError;
+                            calls.push(['create', body])
+                        },
                         listComments : () => {},
                         updateComment: async ({comment_id}) => calls.push(['update', comment_id])
                     }}
@@ -200,15 +228,111 @@ function githubScript(step, globals) {
                 process: {env: {COMMENT: comment}}
             });
 
-            return calls
+            return {calls, notices: io.notices, summary: io.summary}
         },
-        ours     = {body: `${marker}\nold`, id: 2, user: {login: 'github-actions[bot]'}},
-        spoofed  = {body: `${marker}\nplanted`, id: 3, user: {login: 'someone'}};
+        ours       = {body: `${marker}\nold`, id: 2, user: {login: 'github-actions[bot]'}},
+        spoofed    = {body: `${marker}\nplanted`, id: 3, user: {login: 'someone'}},
+        forkPr     = {head: {repo: {fork: true, full_name: 'outside-dev/neo'}}, number: 24164},
+        deletedPr  = {head: {repo: null}, number: 24164},
+        sameRepoPr = {head: {repo: {fork: false, full_name: 'neomjs/neo'}}, number: 42},
+        err403     = Object.assign(new Error('Resource not accessible by integration'), {
+            response: {data: {message: 'Resource not accessible by integration'}, status: 403},
+            status  : 403
+        }),
+        rate403    = Object.assign(new Error('You have exceeded a secondary rate limit'), {
+            response: {data: {message: 'You have exceeded a secondary rate limit'}, status: 403},
+            status  : 403
+        }),
+        err500     = Object.assign(new Error('Internal Server Error'), {status: 500});
 
-    assert.deepEqual(await post(`${marker}\nnew`, []), [['create', `${marker}\nnew`]], 'a first failure creates the comment');
-    assert.deepEqual(await post(`${marker}\nnew`, [spoofed, ours]), [['update', 2]], 'an edited review updates its own comment');
-    assert.deepEqual((await post(`${marker}\nnew`, [spoofed]))[0][0], 'create', 'a person\'s comment carrying the marker is never edited');
-    await assert.rejects(post('no marker', []), /no review marker/, 'a comment without its marker is refused')
+    assert.deepEqual((await post(`${marker}\nnew`, [])).calls, [['create', `${marker}\nnew`]], 'a first failure creates the comment');
+    assert.deepEqual((await post(`${marker}\nnew`, [spoofed, ours])).calls, [['update', 2]], 'an edited review updates its own comment');
+    assert.deepEqual((await post(`${marker}\nnew`, [spoofed])).calls[0][0], 'create', 'a person\'s comment carrying the marker is never edited');
+    await assert.rejects(post('no marker', []), /no review marker/, 'a comment without its marker is refused');
+
+    // Read-only fork PRs write the bounded correction to the run summary and report the skipped delivery
+    for (const [label, opts] of [
+        ['fork createComment 403', {createError: err403, pullRequest: forkPr}],
+        ['fork listComments 403 (private repo)', {listError: err403, pullRequest: forkPr}],
+        ['deleted-fork createComment 403', {createError: err403, pullRequest: deletedPr}]
+    ]) {
+        const res = await post(`${marker}\n## 🚨 Agent PR review lint`, [], opts);
+
+        assert.deepEqual(res.calls, [], `${label}: posts no PR comment when read-only`);
+        assert.equal(res.summary.wrote, 1, `${label}: writes run summary once`);
+        assert.match(res.summary.chunks.join(''), /review=9/, `${label}: summary identifies review`);
+        assert.match(res.summary.chunks.join(''), /read-only fork/, `${label}: summary explains limitation`);
+        assert.equal(res.notices.length, 1, `${label}: emits explicit delivery-skipped notice`);
+        assert.match(res.notices[0], /#24164[\s\S]*HTTP 403/, `${label}: notice names PR and HTTP 403`)
+    }
+
+    // Unrelated errors and same-repo permission errors still fail visibly
+    await assert.rejects(post(`${marker}\nnew`, [], {createError: err403, pullRequest: sameRepoPr}), /Resource not accessible by integration/, 'same-repo 403 must still fail visibly');
+    await assert.rejects(post(`${marker}\nnew`, [], {createError: rate403, pullRequest: forkPr}), /secondary rate limit/, 'fork secondary rate-limit 403 must still fail visibly');
+    await assert.rejects(post(`${marker}\nnew`, [], {createError: err500, pullRequest: forkPr}), /Internal Server Error/, 'fork HTTP 500 must still fail visibly');
+
+    // End-to-end replay of both failing outside-author verdict shapes (Micro and Round 2) on read-only forks
+    const
+        readStep    = stepSource(jobSource(source, 'review-body'), 'Read the review and its budget cohort'),
+        rootDir     = join(here, '..'),
+        secret      = 'RAW_REVIEW_BODY_SENTINEL_NEVER_LEAK',
+        uuid        = '0f0e0d0c-0b0a-4908-8706-050403020100',
+        microBody   = readFileSync(join(rootDir, REVIEW_TEMPLATES.micro), 'utf8').replace('**Glance:**', `**Glance:** ${secret}`),
+        round2Body  = readFileSync(join(rootDir, REVIEW_TEMPLATES['round-2']), 'utf8')
+            .replace(/^(\s*[*-]\s+\*\*Origin Session ID:\*\*)\s.*$/m, `$1 ${uuid}`)
+            .replaceAll('[0-100]', '92')
+            .replace('[Quick Win | Heavy Lift | Maintenance | Architectural Pillar]', 'Maintenance')
+            .replace('[profile]', 'Maintenance')
+            .replace('**Status:** [Approved / Approve+Follow-Up / Comment]', '**Status:** Approved')
+            .replace('**Round-1 Review ID:** [reviewId or URL]', '**Round-1 Review ID:** 5683341608')
+            .replace('| ADDRESSED / DEFENDED / STILL_OPEN |', '| ADDRESSED |')
+            .replace('**Opening:**', `**Opening:** ${secret}`);
+
+    for (const [shape, reviewBody, prNumber, reviewId] of [
+        ['micro', microBody, 24164, 150795345137],
+        ['round-2', round2Body, 24092, 150782750702]
+    ]) {
+        let envelope = null;
+
+        await githubScript(readStep, {
+            context: {
+                payload: {
+                    pull_request: {
+                        author_association: 'FIRST_TIME_CONTRIBUTOR',
+                        created_at        : '2026-12-12T20:00:00Z',
+                        head              : {repo: {fork: true, full_name: 'outside-dev/neo'}},
+                        number            : prNumber,
+                        user              : {type: 'User'}
+                    },
+                    review: {id: reviewId}
+                },
+                repo: {owner: 'neomjs', repo: 'neo'}
+            },
+            github : {rest: {pulls: {getReview: async () => ({data: {body: reviewBody, id: reviewId, state: 'APPROVED', user: {login: 'neo-opus-grace'}}})}}},
+            process: {env: {ACTIVATION_BASE: 'dev', ACTIVATION_ISSUE: '0', ENVELOPE_FILE: 'envelope.json'}},
+            require: () => ({writeFileSync: (_, text) => { envelope = JSON.parse(text) }})
+        });
+
+        const verdict = judgeReview(envelope);
+
+        assert.equal(verdict.outcome, 'fail', `${shape}: outside-author approval missing plain-words fails`);
+        assert.equal(verdict.code, 'PLAIN_WORDS_MISSING', `${shape}: verdict code`);
+        assert.equal(verdict.shape, shape, `${shape}: verdict shape`);
+        assert.ok(!JSON.stringify(verdict).includes(secret), `${shape}: verdict leaks no raw review body`);
+
+        const comment = correctiveComment(envelope, verdict),
+              res     = await post(comment, [], {createError: err403, pullRequest: {head: {repo: {fork: true, full_name: 'outside-dev/neo'}}, number: prNumber}}),
+              written = res.summary.chunks.join('');
+
+        assert.equal(res.summary.wrote, 1, `${shape}: fork fallback writes summary`);
+        assert.ok(written.includes(commentMarker(reviewId)), `${shape}: summary carries review marker`);
+        assert.ok(written.includes(`#pullrequestreview-${reviewId}`), `${shape}: summary links the failing review`);
+        assert.ok(written.includes('PLAIN_WORDS_MISSING'), `${shape}: summary names the failure code`);
+        assert.ok(written.includes(REVIEW_TEMPLATES[shape]), `${shape}: summary names the shape template`);
+        assert.ok(!written.includes(secret), `${shape}: summary leaks no raw review text`);
+        assert.ok(!res.notices.join('\n').includes(secret), `${shape}: notice leaks no raw review text`);
+        assert.equal(res.notices.length, 1, `${shape}: emits delivery limitation notice`)
+    }
 }
 
 // ── The judge step's shell glue: the verdict and the comment survive as outputs, and a failure reds ─────

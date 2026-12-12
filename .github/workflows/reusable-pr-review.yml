@@ -2,9 +2,11 @@
 #
 # Brain's `manage_pr_review` refuses a malformed review before it posts. A review submitted through
 # `gh pr review` or the UI skips that gate; this workflow judges it afterwards with the same package-owned
-# policy (`neo-agent-skills/pr-review-policy`) and leaves one corrective comment per failing review. It
-# cannot unpost a review, so the check is informative rather than required: it runs once per review, a new
-# head carries no result until the next review, and requiring it would hold the merge on that gap.
+# policy (`neo-agent-skills/pr-review-policy`) and leaves one corrective comment per failing review when
+# write access is available, or writes the same bounded correction to the run summary on read-only fork
+# pull requests where GitHub Actions withholds `pull-requests: write`. It cannot unpost a review, so the
+# check is informative rather than required: it runs once per review, a new head carries no result until
+# the next review, and requiring it would hold the merge on that gap.
 #
 # A separate workflow from `reusable-pr-baseline.yml` because the event is different: the baseline's jobs
 # judge a pull request's tree and body, these judge one review.
@@ -196,25 +198,52 @@ jobs:
       pull-requests: write
     steps:
       # One comment per review, found by its marker and edited in place: an edited review that still fails updates
-      # its correction instead of stacking another. The comment arrives through env, never through the script source.
+      # its correction instead of stacking another. On read-only fork events GitHub Actions withholds
+      # `pull-requests: write` (`HTTP 403`), so the same bounded correction lands in the run summary with an
+      # explicit notice instead of a second failure. The comment arrives through env, never through the script source.
       - name: Post or update the corrective comment
         uses: actions/github-script@v9
         env:
           COMMENT: ${{ needs.review-body.outputs.comment }}
         with:
           script: |
-            const {owner, repo}  = context.repo,
-                  issue_number   = context.payload.pull_request.number,
-                  body           = process.env.COMMENT ?? '',
-                  marker         = body.split('\n')[0];
+            const {owner, repo} = context.repo,
+                  pullRequest   = context.payload.pull_request,
+                  issue_number  = pullRequest.number,
+                  body          = process.env.COMMENT ?? '',
+                  marker        = body.split('\n')[0],
+                  isFork        = Boolean(
+                      pullRequest.head && (
+                          pullRequest.head.repo === null ||
+                          pullRequest.head.repo?.fork === true ||
+                          (typeof pullRequest.head.repo?.full_name === 'string' &&
+                              pullRequest.head.repo.full_name.toLowerCase() !== `${owner}/${repo}`.toLowerCase())
+                      )
+                  );
 
             if (!marker.startsWith('<!-- neo-agent-skills:pr-review-lint review=')) {
                 throw new Error('The corrective comment carries no review marker.')
             }
 
-            const comments = await github.paginate(github.rest.issues.listComments, {owner, repo, issue_number, per_page: 100}),
-                  existing = comments.find(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker));
+            try {
+                const comments = await github.paginate(github.rest.issues.listComments, {owner, repo, issue_number, per_page: 100}),
+                      existing = comments.find(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker));
 
-            existing
-                ? await github.rest.issues.updateComment({owner, repo, comment_id: existing.id, body})
-                : await github.rest.issues.createComment({owner, repo, issue_number, body})
+                existing
+                    ? await github.rest.issues.updateComment({owner, repo, comment_id: existing.id, body})
+                    : await github.rest.issues.createComment({owner, repo, issue_number, body})
+            } catch (error) {
+                const status  = error?.status ?? error?.response?.status,
+                      message = error?.response?.data?.message ?? error?.message ?? '';
+
+                if (!isFork || status !== 403 || !/resource not accessible by integration/i.test(message)) {
+                    throw error
+                }
+
+                const note = `Skipped posting the corrective comment on fork PR #${issue_number}: GitHub Actions withheld \`pull-requests: write\` (\`HTTP 403\`) on this read-only fork event.`;
+
+                await core.summary
+                    .addRaw(`${body}\n\n> ${note}\n`)
+                    .write();
+                core.notice(`${note} See this job's run summary for the full correction.`)
+            }
