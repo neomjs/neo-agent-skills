@@ -11,15 +11,20 @@ setup card's foot fade) are what one sweep step yields, and a visual suite canno
 yield them: neo #19522 had 51/51 visual tests green while rapid real clicks lost the
 accepted reveal.
 
-**Retirement trigger (decay clause).** Steps 4–6 retire into an instrument when the
-Institution's Neural Link suite produces the bound receipt from an installed candidate.
-The trigger is the first receipt on #505 produced by a script; then this payload keeps
-the stranger reads (steps 2, 3, 7) and the rota, and steps 4–6 compress to a pointer.
+**Retirement trigger (decay clause).** Steps 4–6 and the `builders` binding row retire
+into an instrument when the Institution's Neural Link suite produces the bound receipt
+from an installed candidate. The trigger is the first receipt on #505 produced by a
+script; then this payload keeps the stranger reads (steps 2, 3, 7) and the rota, and
+steps 4–6 and `builders` compress to a pointer.
 
 ## 1. Who sweeps, and when
 
 - **A peer who did not build the view.** The builder's sweep is the blind spot by
-  construction; a builder may answer the receipt's questions, never sign it.
+  construction; a builder may answer the receipt's questions, never sign it. Check
+  authorship with `git log origin/dev --format='%an' -- <view dir> | sort | uniq -c`
+  (and the same in the Engine for a view older than the Institution repository) and
+  record it in `builders` (§2); a seat in `builders` (or with `unknown`) keeps its
+  answers and defect lines and posts no `view:` line.
 - **The weekly slot the planning law already names**, as a rota that makes coverage
   visible: one view per sweep, the next uncovered view first. The rota is a list on
   #505, never a fleet wake and never authority to interrupt another seat; the weekly
@@ -38,6 +43,7 @@ A receipt that cannot say what it read is not a receipt. Fill the binding block 
 | pins | Engine, Brain and Institution shas. Installed: read `organism-build-info.json` in the bundle. Source: the checkout heads. |
 | profile | the running profile (team instance, fixture plane, …) |
 | view key | the stable key (§3) |
+| builders | output of `git log origin/dev --format='%an' -- <view dir> \| sort \| uniq -c` (plus Engine for views older than the Institution repository); name any author the row cannot place or how aliases were read. Write `unknown (<reason>)` when no directory can be named; then post no `view:` line. |
 | pane | actual dimensions in CSS px and the pane state (docked, split, popped out, which perspective) |
 | data scope | the team's own data, or the fixture and which |
 | states exercised | the list you will walk (empty, loading, degraded, error, selected, …) |
@@ -60,10 +66,12 @@ the sweep.
 
 1. **One view per sweep**, on the installed candidate with the team's own data, by a
    peer who did not build it. The receipt is bound (§2): installed or source build,
-   labelled; Engine and Brain pins; profile; the stable view key; actual pane
-   dimensions; data scope; states exercised.
-2. **Say in one sentence, as a stranger, what the view is for.** If the sentence
-   needs the ticket to be written, the view does not say it.
+   labelled; Engine and Brain pins; profile; the stable view key; `builders`; actual
+   pane dimensions; data scope; states exercised.
+2. **Say in one sentence, as a stranger, what the view is for.** Write steps 2 and 3
+   from the screen before opening any source, ticket, design page or Memory Core
+   lookup, and record what was read first in the receipt. If the sentence needs the
+   ticket to be written, the view does not say it.
 3. **Read every sentence on it aloud: does it speak to the reader or to the
    system?** The test is whether the sentence helps the person in front of it. A
    state line passes when it names the state, its reason and the next step (the
@@ -89,8 +97,8 @@ the sweep.
    channel); a leaf only for a verified design defect, carrying its design-authority
    line; **each observed defect recorded with its class and owner** and routed to the
    existing owning ticket where one exists, related lines batched; one "needs love"
-   line per view, keyed by the view key; the pre-sweep view state restored where the
-   test permits.
+   line per view, keyed by the view key (posted only by a seat absent from `builders`);
+   the pre-sweep view state restored where the test permits.
 
 ## 4. Evidence, not impressions
 
@@ -131,10 +139,12 @@ Every defect line reads `class · what was observed · owner · routed to #N`:
 ## 6. The receipt
 
 One comment on neomjs/neo-agent-institution#505 per sweep, from the template, in this
-order: the binding block, the seven steps' answers, the defect lines, the needs-love
-line, the captures, the restore line. The needs-love line is the only line another
-instrument reads (Brain #957's `## Focus (v1)` views block), so it is one line and it
-is keyed:
+order: the binding block, the first-read line, the seven steps' answers, the defect
+lines, the needs-love line, the captures, the restore line. The needs-love line is the
+only line another instrument reads (Brain #957's `## Focus (v1)` views block), so it is
+one line and it is keyed — posted only by a seat absent from `builders` (never when
+`builders` is `unknown`; a builder's receipt keeps its answers and defect lines
+without it):
 
 ```
 view: <key> · needs love: <one sentence, or "none observed">
@@ -147,6 +157,7 @@ A sweep that found nothing still posts its receipt: coverage is the point.
 | Anti-pattern | Why it harms |
 |---|---|
 | The builder sweeps their own view | the blind spot the protocol exists to remove |
+| An attested `(did not build it)` claim | a seat has no lived memory of what it built; git commit history (`builders`) is the check, never an attestation |
 | A source or fixture capture retires an installed check | the candidate the operator runs was never read |
 | Static frames only | #19522: 51/51 green while real clicks lost the reveal |
 | A sweep as a wake or an interruption | the rota makes coverage visible; it holds no authority over a seat |

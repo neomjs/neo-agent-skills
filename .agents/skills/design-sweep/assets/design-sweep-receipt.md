@@ -1,4 +1,4 @@
-## Design sweep · `<view key>` · <YYYY-MM-DD HH:MMZ> · by @<seat> (did not build it)
+## Design sweep · `<view key>` · <YYYY-MM-DD HH:MMZ> · by @<seat>
 
 **Binding**
 
@@ -8,10 +8,13 @@
 | pins | Engine `<sha>` · Brain `<sha>` · Institution `<sha>` (installed: `organism-build-info.json`) |
 | profile | `<profile>` |
 | view key | `<key>` — copied from the owning declaration (dock item id · route · Fleet agent id); `unknown (surface: <what you saw>)` when none is declared |
+| builders | `<commits per author per §2; name any unplaced author or alias read>` · or `unknown (<reason>)` (omit `view:`) |
 | pane | `<w> × <h>` CSS px · `<docked · split · popped out · perspective>` |
 | data scope | the team's own data · or fixture `<which>` |
 | states exercised | `<empty · loading · degraded · error · selected · …>` |
 | asynchronous transition | `<which>` · observed by `<frames counted · DOM states · observe_motion>` |
+
+**First read:** `<what was read first — screen before source, ticket, design page or Memory Core>`
 
 **1 · What it is for, in one sentence, as a stranger:** …
 
@@ -38,7 +41,7 @@
 
 - …
 
-**7 · Needs love**
+**7 · Needs love** *(posted only by a seat absent from `builders`; builders and `unknown` omit `view:`)*
 
 ```
 view: <key> · needs love: <one sentence, or "none observed">
