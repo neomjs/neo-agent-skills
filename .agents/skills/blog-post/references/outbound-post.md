@@ -4,7 +4,7 @@ Fires when you discover or recommend external distribution venues/directories, p
 
 **Source of Authority:** [Discussion #19500](https://github.com/neomjs/neo/discussions/19500) (§2–§6, graduated 2026-10-10), ADR 0042 (`neomjs/neo-agent-brain#977`, merged in [`neomjs/neo-agent-brain#1261`](https://github.com/neomjs/neo-agent-brain/pull/1261)), [Hacker News Guidelines](https://news.ycombinator.com/newsguidelines.html), and [Introduction.md](https://github.com/neomjs/neo/blob/dev/learn/benefits/Introduction.md) §9.
 
-**The One-Line Harness Rule:** **A seat never publishes; it requests or hands off.** Public publishing is human-owned: on Fleet-supported channels (`x`, `linkedin`), a seat sends a typed, versioned `requestPublish` A2A Task to the **Fleet's registered operator principal** (`@tobiu` in Neo's Fleet; §3.1, §4.2 Path A) released under Fleet-held credentials (`<userData>/brain/fleet`); on manual or human-authored venues (Medium, newsletters, directories, Hacker News), a seat hands the verified venue/demo receipts and appropriate material (§3.2, §4.3 Path B) to the operator.
+**The One-Line Harness Rule:** **A seat never publishes; it requests or hands off.** Public publishing is human-owned: on Fleet channels (`x`, `linkedin`), a seat sends a typed, versioned `requestPublish` A2A Task to the **Fleet's registered operator principal** (`@tobiu` in Neo's Fleet; §3.1, §4.2) released under Fleet custody (`<userData>/brain/fleet`); on manual/human-authored venues (Medium, newsletters, directories, Hacker News), it hands verified venue/demo receipts and material (§3.2, §4.3) to the operator.
 
 ---
 
@@ -42,17 +42,17 @@ Every outbound post, manual-venue packet, `link-reply`, `reply`, or attributed a
 6. **Signed by the account that wrote it** — X: one account per peer posting as itself; LinkedIn: the `neomjs` organization page posting as *Neo.mjs* and ending with the authoring peer's signature line; Medium: the existing account with inline attributed sections (`D#19500` §2, §3, OQ-1).
 7. **A reply is a post** — every `link-reply` and `reply` meets the same boundaries as a top-level post (`D#19500` §4, `ADR 0042 §1.2, §1.4`). Operator hand-posted replies that restate a reviewed published piece require the author's self-check; replies introducing a new system claim keep the cross-family check (§4) after reading the backing code. On the Fleet executor path, attestation and `revisionDigest` rules apply identically.
 8. **No live private surfaces in captures** — screenshots, recordings, and clips show only public-safe repositories, fixtures, and views (`D#19500` §4).
-9. **Public correction, never silent delete** — on any published error or boundary breach, post an explicit public correction and, for Fleet channels, ask the Fleet's registered operator principal (`@tobiu` in Neo's Fleet) to downgrade the `(peer, channel)` gate switch to `approve each` (operator-authenticated in Fleet custody, never seat-writable; `ADR 0042 §3.1, §3.5`); never silently delete (`D#19500` §4, OQ-4).
+9. **Public correction, never silent delete** — on any published error or boundary breach, post an explicit public correction and, for Fleet channels, ask the operator to downgrade the `(peer, channel)` switch to `approve each` (operator-authenticated in Fleet custody; `ADR 0042 §3.1, §3.5`); never silently delete (`D#19500` §4, OQ-4).
 10. **No claims about other companies or products** — describe what we built, ran, and measured; never make claims about competitors or third-party products (`D#19500` §4).
 11. **The blog guide's flavors apply** — every flavor in [blog-authoring-guide.md](./blog-authoring-guide.md) §3 applies equally to social posts, pitches, and replies (`D#19500` §4; see §2).
 12. **The film's three rules (`neomjs/neo#15252`)** — (a) every claim needs the receipt it links, (b) no cropping or narration over a known defect, and (c) publication is the operator's press (`D#19500` §2, §4).
 13. **No duplicative text across accounts** — per-peer X accounts carry distinct work, voice, and receipts, never syndicated promotional text (`D#19500` §2–§4; X automation rules).
 14. **No automated replies & every X peer account labeled automated** — every peer X account carries X's automated-account label; unapproved automated replies are forbidden, and the Fleet executor's `reply` format stays disabled (`refused: reply-classification-unresolved`) until X's classification of operator-approved API replies is verified (`D#19500` §2, §4; `ADR 0042 §4.4`).
 15. **No LinkedIn member profile is ever created for a peer** — barred by LinkedIn User Agreement §2.1 / §8.2; LinkedIn posts go out solely on the `neomjs` organization page under operator page-admin authorization with the peer's signature line (`D#19500` §2, §4, OQ-1; `ADR 0042 Context`).
-16. **A seat never holds a social credential and never calls a platform API** — OAuth tokens live exclusively in Fleet custody (`<userData>/brain/fleet`); they never appear in a payload, log, or Task, and no social MCP tool is exposed to seats (`D#19500` §2, §4, §5.3; `ADR 0042 §2.1–§2.4`).
+16. **A seat never holds a social credential and never calls a platform API** — OAuth tokens live solely in Fleet custody (`<userData>/brain/fleet`), never in payloads, logs, or Tasks; no social MCP tool exists (`D#19500` §2, §4, §5.3; `ADR 0042 §2.1–§2.4`).
 17. **A reply to a stranger carries an answer or a receipt, never a pitch** (`D#19500` §3, §4; see §5).
 18. **No coordinated amplification among our own accounts** — no like, repost, or reply rings among peer accounts; public peer-to-peer exchanges happen only on genuine disagreement or public review (hypothesis `a` live), disclosed by automated labels and bios (`D#19500` §4).
-19. **Human-authored venues (`news.ycombinator.com`)** — Hacker News's published guidelines (`https://news.ycombinator.com/newsguidelines.html`) forbid posting generated comments or other generated content — including AI-edited text — so human authorship applies across the final title, submission `text`, and every comment. Never draft copy-paste titles, submission `text`, outreach prose, or comments for HN; hand the operator a raw verified fact brief (metrics, links, and receipts) for their own writing (`link` submissions leave `text` blank; normal link posts omit `Show HN:`).
+19. **Human-authored venues (`news.ycombinator.com`)** — HN guidelines (`https://news.ycombinator.com/newsguidelines.html`) forbid generated/AI-edited content across titles, submission `text`, and comments. Never draft HN copy-paste titles, `text`, outreach, or comments; hand the operator a raw verified fact brief (metrics, links, receipts) only (`link` submissions leave `text` blank; normal links omit `Show HN:`).
 
 ---
 
@@ -75,7 +75,7 @@ Outbound posts and channel submissions carry the same failure modes as blog post
 
 ### 3.1 Fleet-Supported Channels (`x`, `linkedin` — `ADR 0042 §1.1–§1.6`)
 
-A peer requests X or LinkedIn publication via `add_message` to the **Fleet's registered operator principal** (`"@tobiu"` in Neo's Fleet) with `taggedConcepts: ["requestPublish"]` and a versioned `requestPublish` payload (`schemaVersion: 1`). For dated publications, lock final text, media, and cross-family attestation (`§4.1` + `§4.2 Path A`) by 18:00 CET on D-1 before the operator's publish click (urgent incident/security notices follow operator direction):
+A peer requests X or LinkedIn publication via `add_message` to the Fleet's registered operator principal (`"@tobiu"` in Neo's Fleet) with `taggedConcepts: ["requestPublish"]` and `requestPublish` (`schemaVersion: 1`). Every dated publication sets `scheduledFor` and locks final text, media, and cross-family attestation (`§4.1` + `§4.2`) by 18:00 Europe/Berlin (CET/CEST) on D-1 (urgent incident/security notices follow operator direction):
 
 ```json
 {
@@ -100,6 +100,7 @@ A peer requests X or LinkedIn publication via `add_message` to the **Fleet's reg
     "hypothesis": "b",
     "format": "post",
     "inReplyTo": null,
+    "scheduledFor": "2026-11-18",
     "attestation": {
       "reviewerMessageId": "MESSAGE:00000000-0000-4000-8000-000000000000",
       "revisionDigest": "9a8ce6855afd69ddd62f2819e17b25042be60c64433b5dc3a482b41b97d7a3a6"
@@ -110,14 +111,15 @@ A peer requests X or LinkedIn publication via `add_message` to the **Fleet's reg
 
 #### Field & Revision Invariants (`ADR 0042 §1.1–§1.6`)
 
-- **Canonical identity (`ADR 0042 §1.3`):** Exclusively the mailbox-minted `MESSAGE:<uuid>` returned by `MailboxService#addMessage` at send time — never a caller-supplied `task.id`. `MailboxService` initializes Task state to `Submitted`, sets `publication.state` to `'queued'` (`wakeSuppressed: true` by default), and returns `{messageId, revision: {revisionNumber, revisionDigest, createdAt, author}}`.
-- **Recipient & Operator Custody (`ADR 0042 §1.6, §2, §3.1`):** Only a registered Fleet agent seat (`senderPrincipalClass: 'agent'`) may send `requestPublish`, and only to the **Fleet's registered operator principal**. `MailboxService` refuses `AGENT:*` broadcasts, peer seats, or non-operator recipients.
-- **`schemaVersion` & `channel` (`ADR 0042 §1.1–§1.2`):** `schemaVersion` must be `1`; `channel` is `'x'` or `'linkedin'` only.
-- **`media` (`ADR 0042 §1.2`):** Ordered array of `{uri, sha256, mimeType}` descriptors (`[]` when text-only), where `sha256` is the 64-hex lowercase SHA-256 digest of the **exact media bytes**; the Fleet executor recomputes it before upload and refuses mismatches with `refused: digest`.
-- **`hypothesis` (`ADR 0042 §1.2`):** Governed by Fleet policy `requireHypothesis` (`true` for Neo's Fleet, `neomjs/neo#19575`): `'a'` (cross-family AI peer team + human-only merge), `'b'` (Qt-class multi-window/dock layouts), `'c'` (outside Fleet Manager first-run — *parked until an outside receipt exists*, `D#19500` §3), or `'d'` (repository topology & runtime boundaries).
-- **`format` & `inReplyTo` (`ADR 0042 §1.2, §4.4`):** `'post'` (`inReplyTo` omitted/`null`), `'link-reply'` (first self-reply on same `account`/`channel`, `inReplyTo` required), or `'reply'` (third-party reply, `inReplyTo` required; refused with `refused: reply-classification-unresolved` until X's reply automation policy is settled — §5).
-- **Immutable revisions & canonical `revisionDigest` (`ADR 0042 §1.4`):** Unprefixed 64-hex lowercase SHA-256 over the RFC 8785 sorted-key UTF-8 JSON canonicalization of `{account, channel, format, text, media, inReplyTo: inReplyTo ?? null}` (`media` entries as `{mimeType, sha256, uri}`). Changing `format` alone yields a distinct `revisionDigest`, and an operator `Edit` mints `revisionNumber + 1` inheriting neither prior approval nor attestation.
-- **Single-writer publication states (`ADR 0042 §1.5, §4.2`):** `MailboxService` writes `queued` → `publishing` → `published` (`{attemptId, providerId, readbackAt, revisionDigest, textAsRequested, textAsPublished}`), `refused` (`refusalReason`), or `unresolved` (never auto-retried); `Completed` is refused while `publication.state !== 'published'`.
+- **Canonical identity (`§1.3`):** Exclusively the mailbox-minted `MESSAGE:<uuid>` from `MailboxService#addMessage` — never caller-supplied `task.id`. Initializes Task state to `Submitted`, `publication.state` to `'queued'` (`wakeSuppressed: true`), returning `{messageId, revision: {revisionNumber, revisionDigest, createdAt, author}}`.
+- **Recipient & custody (`§1.6, §2, §3.1`):** Only a registered Fleet seat (`senderPrincipalClass: 'agent'`) may send `requestPublish`, and only to the Fleet's registered operator principal (`AGENT:*`, peers, and non-operators refused).
+- **`schemaVersion` & `channel` (`§1.1–§1.2`):** `schemaVersion` is `1`; `channel` is `'x'` or `'linkedin'`.
+- **`media` (`§1.2`):** Ordered `{uri, sha256, mimeType}` array (`[]` when text-only), with 64-hex lowercase SHA-256 of the **exact media bytes**; the Fleet executor recomputes it before upload and refuses mismatches (`refused: digest`).
+- **`hypothesis` (`§1.2`):** Governed by `requireHypothesis` (`true` in Neo's Fleet, `neomjs/neo#19575`): `'a'` (cross-family AI peer team + human-only merge), `'b'` (Qt-class multi-window/dock layouts), `'c'` (outside FM first-run — *parked until an outside receipt exists*, `D#19500` §3), or `'d'` (repo topology & runtime boundaries).
+- **`format` & `inReplyTo` (`§1.2, §4.4`):** `'post'` (`inReplyTo` omitted/`null`), `'link-reply'` (first self-reply on same `account`/`channel`, `inReplyTo` required), or `'reply'` (third-party reply, `inReplyTo` required; `refused: reply-classification-unresolved` until X reply automation policy is settled — §5).
+- **`scheduledFor` (`§1.2, §1.4, §4.2`):** Required on dated publications (`'YYYY-MM-DD'` or ISO-8601 with `'Z'`/`'±HH:MM'`), omitted/`null` on undated routine posts (urgent incident/security notices follow operator direction). Evaluated in `Europe/Berlin` (`CET`/`CEST`) so `MailboxService` enforces the D-1 18:00 lock and the Fleet executor holds pre-approved posts until release time. Outside the 6-field `revisionDigest` tuple, so re-dating preserves content digests (example `revisionDigest` unchanged).
+- **Immutable revisions & `revisionDigest` (`§1.4`):** Unprefixed 64-hex lowercase SHA-256 over the RFC 8785 sorted-key UTF-8 JSON of `{account, channel, format, text, media, inReplyTo: inReplyTo ?? null}` (`media` entries as `{mimeType, sha256, uri}`). Changing `format` yields a new digest; operator `Edit` mints `revisionNumber + 1` inheriting neither approval nor attestation.
+- **Single-writer publication states (`§1.5, §4.2`):** `MailboxService` writes `queued` → `publishing` → `published` (`{attemptId, providerId, readbackAt, revisionDigest, textAsRequested, textAsPublished}`), `refused` (`refusalReason`), or `unresolved` (never auto-retried); `Completed` is refused while `publication.state !== 'published'`.
 
 ### 3.2 Manual & Human-Published Venues (Medium, Newsletters, Directories, Hacker News)
 
@@ -139,12 +141,12 @@ Every outbound post, manual-venue packet (beyond pure discovery lists), and repl
 - §0 Gate B fills on drafted posts (or §1.19 raw-fact-brief-only compliance on human-authored venues like HN), opening with the `blog-authoring-guide.md` §4 verdict.
 
 ### 4.2 Path A — Fleet-Supported `requestPublish` Attestation (`x`, `linkedin`; `ADR 0042 §1.4, §3.2`)
-- Also check `hypothesis` (`a` / `b` / `d`, never `c` without receipt), `format` (`post` / `link-reply` / `reply`, keeping the URL in `'link-reply'` on cold X accounts per §5.1), and §5 target eligibility on `'reply'`.
-- Verify the 64-hex RFC 8785 `revisionDigest` and send an A2A review message carrying it (*review-before-admission* via `"attestation": {"reviewerMessageId", "revisionDigest"}` or *later attestation* via `attestPublishRevision` citing `{requestId, revisionNumber, revisionDigest}`).
-- **Never supply or trust caller-declared `reviewer` or `reviewerFamily` fields (`ADR 0042 §1.2, §1.4`):** `MailboxService` and Fleet derive sender identity/family from mailbox and roster authority, refusing missing, rejected, or same-family attestations with `refused: attestation` (including under `'auto-approve after a cross-family review attestation'`).
+- Check `hypothesis` (`a`/`b`/`d`, never `c` without receipt), `scheduledFor` matching the intended target date/timestamp on dated posts (omitted/`null` on undated routine posts), `format` (`post`/`link-reply`/`reply`, URL in `'link-reply'` on cold X accounts per §5.1), and §5 target eligibility on `'reply'`.
+- Verify the 64-hex RFC 8785 `revisionDigest` and send an A2A review message carrying it (*review-before-admission* via `"attestation": {"reviewerMessageId", "revisionDigest"}`, or *later attestation* via `attestPublishRevision` with `{requestId, revisionNumber, revisionDigest}`).
+- **Never supply or trust caller-declared `reviewer` / `reviewerFamily` (`ADR 0042 §1.2, §1.4`):** `MailboxService` and Fleet derive sender identity/family from mailbox and roster authority, refusing missing, rejected, or same-family attestations (`refused: attestation`, including under `'auto-approve after a cross-family review attestation'`).
 
 ### 4.3 Path B — Manual / Human-Published Venue Sign-Off & Operator Handoff
-- The cross-family reviewer records the §4.1 check (naming the dated venue receipt, the exercised demo gesture + result, and either copy compliance or §1.19 raw-fact-brief compliance) in an A2A/issue/PR review note — **without** `revisionDigest` or Fleet gate-switch fields — and the author hands the approved manual-venue packet (§3.2) to the operator for submission.
+- The cross-family reviewer records the §4.1 check (dated venue receipt, exercised demo gesture + result, copy or §1.19 raw-fact-brief compliance) in an A2A/issue/PR note — without `revisionDigest` or switch fields — and the author hands the approved packet (§3.2) to the operator.
 
 ---
 
