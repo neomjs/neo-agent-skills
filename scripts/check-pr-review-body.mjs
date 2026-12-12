@@ -164,15 +164,89 @@ export const REMEDIES = Object.freeze({
     TEMPLATE_INCOMPLETE         : 'The body does not follow the template its shape selects.'
 });
 
+/**
+ * The origin line every shape but the micro-review requires: `**Origin Session ID:**` and a Memory Core UUID, alone on a list item.
+ * @member {RegExp} ORIGIN_SESSION
+ */
+export const ORIGIN_SESSION = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\s*$/im;
+
+/**
+ * The Round-2 H1. `reviewShape` tests the micro H1 first, so a body carrying both selects `micro`.
+ * @member {RegExp} ROUND_2_H1
+ */
+export const ROUND_2_H1 = /^#[ \t]+PR Review — Round 2\b/m;
+
+/**
+ * The dispositions a Round-2 table row carries.
+ * @member {String[]} ROUND_2_VERBS
+ */
+export const ROUND_2_VERBS = Object.freeze(['ADDRESSED', 'DEFENDED', 'STILL_OPEN']);
+
+/**
+ * A table row carrying a disposition, which it captures. Not global, so it keeps no `lastIndex` between calls.
+ * @member {RegExp} ROUND_2_ROW
+ */
+export const ROUND_2_ROW = /\|[^|\n]*\b(ADDRESSED|DEFENDED|STILL_OPEN)\b[^|\n]*\|/;
+
+/**
+ * The blast classes a micro-review's `**Class:**` line may claim.
+ * @member {RegExp} MICRO_CLASS
+ */
+export const MICRO_CLASS = /(?:^|[^\w-])(micro|contained|mechanical)(?:$|[^\w-])/i;
+
+/**
+ * The classes a Micro-Delta's `**Remaining Blocker Class:**` line may name.
+ * @member {RegExp} BLOCKER_CLASS
+ */
+export const BLOCKER_CLASS = /(?:^|[^\w-])(mechanical-hygiene|metadata-drift)(?:$|[^\w-])/i;
+
+/**
+ * A Micro-Delta's checked COMMENTED CLOSURE option: the review is submitted as a COMMENT and owes the closure packet.
+ * @member {RegExp} COMMENTED_CLOSURE
+ */
+export const COMMENTED_CLOSURE = /^\s*-\s*\[[xX]\]\s*\*\*COMMENTED CLOSURE\*\*/m;
+
+/**
+ * The fields a COMMENTED CLOSURE's RC2 Closure Packet fills.
+ * @member {String[]} CLOSURE_PACKET_FIELDS
+ */
+export const CLOSURE_PACKET_FIELDS = Object.freeze(['Consumer sweep', 'Falsifier/property matrix', 'Carried-vs-new census', 'Truth-fold', 'Semantic-surface freeze']);
+
+/**
+ * The dispositions a Drop+Supersede may declare.
+ * @member {String[]} DROP_SUPERSEDE_KINDS
+ */
+export const DROP_SUPERSEDE_KINDS = Object.freeze(['implementation-off', 'ticket-prescription-off', 'ticket-premise-dead']);
+
+/**
+ * The contract fields a Drop+Supersede fills (pr-review §9).
+ * @member {String[]} DROP_SUPERSEDE_FIELDS
+ */
+export const DROP_SUPERSEDE_FIELDS = Object.freeze(['Source-coordinate falsifiers', 'Salvage map', 'Successor landing pad', 'Successor map citation']);
+
+/**
+ * The marker a review the managed path submitted carries.
+ * @member {String} BUDGET_MANAGED
+ */
+export const BUDGET_MANAGED = '[review-budget-managed]';
+
+/**
+ * The marker of a managed review that overrides the review budget, valid only beside `BUDGET_MANAGED`.
+ * @member {String} BUDGET_OVERRIDE
+ */
+export const BUDGET_OVERRIDE = '[review-budget-override]';
+
+/**
+ * A disclosed review-budget bypass: the marker and a reason on their own line.
+ * @member {RegExp} BUDGET_BYPASS
+ */
+export const BUDGET_BYPASS = /^\[review-budget-bypass\]\s+reason:\s*\S.*$/im;
+
 const
-    ORIGIN_SESSION         = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\s*$/im,
-    ROUND_2_H1             = /^#[ \t]+PR Review — Round 2\b/m,
     ROUND_2_STATUS         = '**Status:**',
     ROUND_2_LEGAL_STATUSES = ['approved', 'approve+follow-up', 'comment'],
     // Every line end that `^` and `$` honour under the `m` flag, so a line scan reads the lines a regex would
     LINE_BREAK             = /\r\n|[\n\r\u2028\u2029]/,
-    ROUND_2_VERBS          = ['ADDRESSED', 'DEFENDED', 'STILL_OPEN'],
-    ROUND_2_ROW            = /\|[^|\n]*\b(ADDRESSED|DEFENDED|STILL_OPEN)\b[^|\n]*\|/,
     // Deferral words only. An unfiled follow-up is indefinite ("a follow-up", "for follow-up"); "the follow-up" and a
     // follow-up commit or push name work already done, so a past-tense fix summary never matches
     ROUND_2_DEFERRAL       = /\b(?:for later|not actions)\b|\b(?:a|as|for)\s+follow[- ]?ups?\b(?![ \t]+(?:commits?|push(?:es)?)\b)/i,
@@ -180,30 +254,22 @@ const
     FRAME_CRITIQUE         = /^[ \t]*(?:[-*][ \t]+)?[*_]*Frame critique:/i,
     ROUND_1_REFERENCE      = /\*\*Round-1 Review ID:\*\*[ \t]*(?!\[[^\]\n]*\](?!\())[^\s·]/,
     CHECKLIST_ITEM         = /^[ \t]*[-*][ \t]+\[[ x]\]/im,
-    MICRO_CLASS            = /(?:^|[^\w-])(micro|contained|mechanical)(?:$|[^\w-])/i,
-    BLOCKER_CLASS          = /(?:^|[^\w-])(mechanical-hygiene|metadata-drift)(?:$|[^\w-])/i,
-    COMMENTED_CLOSURE      = /^\s*-\s*\[[xX]\]\s*\*\*COMMENTED CLOSURE\*\*/m,
-    CLOSURE_PACKET_FIELDS  = ['Consumer sweep', 'Falsifier/property matrix', 'Carried-vs-new census', 'Truth-fold', 'Semantic-surface freeze'],
-    DROP_SUPERSEDE_FIELDS  = ['Source-coordinate falsifiers', 'Salvage map', 'Successor landing pad', 'Successor map citation'],
-    DROP_SUPERSEDE_KINDS   = ['implementation-off', 'ticket-prescription-off', 'ticket-premise-dead'],
     FENCE                  = /^[ \t]{0,3}(`{3,}|~{3,})/,
     HEADING                = /^[ \t]{0,3}#{1,6}[ \t]/,
     ACTION_HEADING         = /Required\s+Actions?\b/i,
     ACTION_ITEM            = /^[ \t]*[-*][ \t]+\[[ \t]*\][ \t]*\S/,
     ACTION_RA              = /^[ \t]*(?:[-*][ \t]+)?\*{0,2}RA[-_ ]?\d+\*{0,2}[ \t]*[:.)—-][ \t]*\S/i,
-    BUDGET_MANAGED         = '[review-budget-managed]',
-    BUDGET_OVERRIDE        = '[review-budget-override]',
-    BUDGET_BYPASS          = /^\[review-budget-bypass\]\s+reason:\s*\S.*$/im,
     TEAM_ASSOCIATIONS      = ['OWNER', 'MEMBER', 'COLLABORATOR'],
     // The template a failure points at, when the code decides it rather than the body's shape.
     CODE_TEMPLATE          = {COMMENTED_CLOSURE_STATE: 'micro-delta', DROP_SUPERSEDE_INCOMPLETE: 'follow-up', DROP_SUPERSEDE_STATE: 'follow-up', NAMED_DEFECT_UNROUTED: 'round-2', ROUND_2_STATE_INCOHERENT: 'round-2'};
 
 /**
- * @summary The body's lines outside fenced code blocks, split on CR/LF only.
+ * @summary The body's lines outside fenced code blocks, split on CR/LF only. A fence closes only on its own
+ * character, so a `~~~` line inside a backtick fence stays inside it.
  * @param {String} body
  * @returns {String[]}
  */
-function unfencedLines(body) {
+export function unfencedLines(body) {
     const lines = [];
     let fence   = null;
 
@@ -244,10 +310,12 @@ export function demandedActionItems(body) {
 }
 
 /**
+ * @summary Whether the body is a Micro-Delta review: its H1, or its State Vector and Micro-Delta Focus sections.
+ * Unlike `reviewShape`, it does not test the micro and Round-2 H1s that dispatch first.
  * @param {String} body
- * @returns {Boolean} Whether the body is a Micro-Delta review.
+ * @returns {Boolean}
  */
-function isMicroDelta(body) {
+export function isMicroDelta(body) {
     return body.includes('# Pull Request Micro-Delta Review') || (body.includes('### State Vector') && body.includes('### Micro-Delta Focus'))
 }
 
@@ -305,11 +373,12 @@ const
     EFFORT_PROFILE_AFTER_TAG = new RegExp(`^[\\s*_\`]*:[\\s*_\`]*(${EFFORT_PROFILES.join('|')})(?=$|[^0-9A-Za-z_])`);
 
 /**
- * @summary Linearly extracts the normalized `**Status:**` value from a Round-2 body, or null when absent.
+ * @summary The declared `**Status:**` of a Round-2 body, or null when absent: the first line starting with the label
+ * and holding a value, its emphasis marks removed, trimmed and lowercased. A line scan, linear in the body's length.
  * @param {String} body
  * @returns {String|null}
  */
-function round2DeclaredStatus(body) {
+export function round2DeclaredStatus(body) {
     const status = body.split(LINE_BREAK).find(line => line.startsWith(ROUND_2_STATUS) && line.length > ROUND_2_STATUS.length);
 
     return status ? status.slice(ROUND_2_STATUS.length).replace(/[*_`]/g, '').trim().toLowerCase() : null
@@ -456,7 +525,8 @@ export function unroutedDefect(body) {
  * @param {Object} activation
  * @param {String} activation.base Branch whose merge activates the budget.
  * @param {{totalCount: Number, hasNextPage: Boolean, nodes: Object[]}} activation.closingPullRequests
- * @returns {{activatedMs: Number|null}|{code: String}} `activatedMs: null` means not activated yet.
+ * @returns {{activatedMs: Number|null, pullRequest: Object|null}|{code: String}} `activatedMs: null` means not activated
+ *     yet. `pullRequest` is the activating node: the earliest merge, and the lower number when two share a millisecond.
  */
 export function resolveActivation({base, closingPullRequests: history}) {
     const nodes = history?.nodes;
@@ -466,11 +536,13 @@ export function resolveActivation({base, closingPullRequests: history}) {
         return {code: 'BUDGET_ACTIVATION_UNPROVABLE'}
     }
 
-    const times = nodes.filter(node => node?.state === 'MERGED' && node?.baseRefName === base).map(node => Date.parse(node?.mergedAt || ''));
+    const merges = nodes.filter(node => node?.state === 'MERGED' && node?.baseRefName === base).map(node => ({ms: Date.parse(node.mergedAt || ''), node}));
 
-    if (!times.every(Number.isFinite)) return {code: 'BUDGET_ACTIVATION_UNPROVABLE'};
+    if (!merges.every(({ms}) => Number.isFinite(ms))) return {code: 'BUDGET_ACTIVATION_UNPROVABLE'};
 
-    return {activatedMs: times.length ? Math.min(...times) : null}
+    const [first = {ms: null, node: null}] = merges.sort((a, b) => a.ms - b.ms || a.node.number - b.node.number);
+
+    return {activatedMs: first.ms, pullRequest: first.node}
 }
 
 /**

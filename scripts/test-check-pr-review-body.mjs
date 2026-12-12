@@ -16,9 +16,12 @@ import {tmpdir}                                                from 'node:os';
 import {dirname, join}                                         from 'node:path';
 import {fileURLToPath}                                         from 'node:url';
 import {
-    EFFORT_PROFILES, INVISIBLE_STRUCTURE_ANCHORS, NUMERIC_METRIC_ANCHORS, PLAIN_WORDS_ANCHOR, PREMISE_ANCHORS, REMEDIES,
-    REVIEW_TEMPLATES, ROUND_2_FINAL_METRICS_HEADING, SKELETON_ANCHORS, VISIBLE_METRIC_ANCHORS, assertEnvelope,
-    commentMarker, correctiveComment, isOutsideAuthor, judgeReview, plainWordsMissing, reviewShape
+    BLOCKER_CLASS, BUDGET_BYPASS, BUDGET_MANAGED, BUDGET_OVERRIDE, CLOSURE_PACKET_FIELDS, COMMENTED_CLOSURE,
+    DROP_SUPERSEDE_FIELDS, DROP_SUPERSEDE_KINDS, EFFORT_PROFILES, INVISIBLE_STRUCTURE_ANCHORS, MICRO_CLASS,
+    NUMERIC_METRIC_ANCHORS, ORIGIN_SESSION, PLAIN_WORDS_ANCHOR, PREMISE_ANCHORS, REMEDIES, REVIEW_TEMPLATES,
+    ROUND_2_FINAL_METRICS_HEADING, ROUND_2_H1, ROUND_2_ROW, ROUND_2_VERBS, SKELETON_ANCHORS, VISIBLE_METRIC_ANCHORS,
+    assertEnvelope, commentMarker, correctiveComment, isMicroDelta, isOutsideAuthor, judgeReview, plainWordsMissing,
+    resolveActivation, reviewShape, round2DeclaredStatus, unfencedLines
 } from './check-pr-review-body.mjs';
 
 const
@@ -119,6 +122,14 @@ function bindingFailures(read) {
 
     [ROUND_2_FINAL_METRICS_HEADING, ...VISIBLE_METRIC_ANCHORS]
         .forEach(anchor => !read('round-2').includes(anchor) && missing.push(`round-2: ${anchor}`));
+
+    // A field the judge reads is a label its template prints
+    ['canonical', 'follow-up'].forEach(shape => {
+        [`Disposition:** [${DROP_SUPERSEDE_KINDS.join(' | ')}]`, ...DROP_SUPERSEDE_FIELDS.map(label => `${label}:**`)]
+            .forEach(field => !read(shape).includes(`- **${field}`) && missing.push(`${shape}: ${field}`))
+    });
+
+    CLOSURE_PACKET_FIELDS.forEach(label => !read('micro-delta').includes(`- **${label}:**`) && missing.push(`micro-delta: ${label}`));
 
     // The line the judge counts is a line: a template that only mentions the words does not carry it
     ['canonical', 'micro', 'micro-delta', 'round-2']
@@ -336,6 +347,51 @@ expect('a merge with no time', canonical, rc({activation: history([{baseRefName:
 expect('an unreadable history', canonical, rc({activation: {base: 'dev', closingPullRequests: {}, issue: 15257}}), 'BUDGET_ACTIVATION_UNPROVABLE');
 expect('an activated budget and no creation time', canonical, rc({activation: activated, createdAt: 'soon'}), 'BUDGET_COHORT_UNKNOWN');
 expect('no coordinate needs no creation time', `${canonical}\n[review-budget-managed]`, rc({createdAt: 'soon'}), 'REVIEW_SHAPE_VALID');
+
+// ── The rules the Brain's managed gate imports instead of copying ─────────────────────────────────────
+{
+    const
+        both    = `${micro}\n${round2}`,
+        closure = swap(microDelta, '- [ ] **COMMENTED CLOSURE**', '- [x] **COMMENTED CLOSURE**'),
+        merge   = (number, mergedAt) => ({baseRefName: 'dev', mergedAt, number, state: 'MERGED'}),
+        early   = merge(20, '2026-07-16T20:54:31Z'),
+        later   = merge(30, '2026-07-17T08:00:00Z'),
+        tie     = merge(10, '2026-07-16T20:54:31Z'),
+        long    = `a${' '.repeat(40000)}\u0001`;
+
+    // No importer can change a rule for the others, and the row pattern keeps no lastIndex between calls
+    [ROUND_2_VERBS, CLOSURE_PACKET_FIELDS, DROP_SUPERSEDE_KINDS, DROP_SUPERSEDE_FIELDS].forEach(list => assert.ok(Object.isFrozen(list), `${list[0]}'s list is frozen`));
+    assert.equal(ROUND_2_ROW.global, false, 'the row pattern is not global');
+    assert.ok(ROUND_2_VERBS.every(verb => ROUND_2_ROW.exec(`| 1 | ${verb} | done |`)[1] === verb), 'the row pattern captures every disposition');
+
+    assert.ok(ORIGIN_SESSION.test(canonical) && !ORIGIN_SESSION.test(template('canonical')), 'the origin line needs a UUID');
+    assert.ok(COMMENTED_CLOSURE.test(closure) && !COMMENTED_CLOSURE.test(microDelta), 'only a checked closure option counts');
+    assert.ok(['micro', 'contained', 'mechanical'].every(blast => MICRO_CLASS.test(`**Class:** ${blast}`)) && !MICRO_CLASS.test('**Class:** micro-ish'), 'the micro classes');
+    assert.ok(['mechanical-hygiene', 'metadata-drift'].every(blocker => BLOCKER_CLASS.test(blocker)) && !BLOCKER_CLASS.test('mechanical'), 'the blocker classes');
+    assert.ok(BUDGET_BYPASS.test(`${canonical}\n[review-budget-bypass] reason: the MCP server was down`) && !BUDGET_BYPASS.test('[review-budget-bypass] reason:'), 'a bypass carries its reason');
+    expect('the exported managed marker after activation', `${canonical}\n${BUDGET_MANAGED}`, rc({activation: activated}), 'REVIEW_SHAPE_VALID');
+    expect('the exported override alone', `${canonical}\n${BUDGET_OVERRIDE}`, rc(), 'BUDGET_OVERRIDE_UNMANAGED');
+
+    // Each predicate reads its own shape; reviewShape dispatches the micro H1, then Round 2, then Micro-Delta
+    assert.ok(ROUND_2_H1.test(both) && reviewShape(both) === 'micro', 'a micro H1 outranks the Round-2 H1');
+    assert.ok(isMicroDelta(microDelta) && !isMicroDelta(canonical), 'the Micro-Delta predicate');
+    assert.ok(isMicroDelta(`${round2}\n${microDelta}`) && reviewShape(`${round2}\n${microDelta}`) === 'round-2', 'the predicate reads a Micro-Delta that dispatches as Round 2');
+    assert.deepEqual(unfencedLines('a\n```\nb\n~~~\nc\n```\r\nd'), ['a', 'd'], 'a tilde line inside a backtick fence stays inside it');
+
+    assert.equal(round2DeclaredStatus(round2), 'approved', 'the declared Status');
+    assert.equal(round2DeclaredStatus('**Status:** **Approve+Follow-Up**'), 'approve+follow-up', 'emphasis removed, lowercased');
+    assert.equal(round2DeclaredStatus('# PR Review — Round 2\n**Status:**'), null, 'a label without a value');
+
+    const started = process.hrtime.bigint();
+
+    assert.equal(round2DeclaredStatus(`**Status:**${long}`), long, 'the value of a 40,000-space line');
+    assert.ok(Number(process.hrtime.bigint() - started) / 1e6 < 100, 'the Status line is read in linear time');
+
+    assert.deepEqual(resolveActivation(history([later, early])), {activatedMs: Date.parse(early.mergedAt), pullRequest: early}, 'the earliest merge activates, wherever it is listed');
+    assert.equal(resolveActivation(history([later, early, tie])).pullRequest, tie, 'a shared millisecond resolves to the lower number');
+    assert.deepEqual(resolveActivation(history([])), {activatedMs: null, pullRequest: null}, 'no merge into the base');
+    assert.deepEqual(resolveActivation(history([early], {hasNextPage: true})), {code: 'BUDGET_ACTIVATION_UNPROVABLE'}, 'a partial history still fails closed');
+}
 
 // ── An approval of an outside author's pull request carries one plain-words line ─────────────────────
 //
