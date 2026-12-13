@@ -258,6 +258,7 @@ const
     CHECKLIST_ITEM         = /^[ \t]*[-*][ \t]+\[[ x]\]/im,
     FENCE                  = /^[ \t]{0,3}(`{3,}|~{3,})/,
     HEADING                = /^[ \t]{0,3}#{1,6}[ \t]/,
+    HOST_FINDING           = /^(?:(?:Boyscout )?host-file (?:check|debt)\b|Architecture debt:)/i,
     ACTION_HEADING         = /Required\s+Actions?\b/i,
     ACTION_ITEM            = /^[ \t]*[-*][ \t]+\[[ \t]*\][ \t]*\S/,
     ACTION_RA              = /^[ \t]*(?:[-*][ \t]+)?\*{0,2}RA[-_ ]?\d+\*{0,2}[ \t]*[:.)—-][ \t]*\S/i,
@@ -430,12 +431,57 @@ export function metricMisses(lines) {
 }
 
 /**
+ * @summary Reads the same checklist labels for the template check and the issue lookup.
+ * @param {String} raw
+ * @returns {String}
+ */
+function findingText(raw) {
+    return raw.trim().replace(/^[-*]\s+/, '').replace(/^\[[xX ]\]\s*/, '').replace(/[*\x60]/g, '')
+}
+
+/**
+ * @summary Checks presence, leaving trace and issue validity to architectureDebtRoutes.
+ * A non-class review may collapse the audit. An individual N/A checkbox never exempts the section.
+ * @param {String[]} lines Unfenced review lines
+ * @param {String} body
+ * @param {String} state Submitted review state
+ * @returns {Boolean}
+ */
+function hasHostDisposition(lines, body, state) {
+    let active = false, collapsed = false;
+
+    for (const raw of lines) {
+        if (HEADING.test(raw)) {
+            if (active) break;
+            active = raw.includes('Neo Class & Engine Idiom Audit');
+            collapsed ||= raw.includes('N/A Audits') && raw.includes('🏛');
+            continue
+        }
+        if (!active) continue;
+
+        const line = findingText(raw);
+        if (!CHECKLIST_ITEM.test(raw) && /^(?:Findings:\s*)?N\/A\b/i.test(line)) return true;
+        if (/^Findings:/i.test(line) && /\bescalated:/i.test(line)) return true;
+        if (!HOST_FINDING.test(line)) continue;
+        if (/\b(?:clean|escalated):/i.test(line)) return true;
+
+        const action = line.match(/\bRA-\d+\b/i)?.[0].toUpperCase();
+        if (action && state === 'CHANGES_REQUESTED') {
+            return demandedActionItems(body).some(item => findingText(item).match(/^RA-\d+\b/i)?.[0].toUpperCase() === action)
+        }
+    }
+
+    return !active && collapsed
+}
+
+/**
  * @summary A shape's template misses, split into what a diagnostic may name and what it never names.
  * @param {String} body
  * @param {String} shape From `reviewShape`.
+ * @param {String} [state] Only a request for changes can refer to an in-scope repair.
  * @returns {{visible: String[], invisible: String[]}}
  */
-export function templateMisses(body, shape) {
+export function templateMisses(body, shape, state) {
     const
         lines     = unfencedLines(body),
         visible   = [],
@@ -446,6 +492,10 @@ export function templateMisses(body, shape) {
         visible.push(...metricMisses(lines));
         visible.push(...PREMISE_ANCHORS.filter(({token}) => !body.includes(token)).map(({label}) => label));
         invisible.push(...INVISIBLE_STRUCTURE_ANCHORS.filter(anchor => !body.includes(anchor)))
+    }
+
+    if (shape === 'canonical' && !hasHostDisposition(lines, body, state)) {
+        visible.push('Host-file check: trace a live change, cite its open issue or name its Required Action. Mark a non-class audit N/A.')
     }
 
     // The light form names its origin line but has never required the UUID; every other shape does.
@@ -536,8 +586,8 @@ export function architectureDebtRoutes({review: {body, reviewer, state}, reposit
     const numbers = new Set();
 
     for (const raw of unfencedLines(body)) {
-        const line   = raw.trim().replace(/^[-*]\s+/, '').replace(/^\[[xX ]\]\s*/, '').replace(/[*\x60]/g, ''),
-              host   = /^(?:(?:Boyscout )?host-file (?:check|debt)\b|Architecture debt:)/i.test(line),
+        const line   = findingText(raw),
+              host   = HOST_FINDING.test(line),
               metric = /^\|?\s*\[ARCH_ALIGNMENT\]/i.test(line);
 
         if (!host && !metric && !/^(?:Inherited CI defects.*host-file debt|Challenge|Findings):/i.test(line)) continue;
@@ -788,7 +838,7 @@ export function judgeReview(envelope) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 
-    const {invisible, visible} = templateMisses(body, shape);
+    const {invisible, visible} = templateMisses(body, shape, state);
 
     return visible.length || invisible.length
         ? verdict('fail', 'TEMPLATE_INCOMPLETE', visible[0] ?? null)
