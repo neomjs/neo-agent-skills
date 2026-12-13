@@ -151,10 +151,10 @@ assert.deepEqual(bindingFailures(shape => template(shape)), [], 'a shipped templ
 
 // ── Passing fixtures: each shipped template, filled only where it prints a placeholder ───────────────
 const
-    full       = template('canonical').replace(/\[clean \| escalated:[^\]\n]+\]/, 'clean: selection → setData → bound label'),
+    full       = template('canonical').replace(/\[clean:[^\]\n]+\| escalated:[^\]\n]+\]/, 'clean: selection → setData → bound label'),
     canonical  = withMetrics(withOrigin(full)),
     followUp   = withMetrics(withOrigin(template('follow-up'))),
-    micro      = template('micro'),
+    micro      = template('micro').replace('[none / #N each / escalated: #N @owner]', 'none'),
     microDelta = withOrigin(template('micro-delta')),
     round2     = [
         ['**Status:** [Approved / Approve+Follow-Up / Comment]', '**Status:** Approved'],
@@ -301,8 +301,14 @@ expect('a person approves a deferred defect', deferred, {reviewer: 'tobiu'}, 'RE
 
     expect('host note alone', canonical + noteOnly, {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('unfilled host disposition', canonical + '\n- [ ] **Boyscout host-file check:** [clean | escalated: #N / defect-note]', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('bare host clean with prompt', canonical + '\n- [ ] **Boyscout host-file check (above PR scope):** trace a live state change: clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('bare host clean', canonical + '\n- [x] **Boyscout host-file check:** clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('host trace', canonical + '\n- [x] **Boyscout host-file check:** clean: selection → setData → bound label', {}, 'REVIEW_SHAPE_VALID');
-    expect('micro host note', micro + '\n**Inherited CI defects or host-file debt:** escalated: defect-note', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host trace ascii arrow', canonical + '\n- [x] **Boyscout host-file check:** clean: selection -> setData -> bound label', {}, 'REVIEW_SHAPE_VALID');
+    expect('micro host note', micro + '\n**Inherited CI defects (outstanding, verified), including after retries, or host-file debt:** escalated: defect-note', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('micro qualified line none', micro, {}, 'REVIEW_SHAPE_VALID');
+    expect('micro qualified line CI each', swap(micro, 'or host-file debt:** none', 'or host-file debt:** #12 each'), {}, 'REVIEW_SHAPE_VALID');
+    expect('micro qualified line escalated', swap(micro, 'or host-file debt:** none', 'or host-file debt:** escalated: #81 @neo-gpt-euclid'), {}, 'ARCHITECTURE_DEBT_UNVERIFIED');
     expect('the issue in a different finding is unrelated', canonical + challenge + '\n**Findings:** #81 @neo-maintainer', {state: 'CHANGES_REQUESTED'}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('architecture deduction defers repair', metric, {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('explicit out-of-scope deduction', swap(round2, '[Reason]', "Deducted because the duplicated desk protocol is out of this PR's scope."), {}, 'ARCHITECTURE_DEBT_UNROUTED');

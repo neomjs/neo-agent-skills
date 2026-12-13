@@ -12,7 +12,7 @@ In plain words: [Outside authors only, on approval: what someone using the engin
 
 **Findings:** [None, or a short `- [ ]` list — discharged in-place, never deferred.]
 
-**Outstanding verified inherited CI defects, including after retries:** [none / #N each]
+**Inherited CI defects (outstanding, verified), including after retries, or host-file debt:** [none / #N each / escalated: #N @owner]
 
 - **Origin Session ID:** [Memory Core UUID]
 - [ ] PR body attribution: `Authored by …` is the only attribution; no harness-appended session backlink.

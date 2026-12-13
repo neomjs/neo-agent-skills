@@ -29,9 +29,12 @@ system spans hemispheres (`ai/` services and daemons are `Neo.setupClass` classe
    shared-baseline covers consumer repos), and any declared class's `className` matches its
    folder/file path (`MACHINE-ENFORCEABLE-CANDIDATE`: keep independently until a naming-to-path
    guard covers it).
-7. **Extensible class maps (`DISCIPLINE-ONLY`):** consumer/subclass-extensible label, icon, or option
-   maps use `static config` (`{[isDescriptor]: true, merge: 'shallow', value: {...}}`) or `static`
-   fields, never module-scope `const` tables (reserved for immutable internal constants).
+7. **Extensible class maps & generic configs (`DISCIPLINE-ONLY`):** consumer/subclass-extensible
+   label, icon, option, or variant maps use `static config` (`{[isDescriptor]: true,
+   merge: 'shallow'|'deep', value: {...}}`) or `static` fields, and reuse inherited
+   `component.Base` configs such as `text` instead of parallel ones — never module-scope `const`
+   tables (immutable internal constants only) or Cartesian per-variant config/hook explosions
+   (`icon*`/`label*` + `switch`).
 8. **Bundled-tree `me = this` (`DISCIPLINE-ONLY`):** cache `let me = this` when `this` is used `> 2`
    times in bundled runtime code (`src/`, `apps/`, `examples/`, `docs/app/`); unbundled Node/Agent OS
    code (`ai/`, `buildScripts/`) prefers direct `this`.
