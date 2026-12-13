@@ -580,7 +580,9 @@ export function unroutedDefect(body) {
  * @returns {Boolean}
  */
 function isTracedClean(evidence) {
-    const terms = /\bclean:\s*(.+)$/i.exec(evidence)?.[1].split(/\s*(?:→|->)\s*/) ?? [];
+    // Split on the arrow token alone and trim: adjacent `\s*` quantifiers would backtrack polynomially on long runs of spaces.
+    const match = /\bclean:/i.exec(evidence),
+          terms = match ? evidence.slice(match.index + match[0].length).split(/→|->/).map(term => term.trim()) : [];
 
     return terms.length > 2 && terms.every(term => term && !/^<[^>]*>$/.test(term))
 }
