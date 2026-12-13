@@ -15,6 +15,7 @@ import assert                                             from 'node:assert/stri
 import {spawnSync}                                        from 'node:child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir}                                           from 'node:os';
+import {createRequire}                                    from 'node:module';
 import {dirname, join}                                    from 'node:path';
 import {fileURLToPath}                                    from 'node:url';
 import {assertEnvelope, commentMarker, correctiveComment, judgeReview, REVIEW_TEMPLATES} from './check-pr-review-body.mjs';
@@ -80,7 +81,8 @@ export function validateReusablePrReview(text) {
             ['release tag enforced', /WORKFLOW_REF: \$\{\{ job\.workflow_ref \}\}[\s\S]*!= \*"@refs\/tags\/v\$\{version\}"/, body],
             ['immutable guard install', /SKILLS_ROOT: \$\{\{ runner\.temp \}\}\/neo-agent-skills-pr-review\n[\s\S]*?npm install --prefix "\$\{SKILLS_ROOT\}" --ignore-scripts --package-lock=false --no-save\n\s+"neo-agent-skills@\$\{SKILLS_VERSION\}"/, body],
             ['live review read', /github\.rest\.pulls\.getReview\(/, readStep],
-            ['bounded activation read', /closedByPullRequestsReferences\(first: 100, includeClosedPrs: true\)[\s\S]*pageInfo \{ hasNextPage \}/, readStep],
+            ['bounded activation read', /closedByPullRequestsReferences\(first: 100, includeClosedPrs: true\)\s*\{\s*totalCount\s*nodes \{[^}]+\}\s*pageInfo \{ hasNextPage \}/, readStep],
+            ['bounded close targets', /closingIssuesReferences\(first: 100\)\s*\{\s*nodes \{ number repository \{ nameWithOwner \} \}\s*pageInfo \{ hasNextPage \}/, readStep],
             ['packaged guard invocation', /"\$\{SKILLS_ROOT\}\/node_modules\/\.bin\/neo-agent-skills-pr-review-body" --envelope "\$\{ENVELOPE_FILE\}" --json --comment-file "\$\{COMMENT_FILE\}"/, judgeStep],
             ['verdict outputs', /outcome: \$\{\{ steps\.judge\.outputs\.outcome \}\}\n\s+comment: \$\{\{ steps\.judge\.outputs\.comment \}\}/, body],
             ['red on a failed verdict', /STATUS: \$\{\{ steps\.judge\.outputs\.status \}\}\n\s+run: exit "\$\{STATUS:-1\}"/, body],
@@ -127,6 +129,7 @@ assert.deepEqual(validateReusablePrReview(source), [], 'canonical reusable revie
     ['a floating release', s => s.replace('"neo-agent-skills@${SKILLS_VERSION}"', '"neo-agent-skills@latest"'), 'immutable guard install'],
     ['the event snapshot', s => s.replace('{data: review} = await github.rest.pulls.getReview({owner, repo, pull_number: pullRequest.number, review_id: context.payload.review.id})', '{data: review} = {data: context.payload.review}'), 'live review read'],
     ['an unbounded history', s => s.replace('pageInfo { hasNextPage }', 'pageInfo { endCursor }'), 'bounded activation read'],
+    ['unbounded close targets', s => s.replace('closingIssuesReferences(first: 100)', 'closingIssuesReferences(first: 1)'), 'bounded close targets'],
     ['a guard from the caller\'s tree', s => s.replace('"${SKILLS_ROOT}/node_modules/.bin/neo-agent-skills-pr-review-body"', 'node scripts/check-pr-review-body.mjs'), 'packaged guard invocation'],
     ['a dropped comment output', s => s.replace('      comment: ${{ steps.judge.outputs.comment }}\n', ''), 'verdict outputs'],
     ['a verdict that never reds', s => s.replace('run: exit "${STATUS:-1}"', 'run: exit 0'), 'red on a failed verdict'],
@@ -154,17 +157,21 @@ function githubScript(step, globals) {
     const
         readStep = stepSource(jobSource(source, 'review-body'), 'Read the review and its budget cohort'),
         closers  = {nodes: [{baseRefName: 'dev', mergedAt: '2026-07-16T20:54:31Z', number: 15307, state: 'MERGED'}], pageInfo: {hasNextPage: false}, totalCount: 1},
-        read     = async (issue, {association = 'COLLABORATOR', type = 'User'} = {}) => {
+        read     = async (issue, {association = 'COLLABORATOR', type = 'User', body = 'LGTM', lookup} = {}) => {
             let written = null;
 
             await githubScript(readStep, {
                 context: {payload: {pull_request: {author_association: association, created_at: '2026-10-28T12:00:00Z', number: 42, user: {type}}, review: {id: 9}}, repo: {owner: 'neomjs', repo: 'neo'}},
                 github : {
-                    graphql: async (query, variables) => (assert.equal(variables.issue, 15257), {repository: {issue: {closedByPullRequestsReferences: closers}}}),
-                    rest   : {pulls: {getReview: async ({review_id}) => ({data: {body: 'LGTM', id: review_id, state: 'APPROVED', user: {login: 'neo-gpt'}}})}}
+                    graphql: async (query, variables) => {
+                        if (variables.pr) return lookup(query, variables);
+                        assert.equal(variables.issue, 15257);
+                        return {repository: {issue: {closedByPullRequestsReferences: closers}}}
+                    },
+                    rest   : {pulls: {getReview: async ({review_id}) => ({data: {body, id: review_id, state: 'APPROVED', user: {login: 'neo-gpt'}}})}}
                 },
-                process: {env: {ACTIVATION_BASE: 'dev', ACTIVATION_ISSUE: String(issue), ENVELOPE_FILE: 'envelope.json'}},
-                require: name => (assert.equal(name, 'node:fs'), {writeFileSync: (file, text) => { written = JSON.parse(text) }})
+                process: {env: {ACTIVATION_BASE: 'dev', ACTIVATION_ISSUE: String(issue), ENVELOPE_FILE: 'envelope.json', SKILLS_ROOT: dirname(here)}},
+                require: name => name === 'node:module' ? {createRequire} : (assert.equal(name, 'node:fs'), {writeFileSync: (file, text) => { written = JSON.parse(text) }})
             });
 
             return written
@@ -181,7 +188,41 @@ function githubScript(step, globals) {
 
     // The class the workflow writes is the one that decides who owes the plain-words line
     assert.equal(judgeReview(await read(0, {association: 'FIRST_TIME_CONTRIBUTOR'})).code, 'PLAIN_WORDS_MISSING', 'an outside author\'s approval owes its line');
-    assert.equal(judgeReview(await read(0, {association: 'NONE', type: 'Bot'})).code, 'TEMPLATE_INCOMPLETE', 'a bot author\'s approval owes none')
+    assert.equal(judgeReview(await read(0, {association: 'NONE', type: 'Bot'})).code, 'TEMPLATE_INCOMPLETE', 'a bot author\'s approval owes none');
+
+    const body = readFileSync(join(here, '..', REVIEW_TEMPLATES.micro), 'utf8') +
+              '\n**Architecture debt:** escalated: #81 @neo-maintainer — stale guide',
+          open = {__typename: 'Issue', number: 81, state: 'OPEN'},
+          calls = [],
+          check = async ({ticket = open, nodes = [], hasNextPage = false, ...options} = {}) => {
+              const lookup = (query, variables) => {
+                  calls.push({query, variables});
+                  return {repository: {
+                      nameWithOwner: 'neomjs/neo', t81: ticket,
+                      pullRequest: {number: 42, closingIssuesReferences: {nodes, pageInfo: {hasNextPage}}}
+                  }}
+              };
+
+              return judgeReview(await read(15257, {body, lookup, ...options})).code
+          };
+
+    await check({body: 'LGTM'});
+    await check({body: body.replace('#81', 'other/repo#81')});
+    assert.equal(calls.length, 0, 'reviews without an explicit route cost no owner read');
+    assert.equal(await check(), 'REVIEW_SHAPE_VALID');
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].variables, {owner: 'neomjs', repo: 'neo', pr: 42});
+    assert.match(calls[0].query, /t81: issueOrPullRequest\(number: 81\)/);
+    assert.match(calls[0].query, /closingIssuesReferences\(first: 100\)/);
+    assert.doesNotMatch(calls[0].query, /neo-maintainer|stale guide/);
+    assert.equal(await check({ticket: {...open, state: 'CLOSED'}}), 'ARCHITECTURE_DEBT_UNROUTED');
+    assert.equal(await check({ticket: {__typename: 'PullRequest'}}), 'ARCHITECTURE_DEBT_UNROUTED');
+    assert.equal(await check({nodes: [{number: 81, repository: {nameWithOwner: 'neomjs/neo'}}]}), 'ARCHITECTURE_DEBT_UNROUTED');
+    assert.equal(await check({nodes: [{number: 81, repository: {nameWithOwner: 'neomjs/pages'}}]}), 'REVIEW_SHAPE_VALID');
+    assert.equal(await check({hasNextPage: true}), 'ARCHITECTURE_DEBT_UNVERIFIED');
+    assert.equal(await check({body: body.replace('#81', '#82')}), 'ARCHITECTURE_DEBT_UNVERIFIED', 'an edit cannot reuse an old issue');
+    assert.equal(await check({lookup() { throw new Error('offline') }}), 'ARCHITECTURE_DEBT_UNVERIFIED');
+    assert.equal(await check({ticket: null}), 'ARCHITECTURE_DEBT_UNVERIFIED')
 }
 
 {
@@ -311,8 +352,8 @@ function githubScript(step, globals) {
                 repo: {owner: 'neomjs', repo: 'neo'}
             },
             github : {rest: {pulls: {getReview: async () => ({data: {body: reviewBody, id: reviewId, state: 'APPROVED', user: {login: 'neo-opus-grace'}}})}}},
-            process: {env: {ACTIVATION_BASE: 'dev', ACTIVATION_ISSUE: '0', ENVELOPE_FILE: 'envelope.json'}},
-            require: () => ({writeFileSync: (_, text) => { envelope = JSON.parse(text) }})
+            process: {env: {ACTIVATION_BASE: 'dev', ACTIVATION_ISSUE: '0', ENVELOPE_FILE: 'envelope.json', SKILLS_ROOT: rootDir}},
+            require: name => name === 'node:module' ? {createRequire} : {writeFileSync: (_, text) => { envelope = JSON.parse(text) }}
         });
 
         const verdict = judgeReview(envelope);

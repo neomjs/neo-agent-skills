@@ -150,6 +150,8 @@ export const PLAIN_WORDS_ANCHOR = 'In plain words:';
  * @member {Object<String, String>} REMEDIES
  */
 export const REMEDIES = Object.freeze({
+    ARCHITECTURE_DEBT_UNROUTED  : 'For verified architecture debt left outside this repair, put `escalated: #N @maintainer` on the finding with the evidence. Use an open issue in this repository that survives this merge. A note alone does not route the repair.',
+    ARCHITECTURE_DEBT_UNVERIFIED: 'The architecture follow-up could not be verified. Check issue visibility and the closing references, then retry the read.',
     BUDGET_ACTIVATION_UNPROVABLE: 'The review-budget activation history could not be read completely, so this review\'s cohort is unknown.',
     BUDGET_COHORT_UNKNOWN       : 'The pull request has no valid creation time, so its review-budget cohort is unknown.',
     BUDGET_OVERRIDE_UNMANAGED   : '`[review-budget-override]` is valid only on a review the managed path submitted.',
@@ -521,6 +523,93 @@ export function unroutedDefect(body) {
 }
 
 /**
+ * @summary Routes from the reviewer's own findings. A number elsewhere in the review, in particular
+ * the anchor's close target or a quoted prior action, cannot discharge a finding. The workflow asks
+ * for these same issue numbers before judgement. Only bounded integers reach its query.
+ * @param {Object} envelope A review envelope, before or after GitHub observation.
+ * @returns {Number[]|null} Distinct local issues, or null for a malformed disposition.
+ */
+export function architectureDebtRoutes({review: {body, reviewer, state}, repository}) {
+    if (!reviewer.startsWith('neo-') || state === 'DISMISSED') return [];
+
+    const numbers = new Set();
+
+    for (const raw of unfencedLines(body)) {
+        const line   = raw.trim().replace(/^[-*]\s+/, '').replace(/^\[[xX ]\]\s*/, '').replace(/[*\x60]/g, ''),
+              host   = /^(?:(?:Boyscout )?host-file (?:check|debt)\b|Architecture debt:)/i.test(line),
+              metric = /^\|?\s*\[ARCH_ALIGNMENT\]/i.test(line);
+
+        if (!host && !metric && !/^(?:Inherited CI defects.*host-file debt|Challenge|Findings):/i.test(line)) continue;
+
+        const [finding, ...routes] = line.split(/\bescalated:\s*/i);
+
+        if (!routes.length) {
+            // A score alone says nothing about a live defect. Look for an explicit handoff.
+            const evidence = finding.slice(finding.indexOf(':') + 1).trim();
+
+            if (/^(?:hypothesis\b|no (?:verified |inherited )?(?:architecture |architectural )?debt\b)/i.test(evidence)) continue;
+
+            const debt       = /\b(?:architectur(?:e|al)|refactor(?:ing)?|debt)\b/i.test(finding),
+                  deferred   = /\b(?:defer(?:red)? (?:the |this )?(?:refactor|repair|debt)|wait for the next example)\b/i.test(finding),
+                  outOfScope = /\bout of (?:this PR['’]s )?scope\b/i.test(finding);
+
+            if (host && /\bdefect-note\b/i.test(finding)) return null;
+            if ((host || metric || debt) && (deferred || ROUND_2_DEFERRAL.test(finding))) return null;
+            if (outOfScope && (host || /\bdebt\b/i.test(finding) || (metric && /\bdeduct(?:ed|ion)\b/i.test(finding)))) return null;
+
+            continue
+        }
+
+        for (const route of routes) {
+            const match  = /^(?:([\w.-]+\/[\w.-]+))?#([1-9]\d{0,9})\s+@([a-z\d][a-z\d-]{0,38})(?=$|[\s,.;|])/i.exec(route),
+                  number = Number(match?.[2]);
+
+            if (!match || /^(?:maintainer|owner|handle)$/i.test(match[3]) ||
+                (match[1] && match[1].toLowerCase() !== repository.toLowerCase()) || number > 2147483647) return null;
+
+            numbers.add(number);
+            if (numbers.size > 20) return null
+        }
+    }
+
+    return [...numbers]
+}
+
+/**
+ * @summary An approval cannot pay down debt with a PR, a closed issue, or an issue this PR closes.
+ * @param {Object} envelope The workflow supplies the live repository query only when needed.
+ * @returns {String|null} A static refusal code or null.
+ */
+function architectureDebtFailure(envelope) {
+    const numbers = architectureDebtRoutes(envelope);
+
+    if (!numbers) return 'ARCHITECTURE_DEBT_UNROUTED';
+    if (!numbers.length) return null;
+
+    const observed = envelope.debtRepository,
+          closing  = observed?.pullRequest?.closingIssuesReferences,
+          repo     = envelope.repository.toLowerCase();
+
+    if (typeof observed?.nameWithOwner !== 'string' || observed.nameWithOwner.toLowerCase() !== repo ||
+        observed.pullRequest?.number !== envelope.pullRequest.number || closing?.pageInfo?.hasNextPage !== false ||
+        !Array.isArray(closing.nodes) || closing.nodes.some(row => typeof row?.repository?.nameWithOwner !== 'string' || !Number.isInteger(row.number))) {
+        return 'ARCHITECTURE_DEBT_UNVERIFIED'
+    }
+
+    for (const number of numbers) {
+        const issue = observed['t' + number];
+
+        if (issue?.__typename === 'PullRequest' || issue?.state === 'CLOSED' ||
+            closing.nodes.some(row => row.number === number && row.repository.nameWithOwner.toLowerCase() === repo)) {
+            return 'ARCHITECTURE_DEBT_UNROUTED'
+        }
+        if (issue?.__typename !== 'Issue' || issue.number !== number || issue.state !== 'OPEN') return 'ARCHITECTURE_DEBT_UNVERIFIED'
+    }
+
+    return null
+}
+
+/**
  * @summary The earliest merge that activated the review budget, from a complete closing-PR history.
  * @param {Object} activation
  * @param {String} activation.base Branch whose merge activates the budget.
@@ -674,6 +763,10 @@ export function judgeReview(envelope) {
     const unrouted = round2 && state === 'APPROVED' && round2DeclaredStatus(body) === 'approved' && unroutedDefect(body);
 
     if (unrouted) return verdict('fail', 'NAMED_DEFECT_UNROUTED', unrouted);
+
+    const debtFailure = architectureDebtFailure(envelope);
+
+    if (debtFailure) return verdict('fail', debtFailure);
 
     // A plain COMMENT owes no template. It may still not open a demand packet, in any budget state: otherwise the
     // counted round stays avoidable by never choosing Request Changes.
