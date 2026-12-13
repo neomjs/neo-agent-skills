@@ -525,7 +525,8 @@ export function unroutedDefect(body) {
 /**
  * @summary Routes from the reviewer's own findings. A number elsewhere in the review, in particular
  * the anchor's close target or a quoted prior action, cannot discharge a finding. The workflow asks
- * for these same issue numbers before judgement. Only bounded integers reach its query.
+ * for these same issue numbers before judgement. Only bounded integers reach its query. A host-file
+ * `clean` disposition without a `→`/`->` trace returns `null` (malformed).
  * @param {Object} envelope A review envelope, before or after GitHub observation.
  * @returns {Number[]|null} Distinct local issues, or null for a malformed disposition.
  */
@@ -554,6 +555,7 @@ export function architectureDebtRoutes({review: {body, reviewer, state}, reposit
                   outOfScope = /\bout of (?:this PR['’]s )?scope\b/i.test(finding);
 
             if (host && /\bdefect-note\b/i.test(finding)) return null;
+            if (host && /\bclean\b/i.test(evidence) && !/\S\s*(?:→|->)\s*\S/.test(evidence)) return null;
             if ((host || metric || debt) && (deferred || ROUND_2_DEFERRAL.test(finding))) return null;
             if (outOfScope && (host || /\bdebt\b/i.test(finding) || (metric && /\bdeduct(?:ed|ion)\b/i.test(finding)))) return null;
 

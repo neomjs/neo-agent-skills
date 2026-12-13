@@ -190,7 +190,7 @@ function githubScript(step, globals) {
     assert.equal(judgeReview(await read(0, {association: 'FIRST_TIME_CONTRIBUTOR'})).code, 'PLAIN_WORDS_MISSING', 'an outside author\'s approval owes its line');
     assert.equal(judgeReview(await read(0, {association: 'NONE', type: 'Bot'})).code, 'TEMPLATE_INCOMPLETE', 'a bot author\'s approval owes none');
 
-    const body = readFileSync(join(here, '..', REVIEW_TEMPLATES.micro), 'utf8') +
+    const body = readFileSync(join(here, '..', REVIEW_TEMPLATES.micro), 'utf8').replace('[none / #N each / escalated: #N @owner]', 'none') +
               '\n**Architecture debt:** escalated: #81 @neo-maintainer — stale guide',
           open = {__typename: 'Issue', number: 81, state: 'OPEN'},
           calls = [],
@@ -320,7 +320,7 @@ function githubScript(step, globals) {
         rootDir     = join(here, '..'),
         secret      = 'RAW_REVIEW_BODY_SENTINEL_NEVER_LEAK',
         uuid        = '0f0e0d0c-0b0a-4908-8706-050403020100',
-        microBody   = readFileSync(join(rootDir, REVIEW_TEMPLATES.micro), 'utf8').replace('**Glance:**', `**Glance:** ${secret}`),
+        microBody   = readFileSync(join(rootDir, REVIEW_TEMPLATES.micro), 'utf8').replace('[none / #N each / escalated: #N @owner]', 'none').replace('**Glance:**', `**Glance:** ${secret}`),
         round2Body  = readFileSync(join(rootDir, REVIEW_TEMPLATES['round-2']), 'utf8')
             .replace(/^(\s*[*-]\s+\*\*Origin Session ID:\*\*)\s.*$/m, `$1 ${uuid}`)
             .replaceAll('[0-100]', '92')

@@ -104,7 +104,7 @@ defect-note: <surface> <broke | is wrong> <observed symptom>
 Apply PR-review importance weights at creation time (30% premise / right work; 30% owning substrate; 30% deliverable correctness; 10% AC/evidence sanity — weights govern verdict, not drafting length). Every stage must pass before drafting:
 
 1. **Premise** — is the problem real, reproducible, and independently verified rather than secondhand?
-2. **Prescription** — verify the owning layer. For Neo Engine, example and Learn tickets, **try the native approach before drafting**. Use the Engine’s [Structural Inventory](neomjs/neo:learn/benefits/ArchitectureOverview.md#structural-inventory) to find related packages. Query the Knowledge Base for usage (standalone: search the Engine’s `src/`, `examples/` and `learn/`). Trace the public API or config through its owner and a shipped consumer, including inheritance, composition or global CSS as relevant. Exercise the distinguishing behavior and a working case to preserve. Leave an unverified prescription open. A sibling named as template is a hypothesis too: read it against the core-idiom audit, then write `Precedent: <path> — take <layout/API>; do not copy <deviations>`.
+2. **Prescription** — verify the owning layer. For Neo Engine, example and Learn tickets, **try the native approach before drafting**. Use the Engine’s [Structural Inventory](neomjs/neo:learn/benefits/ArchitectureOverview.md#structural-inventory) to find related packages. Query the Knowledge Base for usage (standalone: search the Engine’s `src/`, `examples/` and `learn/`). Trace the public API or config through its owner and a shipped consumer, including inheritance, composition or global CSS as relevant. Exercise the distinguishing behavior and a working case to preserve. Leave an unverified prescription open. A sibling named as template is a hypothesis too: read it against the core-idiom audit, then write `Precedent: <path> — take <layout/API>; do not copy <deviations>`. When a narrow bug or contributor ticket touches an unidiomatic host class or example, keep the bug narrow and open a separate refactoring issue (`defect-note` captures only).
 3. **Substrate** — service layer, build script, CI workflow, core, or docs? When introducing or relocating a `.mjs` file, validate placement via `neo-agent-skills:structural-pre-flight/` first (Stage 0/1 fast-path or full Pre-Flight; anchors: PR `#11008`, `ai/daemons/wake/daemon.mjs`).
 4. **Consumer** — match the form (guide, metadata or tool response) to its consumer. For reusable Engine work, show the import or declarative config another app will use with its own data or actions. Put shared behavior behind that public entry and domain wiring in the demo. When existing composition works, teach it in a guide or example if a reader gap remains. Drop the ticket if the outcome is already covered.
 5. **Service-Boundary** — avoid crossing service boundaries or placing config in a non-owning service.
@@ -168,11 +168,9 @@ When drafting ticket bodies, read the [reference-hygiene guide](neomjs/neo-agent
 
 | Anti-pattern | Why it harms |
 |---|---|
-| `[enhancement]` / `[bug]` / `[epic]` prefix in title | Duplicates label taxonomy; wastes title budget |
 | Skeleton body (1-2 sentences) | Breaks A2A — next agent has no context to act on |
 | Missing Origin Session ID | Breaks A2A Contextual Bridge; no provenance trail |
 | Skipping duplicate sweep | Pollutes Knowledge Base; splits swarm attention |
-| Inventing label names | Breaks label taxonomy; causes silent GitHub API rejections |
 | Quotation as root cause | Text search tests attribution, not the event |
 | Over-fragmentation | one-PR work split into micro-tickets; bundle by default — a split replaces scope, not adds |
 
