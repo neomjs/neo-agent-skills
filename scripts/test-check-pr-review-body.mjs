@@ -169,6 +169,37 @@ const
     expect(`${shape} template, approved`, body, {}, 'REVIEW_SHAPE_VALID', null)
 });
 
+// A class audit can name a failure in prose yet omit the one disposition the policy checks.
+const hostLine    = canonical.split('\n').find(line => line.includes('Boyscout host-file check')),
+      withoutHost = swap(canonical, hostLine, '');
+
+{
+    const auditStart = canonical.indexOf('### 🏛️ Neo Class'),
+          nextAudit  = canonical.indexOf('### 🎯', auditStart),
+          audit      = text => canonical.slice(0, auditStart) + text + '\n' + canonical.slice(nextAudit),
+          active     = text => audit('### 🏛️ Neo Class & Engine Idiom Audit\n- [x] VDOM engine gate: N/A\n' + text);
+
+    expect('class review deletes its finding', withoutHost, {}, 'TEMPLATE_INCOMPLETE');
+    expect('the first review also needs a finding', withoutHost + '\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE');
+    expect('an audit pass is not the host trace', active('**Findings:** Pass. See construction notes.'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a later section cannot supply the finding', active('') + '\n' + hostLine, {}, 'TEMPLATE_INCOMPLETE');
+    expect('a quoted check is not a finding', active('> ' + hostLine), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a fenced check is not a finding', active('~~~\n' + hostLine + '\n~~~'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('an empty host field', active('**Host-file check:**'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a host check reduced to pass', active('**Host-file check:** Pass'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('an expanded audit overrides a collapsed claim', active('### N/A Audits — 🏛️ 📑'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('one N/A checkbox cannot excuse an active audit', active('- [x] N/A for VDOM'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('omitting the entire audit', audit(''), {}, 'TEMPLATE_INCOMPLETE');
+    expect('another collapsed audit', audit('### N/A Audits — 📑 📡'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a whole non-class audit', audit('### 🏛️ Neo Class & Engine Idiom Audit\nN/A — public copy only.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('collapsed audits', audit('### N/A Audits — 🏛️ 📑\nN/A across listed dimensions: copy only.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('a human omits the finding', withoutHost, {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
+    expect('same-PR repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID');
+    expect('a stray RA mention is no repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] Re-read RA-1.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE');
+    expect('approval cannot invent a repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.', {}, 'TEMPLATE_INCOMPLETE');
+    expect('unrelated required action', active('**Host-file check:** RA-2') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE')
+}
+
 // ── Who the policy judges ──────────────────────────────────────────────────────────────────────────
 expect('a person reviews', 'LGTM', {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
 expect('an app reviews', 'LGTM', {reviewer: 'dependabot[bot]'}, 'REVIEWER_NOT_AGENT');
@@ -337,13 +368,14 @@ expect('a person approves a deferred defect', deferred, {reviewer: 'tobiu'}, 'RE
           check = (body, debtRepository = observed) => judgeReview({...envelope(body), debtRepository}).code;
 
     assert.equal(check(routed), 'REVIEW_SHAPE_VALID');
+    assert.equal(check(swap(canonical, hostLine, '**Findings:** The timer outlives the button.' + route)), 'REVIEW_SHAPE_VALID');
     assert.equal(check(routed, {...observed, nameWithOwner: 'other/repo'}), 'ARCHITECTURE_DEBT_UNVERIFIED');
     assert.equal(check(routed, {...observed, pullRequest: {...observed.pullRequest, number: 41}}), 'ARCHITECTURE_DEBT_UNVERIFIED');
     assert.equal(check(routed + challenge + route.replace('#81', '#82')), 'ARCHITECTURE_DEBT_UNVERIFIED');
     assert.equal(check(routed + noteOnly), 'ARCHITECTURE_DEBT_UNROUTED');
     assert.equal(check(swap(round2, '[Reason]', 'Deferred refactor.' + route)), 'REVIEW_SHAPE_VALID');
     assert.equal(check(swap(round2, '[Reason]', 'Deferred refactor.' + route).replace('| ADDRESSED |', '| STILL_OPEN |')), 'ROUND_2_STATE_INCOHERENT');
-    arms += 7
+    arms += 8
 }
 
 // ── A plain COMMENT owes no template, and opens no demand packet in any budget state ──────────────────
@@ -678,6 +710,7 @@ function cli(args, input, guard = GUARD) {
 
     assert.deepEqual(bindingFailures(shape => template(shape, packageRoot)), [], 'the packed templates carry every declared anchor');
     assert.equal(run(envelope(canonical)), 0, 'the packed bin passes a valid review');
+    assert.equal(run(envelope(withoutHost)), 1, 'the packed bin rejects an omitted class finding');
     assert.equal(run(envelope(canonical + '\n**Architecture debt:** escalated: defect-note')), 1, 'the packed bin rejects a note-only route');
     assert.equal(run(envelope('LGTM')), 1, 'the packed bin fails an invalid one');
     assert.equal(run(envelope(canonical, outside)), 1, 'the packed bin fails an outside approval that keeps the plain-words placeholder');

@@ -171,10 +171,12 @@ npx --no-install neo-agent-skills-pr-review-body --envelope review.json --json -
 import {judgeReview} from 'neo-agent-skills/pr-review-policy';
 ```
 
-Brain's `manage_pr_review` refuses malformed agent reviews before posting. Reviews submitted via `gh pr review` or the GitHub UI skip that gate, so consumers call `.github/workflows/reusable-pr-review.yml` on `pull_request_review` to enforce the same policy afterwards: a red `Review body` check and one corrective comment per failing review, edited in place when the review is updated. The check is informative, not required (it runs once per review, so a new head has no result until the next review).
+Brain's `manage_pr_review` checks agent reviews before posting. Its deployed checks can lag this package. The `.github/workflows/reusable-pr-review.yml` workflow checks submitted and edited reviews, including those posted through the GitHub UI or CLI. A failure produces a red `Review body` check and one corrective comment, updated in place. The check is advisory because a new head has no result until the next review.
 
 The policy ships beside the templates it enforces, so one release carries both. Diagnostics name at most one missing anchor and never a structural one. Exits `0` on pass or on a non-agent review, `1` on a policy failure, and `2` on a malformed envelope.
 
-When verified architecture debt survives the repair, put the evidence and `escalated: #81 @neo-maintainer` on the same finding, substituting the real issue and accountable maintainer. Use the host-file check, micro debt line, Challenge, Findings or ARCH_ALIGNMENT evidence. A narrow repair can then proceed while the team owns the refactor. A note alone cannot carry it. Mark speculative ideas as hypotheses. A score alone triggers no check.
+In a full class audit, trace one real change on the host-file line (`clean: selection → setData → bound label`). For a fix required in this PR, name the matching action (`RA-1`) in a request for changes. A non-class review may mark the audit N/A on its own or in the collapsed group.
+
+For verified debt that survives the repair, put evidence and `escalated: #81 @neo-maintainer` on the same finding, substituting the real issue and responsible maintainer. Use the class audit's host-file line or Findings. A route elsewhere (micro debt line, Challenge or ARCH_ALIGNMENT) is checked too. A note alone cannot carry it. Mark speculative ideas as hypotheses. A score alone triggers no check.
 
 For these explicit routes the read-only job checks up to 20 distinct issues in the PR repository and the PR's closing references in one query. A closed issue, a PR or a ticket that closes with the change fails. Missing or partial observations are unverified. A local replay needs the same `debtRepository` result in its envelope. The reviewer checks that the issue actually covers the finding and the named maintainer owns the follow-up.
