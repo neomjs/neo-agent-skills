@@ -230,20 +230,21 @@ function githubScript(step, globals) {
 
             return {calls, notices: io.notices, summary: io.summary}
         },
-        ours       = {body: `${marker}\nold`, id: 2, user: {login: 'github-actions[bot]'}},
-        spoofed    = {body: `${marker}\nplanted`, id: 3, user: {login: 'someone'}},
-        forkPr     = {head: {repo: {fork: true, full_name: 'outside-dev/neo'}}, number: 24164},
-        deletedPr  = {head: {repo: null}, number: 24164},
-        sameRepoPr = {head: {repo: {fork: false, full_name: 'neomjs/neo'}}, number: 42},
-        err403     = Object.assign(new Error('Resource not accessible by integration'), {
+        ours           = {body: `${marker}\nold`, id: 2, user: {login: 'github-actions[bot]'}},
+        spoofed        = {body: `${marker}\nplanted`, id: 3, user: {login: 'someone'}},
+        forkPr         = {head: {repo: {fork: true, full_name: 'outside-dev/neo'}}, number: 24164},
+        deletedPr      = {head: {repo: null}, number: 24164},
+        sameRepoPr     = {head: {repo: {fork: false, full_name: 'neomjs/neo'}}, number: 42},
+        sameForkRepoPr = {head: {repo: {fork: true, full_name: 'neomjs/neo'}}, number: 42},
+        err403         = Object.assign(new Error('Resource not accessible by integration'), {
             response: {data: {message: 'Resource not accessible by integration'}, status: 403},
             status  : 403
         }),
-        rate403    = Object.assign(new Error('You have exceeded a secondary rate limit'), {
+        rate403        = Object.assign(new Error('You have exceeded a secondary rate limit'), {
             response: {data: {message: 'You have exceeded a secondary rate limit'}, status: 403},
             status  : 403
         }),
-        err500     = Object.assign(new Error('Internal Server Error'), {status: 500});
+        err500         = Object.assign(new Error('Internal Server Error'), {status: 500});
 
     assert.deepEqual((await post(`${marker}\nnew`, [])).calls, [['create', `${marker}\nnew`]], 'a first failure creates the comment');
     assert.deepEqual((await post(`${marker}\nnew`, [spoofed, ours])).calls, [['update', 2]], 'an edited review updates its own comment');
@@ -268,6 +269,7 @@ function githubScript(step, globals) {
 
     // Unrelated errors and same-repo permission errors still fail visibly
     await assert.rejects(post(`${marker}\nnew`, [], {createError: err403, pullRequest: sameRepoPr}), /Resource not accessible by integration/, 'same-repo 403 must still fail visibly');
+    await assert.rejects(post(`${marker}\nnew`, [], {createError: err403, pullRequest: sameForkRepoPr}), /Resource not accessible by integration/, 'same-repo 403 on a fork repository must still fail visibly');
     await assert.rejects(post(`${marker}\nnew`, [], {createError: rate403, pullRequest: forkPr}), /secondary rate limit/, 'fork secondary rate-limit 403 must still fail visibly');
     await assert.rejects(post(`${marker}\nnew`, [], {createError: err500, pullRequest: forkPr}), /Internal Server Error/, 'fork HTTP 500 must still fail visibly');
 

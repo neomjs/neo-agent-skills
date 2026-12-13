@@ -212,12 +212,14 @@ jobs:
                   issue_number  = pullRequest.number,
                   body          = process.env.COMMENT ?? '',
                   marker        = body.split('\n')[0],
+                  headRepo      = pullRequest.head?.repo,
+                  headName      = typeof headRepo?.full_name === 'string' ? headRepo.full_name.trim() : '',
                   isFork        = Boolean(
                       pullRequest.head && (
-                          pullRequest.head.repo === null ||
-                          pullRequest.head.repo?.fork === true ||
-                          (typeof pullRequest.head.repo?.full_name === 'string' &&
-                              pullRequest.head.repo.full_name.toLowerCase() !== `${owner}/${repo}`.toLowerCase())
+                          headRepo === null ||
+                          (headName
+                              ? headName.toLowerCase() !== `${owner}/${repo}`.toLowerCase()
+                              : headRepo?.fork === true)
                       )
                   );
 
