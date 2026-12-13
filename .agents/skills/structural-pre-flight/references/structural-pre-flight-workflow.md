@@ -1,13 +1,13 @@
 # Structural Pre-Flight Workflow
 
-The authoritative protocol that runs **before** a new `.mjs` file is written to disk. Closes the 0th-level discipline gap that existing skills (`ticket-create`, `ticket-intake`, `pull-request`, `pr-review`, `tech-debt-radar`) cannot cover — directory-CHOICE happens before any of those fire.
+Runs **before** a new `.mjs` file is written: directory choice happens before `ticket-create`, `ticket-intake`, `pull-request` or `pr-review` fire.
 
 **Empirical anchors.** Two real misplacement instances demonstrated the gap before this skill existed:
 
 1. `ai/daemons/wake/daemon.mjs` (then named `bridge-daemon.mjs`) — authored to `ai/scripts/` instead of `ai/daemons/` (the canonical home for long-running daemons, already documented in the Engine's [Architecture Overview](https://github.com/neomjs/neo/blob/dev/learn/benefits/ArchitectureOverview.md) Structural Inventory + occupied by sibling `DreamService.mjs`); since relocated to `ai/daemons/wake/`. Original anchor → Discussion #10447 → Epic #10449.
 2. `ai/scripts/orchestrator-daemon.mjs` — PR #11008 added 455 lines of orchestration logic to `ai/scripts/` instead of splitting per the [Agent OS v13 path](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/v13-path.md) M3 (thin script wrapper + `ai/daemons/Orchestrator.mjs` Neo-class + `ai/daemons/services/SummarizationCoordinatorService.mjs`). Repair: #11009.
 
-Both shipped through full `ticket-create` + `pull-request` + `pr-review` discipline. Neither caught the misplacement because the substrate to consult (the Engine [Architecture Overview](https://github.com/neomjs/neo/blob/dev/learn/benefits/ArchitectureOverview.md) Structural Inventory + relevant ADRs in their canonical owning repositories) was not invoked at directory-CHOICE time.
+Both passed full `ticket-create` + `pull-request` + `pr-review`: none consults the Structural Inventory or the owning ADRs at directory-choice time.
 
 This skill closes that gap. Read every section before authoring.
 
@@ -28,11 +28,11 @@ Stage 1 — Pattern-match check: "Does this file's role match an established sib
 
 ## 1. Stage 1 Fast-Path (Sibling Pattern Match)
 
-If your new `.mjs` file has a clear sibling pattern in the chosen directory — same lifecycle category, same architectural role, same naming convention — you are inside `Sibling-File-Lift` territory and the fast-path applies.
+If your new `.mjs` file has a clear sibling pattern in the chosen directory — same lifecycle category, same architectural role, same naming convention — you are inside `Sibling-File-Lift` territory and the fast-path applies. It decides **placement and naming only**: idioms come from the guidelines, never from the sibling, and a sibling's classless helper module is debt, not a pattern.
 
 **Examples of fast-path-eligible authoring:**
 
-- New service in `ai/services/memory-core/`: a sibling like `MailboxService.mjs` already establishes the pattern. Lift JSDoc shape, `Neo.setupClass` boilerplate, error-handling style. **Fast-path.**
+- New service in `ai/services/memory-core/`: a sibling like `MailboxService.mjs` already establishes the pattern. Its placement and naming apply. **Fast-path.**
 - New daemon in `ai/daemons/`: `DreamService.mjs` is the canonical sibling. **Fast-path.**
 - New widget under `src/component/`: numerous siblings (`Button.mjs`, `Container.mjs`, etc.). **Fast-path.**
 - New unit spec at `test/playwright/unit/ai/services/<server>/`: sibling specs establish setup pattern. **Fast-path.**
@@ -43,7 +43,7 @@ If your new `.mjs` file has a clear sibling pattern in the chosen directory — 
 
 > *"Pre-Flight (structural fast-path): authoring `<path>` matches sibling pattern of `<sibling-path>` in `<dir>`; sibling-file-lift applies; no novel directory choice."*
 
-Emit that statement before writing the file. The reasoning-statement is graph-extractable evidence the discipline fired; future audits can verify the choice was conscious, not ambient.
+Emit it before writing the file: it is graph-extractable evidence that the discipline fired.
 
 **If you cannot name a sibling that matches**, you are NOT in fast-path territory. Drop to §2 (Full Pre-Flight). Manufacturing a sibling-match to skip §2 is the failure mode the empirical anchors demonstrate.
 
