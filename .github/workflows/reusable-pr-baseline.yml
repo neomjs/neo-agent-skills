@@ -507,6 +507,7 @@ jobs:
       # The list reaches the script through `env:`, never a shell. A list that is not a non-empty JSON array of
       # {name, run} fails before any guard runs. Every guard runs, even after a red, and the job fails if one did.
       # Each guard inherits the step's environment, `BASE_SHA`, `BODY_FILE` and `PR_IS_AGENT` included.
+      # A red guard's last lines go into its annotation and the step summary, so nobody has to search the log for them.
       - name: Run the declared guards
         env:
           BASE_SHA: ${{ steps.guard-base.outputs.base_sha }}
@@ -515,9 +516,17 @@ jobs:
           PR_IS_AGENT: ${{ startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai') }}
         run: |
           node - <<'EOF'
-          const {spawnSync}      = require('node:child_process');
-          const {appendFileSync} = require('node:fs');
+          const {spawnSync}                                 = require('node:child_process');
+          const {appendFileSync, mkdtempSync, readFileSync} = require('node:fs');
+          const {tmpdir}                                    = require('node:os');
+          const {join}                                      = require('node:path');
+
           const {GITHUB_STEP_SUMMARY = '', GUARDS = ''} = process.env;
+
+          const
+              LINE_LENGTH = 300,
+              TAIL_LINES  = 20,
+              outputFile  = join(mkdtempSync(join(tmpdir(), 'guards-')), 'output');
 
           const fail = message => {
               console.error(message.replace(/[\r\n]+/g, ' ').slice(0, 240));
@@ -558,20 +567,34 @@ jobs:
           const results = guards.map(({name, run}) => {
               console.log(`::group::${name}`);
 
-              const {signal, status} = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {stdio: 'inherit'});
+              // `tee` keeps the log live while it records the output
+              const {signal, status} = spawnSync('bash', ['-o', 'pipefail', '-c',
+                  'bash -e -o pipefail -c "$1" 2>&1 | tee "$2"', 'guard', run, outputFile], {stdio: 'inherit'});
 
               console.log('::endgroup::');
 
+              // Without colours and the checkout path, so a file name can be copied into a command
+              const tail = status === 0 ? [] : readFileSync(outputFile, 'utf8').replace(/\u001b\[[\d;]*m/g, '')
+                  .replaceAll(`${process.cwd()}/`, '').split(/\r?\n/).filter(line => line.trim())
+                  .slice(-TAIL_LINES).map(line => line.slice(0, LINE_LENGTH));
+
               if (status !== 0) {
-                  console.log(`::error title=guard failed::${name} exited with ${signal ?? status}`);
+                  // Escaped as GitHub's own toolkit does: what a guard prints cannot start a command from in here
+                  const message = [`${name} exited with ${signal ?? status}`, ...tail].join('\n')
+                      .replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+
+                  console.log(`::error title=guard failed::${message}`);
               }
 
-              return {name, passed: status === 0};
+              return {name, passed: status === 0, tail};
           });
 
           if (GITHUB_STEP_SUMMARY) {
               appendFileSync(GITHUB_STEP_SUMMARY, ['### Guards', '', '| Guard | Result |', '| --- | --- |',
-                  ...results.map(({name, passed}) => `| ${name} | ${passed ? 'pass' : '**fail**'} |`), ''].join('\n'));
+                  ...results.map(({name, passed}) => `| ${name} | ${passed ? 'pass' : '**fail**'} |`), '',
+                  // Indented, not fenced: a line of backticks in the output cannot end the block
+                  ...results.filter(({passed}) => !passed).flatMap(({name, tail}) =>
+                      [`**${name}**`, '', ...tail.map(line => `    ${line}`), ''])].join('\n'));
           }
 
           process.exit(results.every(({passed}) => passed) ? 0 : 1);

@@ -106,6 +106,7 @@ A repository's own checks run in the `guards` job of `.github/workflows/reusable
 
 - each guard is `{"name", "run"}`, executed from the repository root under `bash -e -o pipefail` after `npm ci`;
 - every guard runs even after a red, each in its own log group; the step summary lists each result, and the job fails if any guard failed;
+- a red guard's annotation and the step summary repeat the last 20 lines it printed, so a guard that ends with the affected line and the command to run tells the author both on the pull request;
 - a list that is not a non-empty JSON array of `{name, run}` with unique names (letters, digits, spaces, dots, slashes, underscores, or hyphens) fails before any guard runs.
 
 Because custom guards execute pull-request code, they run in their own job separate from `PR baseline`. It is always one job regardless of guard count, binding a single required context (`<caller job> / guards`) so adding a guard requires no ruleset edit. Callers declaring no guards skip the job and hold no runner slot.
