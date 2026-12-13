@@ -336,6 +336,9 @@ expect('a person approves a deferred defect', deferred, {reviewer: 'tobiu'}, 'RE
     expect('bare host clean', canonical + '\n- [x] **Boyscout host-file check:** clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('host trace', canonical + '\n- [x] **Boyscout host-file check:** clean: selection → setData → bound label', {}, 'REVIEW_SHAPE_VALID');
     expect('host trace ascii arrow', canonical + '\n- [x] **Boyscout host-file check:** clean: selection -> setData -> bound label', {}, 'REVIEW_SHAPE_VALID');
+    expect('host trace template placeholder', canonical + '\n- [x] **Boyscout host-file check:** clean: `<input> → <writer> → <consumers>`', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host arrow before bare clean', canonical + '\n- [x] **Boyscout host-file check:** see A → B. clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host trace without consumer', canonical + '\n- [x] **Boyscout host-file check:** clean: selection → setData', {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('micro host note', micro + '\n**Inherited CI defects (outstanding, verified), including after retries, or host-file debt:** escalated: defect-note', {}, 'ARCHITECTURE_DEBT_UNROUTED');
     expect('micro qualified line none', micro, {}, 'REVIEW_SHAPE_VALID');
     expect('micro qualified line CI each', swap(micro, 'or host-file debt:** none', 'or host-file debt:** #12 each'), {}, 'REVIEW_SHAPE_VALID');

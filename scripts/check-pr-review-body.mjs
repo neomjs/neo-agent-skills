@@ -573,10 +573,25 @@ export function unroutedDefect(body) {
 }
 
 /**
+ * @summary Is this host-file evidence a `clean:` verdict that traces input → writer → consumers?
+ * Only the text after `clean:` counts, so an arrow elsewhere on the line proves nothing. Every term of
+ * the chain must be filled, and the template's own `<placeholder>` terms do not count as filled.
+ * @param {String} evidence The disposition text after the finding's label.
+ * @returns {Boolean}
+ */
+function isTracedClean(evidence) {
+    // Split on the arrow token alone and trim: adjacent `\s*` quantifiers would backtrack polynomially on long runs of spaces.
+    const match = /\bclean:/i.exec(evidence),
+          terms = match ? evidence.slice(match.index + match[0].length).split(/→|->/).map(term => term.trim()) : [];
+
+    return terms.length > 2 && terms.every(term => term && !/^<[^>]*>$/.test(term))
+}
+
+/**
  * @summary Routes from the reviewer's own findings. A number elsewhere in the review, in particular
  * the anchor's close target or a quoted prior action, cannot discharge a finding. The workflow asks
  * for these same issue numbers before judgement. Only bounded integers reach its query. A host-file
- * `clean` disposition without a `→`/`->` trace returns `null` (malformed).
+ * `clean` disposition returns `null` (malformed) unless `isTracedClean` reads a full trace after it.
  * @param {Object} envelope A review envelope, before or after GitHub observation.
  * @returns {Number[]|null} Distinct local issues, or null for a malformed disposition.
  */
@@ -605,7 +620,7 @@ export function architectureDebtRoutes({review: {body, reviewer, state}, reposit
                   outOfScope = /\bout of (?:this PR['’]s )?scope\b/i.test(finding);
 
             if (host && /\bdefect-note\b/i.test(finding)) return null;
-            if (host && /\bclean\b/i.test(evidence) && !/\S\s*(?:→|->)\s*\S/.test(evidence)) return null;
+            if (host && /\bclean\b/i.test(evidence) && !isTracedClean(evidence)) return null;
             if ((host || metric || debt) && (deferred || ROUND_2_DEFERRAL.test(finding))) return null;
             if (outOfScope && (host || /\bdebt\b/i.test(finding) || (metric && /\bdeduct(?:ed|ion)\b/i.test(finding)))) return null;
 
