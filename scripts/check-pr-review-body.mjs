@@ -150,6 +150,8 @@ export const PLAIN_WORDS_ANCHOR = 'In plain words:';
  * @member {Object<String, String>} REMEDIES
  */
 export const REMEDIES = Object.freeze({
+    ARCHITECTURE_DEBT_UNROUTED  : 'For verified architecture debt left outside this repair, put `escalated: #N @maintainer` on the finding with the evidence. Use an open issue in this repository that survives this merge. A note alone does not route the repair.',
+    ARCHITECTURE_DEBT_UNVERIFIED: 'The architecture follow-up could not be verified. Check issue visibility and the closing references, then retry the read.',
     BUDGET_ACTIVATION_UNPROVABLE: 'The review-budget activation history could not be read completely, so this review\'s cohort is unknown.',
     BUDGET_COHORT_UNKNOWN       : 'The pull request has no valid creation time, so its review-budget cohort is unknown.',
     BUDGET_OVERRIDE_UNMANAGED   : '`[review-budget-override]` is valid only on a review the managed path submitted.',
@@ -256,6 +258,7 @@ const
     CHECKLIST_ITEM         = /^[ \t]*[-*][ \t]+\[[ x]\]/im,
     FENCE                  = /^[ \t]{0,3}(`{3,}|~{3,})/,
     HEADING                = /^[ \t]{0,3}#{1,6}[ \t]/,
+    HOST_FINDING           = /^(?:(?:Boyscout )?host-file (?:check|debt)\b|Architecture debt:)/i,
     ACTION_HEADING         = /Required\s+Actions?\b/i,
     ACTION_ITEM            = /^[ \t]*[-*][ \t]+\[[ \t]*\][ \t]*\S/,
     ACTION_RA              = /^[ \t]*(?:[-*][ \t]+)?\*{0,2}RA[-_ ]?\d+\*{0,2}[ \t]*[:.)—-][ \t]*\S/i,
@@ -428,12 +431,57 @@ export function metricMisses(lines) {
 }
 
 /**
+ * @summary Reads the same checklist labels for the template check and the issue lookup.
+ * @param {String} raw
+ * @returns {String}
+ */
+function findingText(raw) {
+    return raw.trim().replace(/^[-*]\s+/, '').replace(/^\[[xX ]\]\s*/, '').replace(/[*\x60]/g, '')
+}
+
+/**
+ * @summary Checks presence, leaving trace and issue validity to architectureDebtRoutes.
+ * A non-class review may collapse the audit. An individual N/A checkbox never exempts the section.
+ * @param {String[]} lines Unfenced review lines
+ * @param {String} body
+ * @param {String} state Submitted review state
+ * @returns {Boolean}
+ */
+function hasHostDisposition(lines, body, state) {
+    let active = false, collapsed = false;
+
+    for (const raw of lines) {
+        if (HEADING.test(raw)) {
+            if (active) break;
+            active = raw.includes('Neo Class & Engine Idiom Audit');
+            collapsed ||= raw.includes('N/A Audits') && raw.includes('🏛');
+            continue
+        }
+        if (!active) continue;
+
+        const line = findingText(raw);
+        if (!CHECKLIST_ITEM.test(raw) && /^(?:Findings:\s*)?N\/A\b/i.test(line)) return true;
+        if (/^Findings:/i.test(line) && /\bescalated:/i.test(line)) return true;
+        if (!HOST_FINDING.test(line)) continue;
+        if (/\b(?:clean|escalated):/i.test(line)) return true;
+
+        const action = line.match(/\bRA-\d+\b/i)?.[0].toUpperCase();
+        if (action && state === 'CHANGES_REQUESTED') {
+            return demandedActionItems(body).some(item => findingText(item).match(/^RA-\d+\b/i)?.[0].toUpperCase() === action)
+        }
+    }
+
+    return !active && collapsed
+}
+
+/**
  * @summary A shape's template misses, split into what a diagnostic may name and what it never names.
  * @param {String} body
  * @param {String} shape From `reviewShape`.
+ * @param {String} [state] Only a request for changes can refer to an in-scope repair.
  * @returns {{visible: String[], invisible: String[]}}
  */
-export function templateMisses(body, shape) {
+export function templateMisses(body, shape, state) {
     const
         lines     = unfencedLines(body),
         visible   = [],
@@ -444,6 +492,10 @@ export function templateMisses(body, shape) {
         visible.push(...metricMisses(lines));
         visible.push(...PREMISE_ANCHORS.filter(({token}) => !body.includes(token)).map(({label}) => label));
         invisible.push(...INVISIBLE_STRUCTURE_ANCHORS.filter(anchor => !body.includes(anchor)))
+    }
+
+    if (shape === 'canonical' && !hasHostDisposition(lines, body, state)) {
+        visible.push('Host-file check: trace a live change, cite its open issue or name its Required Action. Mark a non-class audit N/A.')
     }
 
     // The light form names its origin line but has never required the UUID; every other shape does.
@@ -515,6 +567,110 @@ export function unroutedDefect(body) {
         if (ROUND_2_DEFERRAL.test(text) && !ROUND_2_ROUTE.test(text)) {
             return at > -1 ? 'an ADDRESSED row defers a defect it names' : 'a `Frame critique:` line defers a defect it names'
         }
+    }
+
+    return null
+}
+
+/**
+ * @summary Is this host-file evidence a `clean:` verdict that traces input → writer → consumers?
+ * Only the text after `clean:` counts, so an arrow elsewhere on the line proves nothing. Every term of
+ * the chain must be filled, and the template's own `<placeholder>` terms do not count as filled.
+ * @param {String} evidence The disposition text after the finding's label.
+ * @returns {Boolean}
+ */
+function isTracedClean(evidence) {
+    // Split on the arrow token alone and trim: adjacent `\s*` quantifiers would backtrack polynomially on long runs of spaces.
+    const match = /\bclean:/i.exec(evidence),
+          terms = match ? evidence.slice(match.index + match[0].length).split(/→|->/).map(term => term.trim()) : [];
+
+    return terms.length > 2 && terms.every(term => term && !/^<[^>]*>$/.test(term))
+}
+
+/**
+ * @summary Routes from the reviewer's own findings. A number elsewhere in the review, in particular
+ * the anchor's close target or a quoted prior action, cannot discharge a finding. The workflow asks
+ * for these same issue numbers before judgement. Only bounded integers reach its query. A host-file
+ * `clean` disposition returns `null` (malformed) unless `isTracedClean` reads a full trace after it.
+ * @param {Object} envelope A review envelope, before or after GitHub observation.
+ * @returns {Number[]|null} Distinct local issues, or null for a malformed disposition.
+ */
+export function architectureDebtRoutes({review: {body, reviewer, state}, repository}) {
+    if (!reviewer.startsWith('neo-') || state === 'DISMISSED') return [];
+
+    const numbers = new Set();
+
+    for (const raw of unfencedLines(body)) {
+        const line   = findingText(raw),
+              host   = HOST_FINDING.test(line),
+              metric = /^\|?\s*\[ARCH_ALIGNMENT\]/i.test(line);
+
+        if (!host && !metric && !/^(?:Inherited CI defects.*host-file debt|Challenge|Findings):/i.test(line)) continue;
+
+        const [finding, ...routes] = line.split(/\bescalated:\s*/i);
+
+        if (!routes.length) {
+            // A score alone says nothing about a live defect. Look for an explicit handoff.
+            const evidence = finding.slice(finding.indexOf(':') + 1).trim();
+
+            if (/^(?:hypothesis\b|no (?:verified |inherited )?(?:architecture |architectural )?debt\b)/i.test(evidence)) continue;
+
+            const debt       = /\b(?:architectur(?:e|al)|refactor(?:ing)?|debt)\b/i.test(finding),
+                  deferred   = /\b(?:defer(?:red)? (?:the |this )?(?:refactor|repair|debt)|wait for the next example)\b/i.test(finding),
+                  outOfScope = /\bout of (?:this PR['’]s )?scope\b/i.test(finding);
+
+            if (host && /\bdefect-note\b/i.test(finding)) return null;
+            if (host && /\bclean\b/i.test(evidence) && !isTracedClean(evidence)) return null;
+            if ((host || metric || debt) && (deferred || ROUND_2_DEFERRAL.test(finding))) return null;
+            if (outOfScope && (host || /\bdebt\b/i.test(finding) || (metric && /\bdeduct(?:ed|ion)\b/i.test(finding)))) return null;
+
+            continue
+        }
+
+        for (const route of routes) {
+            const match  = /^(?:([\w.-]+\/[\w.-]+))?#([1-9]\d{0,9})\s+@([a-z\d][a-z\d-]{0,38})(?=$|[\s,.;|])/i.exec(route),
+                  number = Number(match?.[2]);
+
+            if (!match || /^(?:maintainer|owner|handle)$/i.test(match[3]) ||
+                (match[1] && match[1].toLowerCase() !== repository.toLowerCase()) || number > 2147483647) return null;
+
+            numbers.add(number);
+            if (numbers.size > 20) return null
+        }
+    }
+
+    return [...numbers]
+}
+
+/**
+ * @summary An approval cannot pay down debt with a PR, a closed issue, or an issue this PR closes.
+ * @param {Object} envelope The workflow supplies the live repository query only when needed.
+ * @returns {String|null} A static refusal code or null.
+ */
+function architectureDebtFailure(envelope) {
+    const numbers = architectureDebtRoutes(envelope);
+
+    if (!numbers) return 'ARCHITECTURE_DEBT_UNROUTED';
+    if (!numbers.length) return null;
+
+    const observed = envelope.debtRepository,
+          closing  = observed?.pullRequest?.closingIssuesReferences,
+          repo     = envelope.repository.toLowerCase();
+
+    if (typeof observed?.nameWithOwner !== 'string' || observed.nameWithOwner.toLowerCase() !== repo ||
+        observed.pullRequest?.number !== envelope.pullRequest.number || closing?.pageInfo?.hasNextPage !== false ||
+        !Array.isArray(closing.nodes) || closing.nodes.some(row => typeof row?.repository?.nameWithOwner !== 'string' || !Number.isInteger(row.number))) {
+        return 'ARCHITECTURE_DEBT_UNVERIFIED'
+    }
+
+    for (const number of numbers) {
+        const issue = observed['t' + number];
+
+        if (issue?.__typename === 'PullRequest' || issue?.state === 'CLOSED' ||
+            closing.nodes.some(row => row.number === number && row.repository.nameWithOwner.toLowerCase() === repo)) {
+            return 'ARCHITECTURE_DEBT_UNROUTED'
+        }
+        if (issue?.__typename !== 'Issue' || issue.number !== number || issue.state !== 'OPEN') return 'ARCHITECTURE_DEBT_UNVERIFIED'
     }
 
     return null
@@ -675,6 +831,10 @@ export function judgeReview(envelope) {
 
     if (unrouted) return verdict('fail', 'NAMED_DEFECT_UNROUTED', unrouted);
 
+    const debtFailure = architectureDebtFailure(envelope);
+
+    if (debtFailure) return verdict('fail', debtFailure);
+
     // A plain COMMENT owes no template. It may still not open a demand packet, in any budget state: otherwise the
     // counted round stays avoidable by never choosing Request Changes.
     if (state === 'COMMENTED' && !closure && !round2) {
@@ -693,7 +853,7 @@ export function judgeReview(envelope) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 
-    const {invisible, visible} = templateMisses(body, shape);
+    const {invisible, visible} = templateMisses(body, shape, state);
 
     return visible.length || invisible.length
         ? verdict('fail', 'TEMPLATE_INCOMPLETE', visible[0] ?? null)

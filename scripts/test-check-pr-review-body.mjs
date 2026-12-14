@@ -151,9 +151,10 @@ assert.deepEqual(bindingFailures(shape => template(shape)), [], 'a shipped templ
 
 // ── Passing fixtures: each shipped template, filled only where it prints a placeholder ───────────────
 const
-    canonical  = withMetrics(withOrigin(template('canonical'))),
+    full       = template('canonical').replace(/\[clean:[^\]\n]+\| escalated:[^\]\n]+\]/, 'clean: selection → setData → bound label'),
+    canonical  = withMetrics(withOrigin(full)),
     followUp   = withMetrics(withOrigin(template('follow-up'))),
-    micro      = template('micro'),
+    micro      = template('micro').replace('[none / #N each / escalated: #N @owner]', 'none'),
     microDelta = withOrigin(template('micro-delta')),
     round2     = [
         ['**Status:** [Approved / Approve+Follow-Up / Comment]', '**Status:** Approved'],
@@ -167,6 +168,37 @@ const
     assert.equal(reviewShape(body), shape, `${shape} template selects its own shape`);
     expect(`${shape} template, approved`, body, {}, 'REVIEW_SHAPE_VALID', null)
 });
+
+// A class audit can name a failure in prose yet omit the one disposition the policy checks.
+const hostLine    = canonical.split('\n').find(line => line.includes('Boyscout host-file check')),
+      withoutHost = swap(canonical, hostLine, '');
+
+{
+    const auditStart = canonical.indexOf('### 🏛️ Neo Class'),
+          nextAudit  = canonical.indexOf('### 🎯', auditStart),
+          audit      = text => canonical.slice(0, auditStart) + text + '\n' + canonical.slice(nextAudit),
+          active     = text => audit('### 🏛️ Neo Class & Engine Idiom Audit\n- [x] VDOM engine gate: N/A\n' + text);
+
+    expect('class review deletes its finding', withoutHost, {}, 'TEMPLATE_INCOMPLETE');
+    expect('the first review also needs a finding', withoutHost + '\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE');
+    expect('an audit pass is not the host trace', active('**Findings:** Pass. See construction notes.'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a later section cannot supply the finding', active('') + '\n' + hostLine, {}, 'TEMPLATE_INCOMPLETE');
+    expect('a quoted check is not a finding', active('> ' + hostLine), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a fenced check is not a finding', active('~~~\n' + hostLine + '\n~~~'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('an empty host field', active('**Host-file check:**'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a host check reduced to pass', active('**Host-file check:** Pass'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('an expanded audit overrides a collapsed claim', active('### N/A Audits — 🏛️ 📑'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('one N/A checkbox cannot excuse an active audit', active('- [x] N/A for VDOM'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('omitting the entire audit', audit(''), {}, 'TEMPLATE_INCOMPLETE');
+    expect('another collapsed audit', audit('### N/A Audits — 📑 📡'), {}, 'TEMPLATE_INCOMPLETE');
+    expect('a whole non-class audit', audit('### 🏛️ Neo Class & Engine Idiom Audit\nN/A — public copy only.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('collapsed audits', audit('### N/A Audits — 🏛️ 📑\nN/A across listed dimensions: copy only.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('a human omits the finding', withoutHost, {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
+    expect('same-PR repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID');
+    expect('a stray RA mention is no repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] Re-read RA-1.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE');
+    expect('approval cannot invent a repair', active('**Host-file check:** RA-1') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.', {}, 'TEMPLATE_INCOMPLETE');
+    expect('unrelated required action', active('**Host-file check:** RA-2') + '\n### Required Actions\n- [ ] RA-1. Fix initial views.\n[review-budget-managed]', {state: 'CHANGES_REQUESTED'}, 'TEMPLATE_INCOMPLETE')
+}
 
 // ── Who the policy judges ──────────────────────────────────────────────────────────────────────────
 expect('a person reviews', 'LGTM', {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
@@ -184,10 +216,10 @@ NUMERIC_METRIC_ANCHORS.forEach(tag => {
 });
 
 EFFORT_PROFILES.forEach(profile => {
-    expect(`full review accepts effort profile ${profile}`, withMetrics(withOrigin(template('canonical')), profile), {}, 'REVIEW_SHAPE_VALID', null)
+    expect(`full review accepts effort profile ${profile}`, withMetrics(withOrigin(full), profile), {}, 'REVIEW_SHAPE_VALID', null)
 });
 
-mutate('full review keeps metric placeholders', canonical, () => withOrigin(template('canonical')), {}, 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]: an integer score from 0 to 100');
+mutate('full review keeps metric placeholders', canonical, () => withOrigin(full), {}, 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]: an integer score from 0 to 100');
 mutate('follow-up writes unchanged from prior review', followUp, body => swap(body, '`[ARCH_ALIGNMENT]`**: 92', '`[ARCH_ALIGNMENT]`**: unchanged from prior review'), {}, 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]: an integer score from 0 to 100');
 mutate('follow-up writes a numeric effort profile', followUp, body => swap(body, '`[EFFORT_PROFILE]`**: Maintenance', '`[EFFORT_PROFILE]`**: 85'), {}, 'TEMPLATE_INCOMPLETE', '[EFFORT_PROFILE]: Quick Win | Heavy Lift | Maintenance | Architectural Pillar');
 
@@ -195,7 +227,7 @@ PREMISE_ANCHORS.forEach(({label, token}) => {
     mutate(`full review drops ${label}`, canonical, body => body.replaceAll(token, '**Renamed:**'), {}, 'TEMPLATE_INCOMPLETE', label)
 });
 
-mutate('full review keeps the origin placeholder', canonical, () => withMetrics(template('canonical')), {}, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+mutate('full review keeps the origin placeholder', canonical, () => withMetrics(full), {}, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
 mutate('full review writes a harness id for its origin', canonical, body => body.replace(UUID, 'claude-session-42'), {}, 'TEMPLATE_INCOMPLETE');
 
 INVISIBLE_STRUCTURE_ANCHORS.forEach(anchor => {
@@ -289,6 +321,65 @@ expect('Round 2 comments on a deferral', swap(deferred, '**Status:** Approved', 
 expect('Round 2 fences an example deferral', `${round2}\n\`\`\`\n| RA-9 | x | ADDRESSED | for later |\n\`\`\``, {}, 'REVIEW_SHAPE_VALID');
 expect('a Round 1 review notes a frame defect for later', `${canonical}\nFrame critique: the clipped header is for later.`, {}, 'REVIEW_SHAPE_VALID');
 expect('a person approves a deferred defect', deferred, {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
+
+// Keep the evidence next to the disposition. The issue in the header belongs to the feature.
+{
+    const challenge = '\n- **Challenge**: Leave the competing guide writers as architecture debt for a follow-up.',
+          metric    = swap(round2, '[Reason]', 'Leave this architecture defect for a follow-up.'),
+          noteOnly  = '\n- [x] **Boyscout host-file check (above PR scope):** escalated: defect-note',
+          route     = ' escalated: #81 @neo-maintainer — guide stays blocked after admission',
+          routed    = canonical + challenge + route;
+
+    expect('host note alone', canonical + noteOnly, {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('unfilled host disposition', canonical + '\n- [ ] **Boyscout host-file check:** [clean | escalated: #N / defect-note]', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('bare host clean with prompt', canonical + '\n- [ ] **Boyscout host-file check (above PR scope):** trace a live state change: clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('bare host clean', canonical + '\n- [x] **Boyscout host-file check:** clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host trace', canonical + '\n- [x] **Boyscout host-file check:** clean: selection → setData → bound label', {}, 'REVIEW_SHAPE_VALID');
+    expect('host trace ascii arrow', canonical + '\n- [x] **Boyscout host-file check:** clean: selection -> setData -> bound label', {}, 'REVIEW_SHAPE_VALID');
+    expect('host trace template placeholder', canonical + '\n- [x] **Boyscout host-file check:** clean: `<input> → <writer> → <consumers>`', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host arrow before bare clean', canonical + '\n- [x] **Boyscout host-file check:** see A → B. clean', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('host trace without consumer', canonical + '\n- [x] **Boyscout host-file check:** clean: selection → setData', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('micro host note', micro + '\n**Inherited CI defects (outstanding, verified), including after retries, or host-file debt:** escalated: defect-note', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('micro qualified line none', micro, {}, 'REVIEW_SHAPE_VALID');
+    expect('micro qualified line CI each', swap(micro, 'or host-file debt:** none', 'or host-file debt:** #12 each'), {}, 'REVIEW_SHAPE_VALID');
+    expect('micro qualified line escalated', swap(micro, 'or host-file debt:** none', 'or host-file debt:** escalated: #81 @neo-gpt-euclid'), {}, 'ARCHITECTURE_DEBT_UNVERIFIED');
+    expect('the issue in a different finding is unrelated', canonical + challenge + '\n**Findings:** #81 @neo-maintainer', {state: 'CHANGES_REQUESTED'}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('architecture deduction defers repair', metric, {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('explicit out-of-scope deduction', swap(round2, '[Reason]', "Deducted because the duplicated desk protocol is out of this PR's scope."), {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('a score with a tradeoff', swap(round2, '[Reason]', 'Deducted for the extra dispatch, measured at 1 ms.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('deferred rendering is not deferred work', swap(round2, '[Reason]', 'The architecture handles deferred rendering.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('no surviving debt', canonical + '\n- **Challenge**: No architecture debt left for a follow-up.', {}, 'REVIEW_SHAPE_VALID');
+    expect('verified debt outside scope', canonical + '\n**Findings:** inherited architecture debt out of scope.', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('an unverified idea is not a finding', canonical + '\n- **Challenge**: Hypothesis — consider a follow-up refactor.', {}, 'REVIEW_SHAPE_VALID');
+    expect('a placeholder cannot carry a handoff', canonical + challenge + ' escalated: #81 @maintainer', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('escalation needs a maintainer', canonical + challenge + ' escalated: #81', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('foreign number is not local', canonical + challenge + ' escalated: other/repo#81 @neo-maintainer', {}, 'ARCHITECTURE_DEBT_UNROUTED');
+    expect('unobserved owner', routed, {}, 'ARCHITECTURE_DEBT_UNVERIFIED');
+    expect('a human review', routed, {reviewer: 'tobiu'}, 'REVIEWER_NOT_AGENT');
+    expect('a quoted action', swap(round2, '[exact prior text]', 'Architecture debt: escalated: defect-note'), {}, 'REVIEW_SHAPE_VALID');
+    expect('a fenced illustration', canonical + '\n~~~' + noteOnly + '\n~~~', {}, 'REVIEW_SHAPE_VALID');
+    expect('speculative shared abstraction', canonical + '\n- **Challenge**: Hypothesis — a shared desk might simplify the next example.', {}, 'REVIEW_SHAPE_VALID');
+    expect('a fix in the next commit', swap(round2, '[Reason]', 'Fixed the architecture defect in a follow-up commit.'), {}, 'REVIEW_SHAPE_VALID');
+    expect('existing CI evidence', micro + '\n**Inherited CI defects or host-file debt:** CI: #81 after retry.', {}, 'REVIEW_SHAPE_VALID');
+
+    const repository = 'neomjs/neo-agent-skills',
+          observed   = {
+              nameWithOwner: repository,
+              pullRequest  : {number: 42, closingIssuesReferences: {nodes: [], pageInfo: {hasNextPage: false}}},
+              t81          : {__typename: 'Issue', number: 81, state: 'OPEN'}
+          },
+          check = (body, debtRepository = observed) => judgeReview({...envelope(body), debtRepository}).code;
+
+    assert.equal(check(routed), 'REVIEW_SHAPE_VALID');
+    assert.equal(check(swap(canonical, hostLine, '**Findings:** The timer outlives the button.' + route)), 'REVIEW_SHAPE_VALID');
+    assert.equal(check(routed, {...observed, nameWithOwner: 'other/repo'}), 'ARCHITECTURE_DEBT_UNVERIFIED');
+    assert.equal(check(routed, {...observed, pullRequest: {...observed.pullRequest, number: 41}}), 'ARCHITECTURE_DEBT_UNVERIFIED');
+    assert.equal(check(routed + challenge + route.replace('#81', '#82')), 'ARCHITECTURE_DEBT_UNVERIFIED');
+    assert.equal(check(routed + noteOnly), 'ARCHITECTURE_DEBT_UNROUTED');
+    assert.equal(check(swap(round2, '[Reason]', 'Deferred refactor.' + route)), 'REVIEW_SHAPE_VALID');
+    assert.equal(check(swap(round2, '[Reason]', 'Deferred refactor.' + route).replace('| ADDRESSED |', '| STILL_OPEN |')), 'ROUND_2_STATE_INCOHERENT');
+    arms += 8
+}
 
 // ── A plain COMMENT owes no template, and opens no demand packet in any budget state ──────────────────
 const note = 'One naming note, nothing blocking.';
@@ -622,13 +713,15 @@ function cli(args, input, guard = GUARD) {
 
     assert.deepEqual(bindingFailures(shape => template(shape, packageRoot)), [], 'the packed templates carry every declared anchor');
     assert.equal(run(envelope(canonical)), 0, 'the packed bin passes a valid review');
+    assert.equal(run(envelope(withoutHost)), 1, 'the packed bin rejects an omitted class finding');
+    assert.equal(run(envelope(canonical + '\n**Architecture debt:** escalated: defect-note')), 1, 'the packed bin rejects a note-only route');
     assert.equal(run(envelope('LGTM')), 1, 'the packed bin fails an invalid one');
     assert.equal(run(envelope(canonical, outside)), 1, 'the packed bin fails an outside approval that keeps the plain-words placeholder');
     assert.equal(run(envelope(written, outside)), 0, 'the packed bin passes one that writes its sentence');
 
-    const imported = spawnSync(process.execPath, ['--input-type=module', '-e', "import('neo-agent-skills/pr-review-policy').then(m => process.stdout.write(typeof m.judgeReview))"], {cwd: installDir, encoding: 'utf8'});
+    const imported = spawnSync(process.execPath, ['-e', "const m = require('neo-agent-skills/pr-review-policy'); process.stdout.write(typeof m.judgeReview + '/' + typeof m.architectureDebtRoutes)"], {cwd: installDir, encoding: 'utf8'});
 
-    assert.equal(imported.stdout, 'function', `the ./pr-review-policy subpath resolves: ${imported.stderr}`)
+    assert.equal(imported.stdout, 'function/function', `the workflow and judge resolve the packed policy: ${imported.stderr}`)
 }
 
 scratch.forEach(dir => rmSync(dir, {force: true, recursive: true}));

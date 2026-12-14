@@ -554,21 +554,37 @@ export function validateReusablePrBaseline(source) {
                       cwd     : dir,
                       encoding: 'utf8',
                       input   : guardsScript,
-                      env     : {...process.env, ...stepEnv, GITHUB_STEP_SUMMARY: summary, GUARDS: typeof list === 'string' ? list : JSON.stringify(list)}
+                      env     : {...process.env, ...stepEnv, GITHUB_STEP_SUMMARY: summary, GUARDS: typeof list === 'string' ? list : JSON.stringify(list), TMPDIR: dir}
                   });
 
-                  return {status: result.status, ran: existsSync(ran) ? readFileSync(ran, 'utf8') : '', summary: readFileSync(summary, 'utf8')}
+                  return {log: result.stdout, status: result.status, ran: existsSync(ran) ? readFileSync(ran, 'utf8') : '', summary: readFileSync(summary, 'utf8')}
               };
 
         try {
-            const green = runAll([mark('first'), mark('second')]),
-                  mixed = runAll([{...mark('red'), run: `${mark('red').run}; exit 3`}, mark('after')]);
+            const noise = `seq -f 'line %g' 24; echo "$(pwd -P)/a.mjs:3"; printf '\\033[31m%s\\033[0m\\n\\n' '::error::50%0Aoff' >&2`,
+                  green = runAll([mark('first'), mark('second')]),
+                  mixed = runAll([{...mark('red'), run: `${mark('red').run}; ${noise}; exit 3`}, mark('after')]);
 
             if (green.status !== 0 || green.ran !== 'first\nsecond\n') failures.push('guards do not run every declared guard in order');
             if (mixed.status !== 1) failures.push('a red guard leaves the guards job green');
             if (mixed.ran !== 'red\nafter\n') failures.push('guards stop at an earlier red');
             if (!/^\| red \| \*\*fail\*\* \|$/m.test(mixed.summary) || !/^\| after \| pass \|$/m.test(mixed.summary)) {
                 failures.push('guards summary does not name each result')
+            }
+
+            // A red guard shows its last 20 lines, and a command or an escape it printed stays text
+            const tail  = [...Array(18)].map((item, index) => `line ${index + 7}`).concat('a.mjs:3', '::error::50%0Aoff'),
+                  notes = mixed.log.split('\n').filter(line => line.startsWith('::error title=guard failed::'))
+                      .map(line => line.slice('::error title=guard failed::'.length).replace(/%0D/g, '\r').replace(/%0A/g, '\n').replace(/%25/g, '%'));
+
+            if (notes.length !== 1 || notes[0] !== ['red exited with 3', ...tail].join('\n')) {
+                failures.push("a red guard's annotation does not carry its last lines")
+            }
+            if (!/\| after \| pass \|\n\n\*\*red\*\*\n\n(?: {4}.+\n){20}$/.test(mixed.summary) || !mixed.summary.includes(`    ${tail.join('\n    ')}\n`)) {
+                failures.push("the summary does not carry a red guard's last lines")
+            }
+            if (!/^::group::red\nline 1\n(?:line \d+\n){23}.*a\.mjs:3\n.*::error::50%0Aoff.*\n\n::endgroup::$/m.test(mixed.log)) {
+                failures.push("a guard's output does not reach the log")
             }
 
             // A guard reads what the step hands it: the step's environment reaches every guard unchanged
@@ -720,7 +736,7 @@ assert.deepEqual(validateReusablePrBaseline(source), [], 'canonical reusable wor
         const runner   = stepSource(guardsJob, 'Run the declared guards').match(/ {10}node - <<'EOF'\n([\s\S]*?)\n {10}EOF\n/)?.[1],
               runGuard = baseSha => spawnSync(process.execPath, ['-'], {
                   cwd: dir, encoding: 'utf8', input: runner,
-                  env: {...process.env, BASE_SHA: baseSha, GITHUB_STEP_SUMMARY: join(dir, 'summary.md'),
+                  env: {...process.env, BASE_SHA: baseSha, GITHUB_STEP_SUMMARY: join(dir, 'summary.md'), TMPDIR: dir,
                       GUARDS: JSON.stringify([{name: 'inherited growth', run: 'git diff --exit-code "$BASE_SHA" HEAD -- inherited.txt'}])}
               });
 
@@ -1200,9 +1216,21 @@ expectMutationFailure('guards list interpolated', source,
         "const {GITHUB_STEP_SUMMARY = ''} = process.env, GUARDS = '${{ inputs.guards }}';"),
     'guards list interpolated into run:');
 expectMutationFailure('guards stop at the first red', source,
-    value => value.replace('              return {name, passed: status === 0};',
-        '              if (status !== 0) process.exit(1);\n              return {name, passed: true};'),
+    value => value.replace('              return {name, passed: status === 0, tail};',
+        '              if (status !== 0) process.exit(1);\n              return {name, passed: true, tail};'),
     'guards stop at an earlier red');
+expectMutationFailure('an annotation names only the exit status', source,
+    value => value.replace("`${name} exited with ${signal ?? status}`, ...tail]", "`${name} exited with ${signal ?? status}`]"),
+    "a red guard's annotation does not carry its last lines");
+expectMutationFailure('a printed escape breaks the annotation', source,
+    value => value.replace(".replace(/%/g, '%25')", ''),
+    "a red guard's annotation does not carry its last lines");
+expectMutationFailure('the summary names only the result', source,
+    value => value.replace("...tail.map(line => `    ${line}`), ''", "''"),
+    "the summary does not carry a red guard's last lines");
+expectMutationFailure('a recorded guard is silent in the log', source,
+    value => value.replace('2>&1 | tee "$2"', '> "$2" 2>&1'),
+    "a guard's output does not reach the log");
 expectMutationFailure('a red guard exits green', source,
     value => value.replace('process.exit(results.every(({passed}) => passed) ? 0 : 1);', 'process.exit(0);'),
     'a red guard leaves the guards job green');
@@ -1263,8 +1291,8 @@ expectMutationFailure('guards PR_IS_AGENT hardcoded true', source,
     inStep('Run the declared guards', "startsWith(github.event.pull_request.user.login, 'neo-') || contains(github.event.pull_request.labels.*.name, 'ai')", 'true', 'guards'),
     'missing guards agent-PR flag');
 expectMutationFailure('a guard runs without the step environment', source,
-    value => value.replace("spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {stdio: 'inherit'})",
-        "spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {stdio: 'inherit', env: {PATH: process.env.PATH}})"),
+    value => value.replace("run, outputFile], {stdio: 'inherit'})",
+        "run, outputFile], {stdio: 'inherit', env: {PATH: process.env.PATH}})"),
     'guards do not receive BASE_SHA, BODY_FILE and PR_IS_AGENT');
 
 console.log(`reusable-pr-baseline: canonical contract + ${mutationCount} negative mutations + the tracked-path collision control passed`);
