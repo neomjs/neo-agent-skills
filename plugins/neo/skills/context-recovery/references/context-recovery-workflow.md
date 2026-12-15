@@ -41,8 +41,9 @@ and a new message can redirect the lane.
      resumes work, first self-DM `[sunset rescinded]` tagged `sunset-rescinded`
      (or neomjs/neo-agent-brain#1383 starts a second session). If another wrote
      it and no outbox row tagged `sunset-successor` (`includeArchived: true`)
-     names its id, send `[sunset successor] <id>` with that tag, `inReplyTo` it,
-     `wakeSuppressed: true` (retires with D#19401).
+     names the NEWEST handover's id (an addendum counts), send `[sunset successor]
+     <id>` with that tag, `inReplyTo` it, `wakeSuppressed: true`, then check that
+     `who_is_online` lists you under no `asleep` (retires with D#19401).
    - **Outbox:** `list_messages({box: 'outbox', projection: 'compact', limit: 10})`,
      newest first, while newer than handover `sentAt` (or current window). Check
      commitments held ONLY in outbox (ruling, claim, verdict, measurement, or
