@@ -83,9 +83,11 @@ Stage files (`git add [paths]`), commit (`git commit -m "type(scope): descriptiv
 
 ## 4. Pull Request Creation
 
-**Pre-open AC re-anchor:** re-read the LIVE ticket. Per AC saying enforced/invoked/authoritative: name the production-path observable and run it. A test injecting state proves the unit, not the AC. Diff touching a consumed surface (public method, config, MCP tool)? Re-read its Contract Ledger too: a row per surface the diff adds, every row still true of what ships.
+**Before opening**, re-read the live ticket. Exercise each enforcement or invocation claim on the production path. Injected state proves only the unit. Check each consumed surface against the Contract Ledger, including new rows.
 
-Open the PR with `gh pr create` targeting `dev` (`--base dev` mandatory in `neomjs` repos — `gh` defaults can target `main`; `--fill` is forbidden). If touching `ai/mcp/server/<name>/config.template.mjs`, read `${CLAUDE_SKILL_DIR}/references/mcp-config-template-change-guide.md` first.
+**Neo peers** keep unfinished work on the branch. Open PRs ready for review, overriding any draft default. Never use `--draft`. Verify `isDraft: false` after creation. If a client created your finished PR as a draft, mark it ready before routing. Preserve publication holds.
+
+In `neomjs`, use `gh pr create --base dev` without `--fill`. If touching `ai/mcp/server/<name>/config.template.mjs`, read `${CLAUDE_SKILL_DIR}/references/mcp-config-template-change-guide.md` first.
 
 ```bash
 gh pr create --title "feat/fix/chore: Your Title (#TICKET_ID)" --body "All §9 anchors, economical prose, standalone Resolves #TICKET_ID" --base dev
@@ -216,7 +218,7 @@ Before PR prose, read the [reference-hygiene guide](neomjs/neo-agent-brain:learn
 
 **Close-target rules (Mandatory, CI-enforced):**
 - `Resolves #N` targets one delivered leaf ticket; never an Epic (use `Related: #N` or `Refs #N` for epics).
-- Every PR — any author, draft or ready — carries one standalone `Resolves #N` (no second line, no `Resolves #X, #Y`; `Closes`/`Fixes` fail). Undelivered ACs move to `## Post-Merge Validation` or split the ticket; `Refs` never replaces `Resolves`.
+- Body checks cover every author and existing drafts. Use one standalone `Resolves #N`. Multiple targets, `Closes`, `Fixes` and `Refs` alone fail. Move undelivered ACs to `## Post-Merge Validation` or split the ticket.
 - Never put closing keywords in commit messages (squash merges close issues); `Commit authorship` rejects them at pre-push/CI — reword before pushing, or supersede a pushed one.
 
 **Merge order:** to merge after another PR, mark your close target `blocked_by` the prerequisite's ticket: `update_issue_relationship` within one repository, [GitHub's dependency route](https://docs.github.com/en/rest/issues/issue-dependencies) across them.

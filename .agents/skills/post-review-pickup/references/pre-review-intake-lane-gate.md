@@ -40,17 +40,17 @@ If the agent already has an open PR waiting on CI, use
 
 ## Review-Seat Gate
 
-At review-start—not discovery—read live requests, reviews, and comments; the
-native request is truth, A2A a pointer. Eligible: sole request; explicit operator
-direction; or an unengaged PR with no request (self-request) / a ≥1h stale
-request (replace one-for-one, record timeout). After mutation, record and
-re-read; proceed only if exactly your seat remains. Review, comment, acceptance,
-or another active seat means yield unless the operator explicitly overrides it.
+Before claiming or starting any review, read live GitHub `state,isDraft`,
+requests, reviews and comments. Skip drafts, even on a direct request or
+timeout. Only open, ready PRs qualify. A wake is a pointer.
+Eligible routes are a sole request, explicit operator direction, self-request
+on an unengaged PR or one-for-one replacement after ≥1h stale (record timeout).
+Recheck after mutation. Proceed only as sole reviewer. Yield to prior engagement
+(review, comment, acceptance or active seat) unless the operator overrides it.
 Outside author families include disclosures and verified content-repair authorship;
 a content-repairing seat cannot approve. Use `cross-family-mandate.md` §Outside
 authors before handing the review to an eligible seat.
-This gate settles eligibility; the rationale below only orders lanes. Author
-symmetry: `pull-request-workflow.md §6.2`.
+Eligibility precedes ordering. See `pull-request-workflow.md §6.2`.
 
 ## Legitimate Review-First Rationale
 

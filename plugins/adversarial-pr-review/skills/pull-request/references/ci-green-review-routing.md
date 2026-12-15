@@ -1,23 +1,22 @@
 # CI-Green Review Routing
 
-This payload governs author-side review requests after a PR is opened or after the author pushes review-response fixes. It pairs with the reviewer-side CI fail-fast rule in `pr-review/audits/ci-security-audit.md`.
+Authors use this for first review and re-review. Reviewers use `pr-review/audits/ci-security-audit.md`.
 
 ## 1. Source Of Authority
 
 - `pull-request-workflow.md §6.2` owns author-side review routing; Critical Gate 6 the PR-open broadcast.
 - The Fleet's open-work wakes (`neomjs/neo-agent-brain#759`) carry the handoffs their selector routes, once per head; no seat DMs those (keep list: `pull-request-workflow.md` §6.2).
 
-The goal is to preserve lifecycle visibility without waking a reviewer into work they must immediately hold.
-
 ## 2. CI-Green Gate
 
-Before sending any actionable primary-reviewer request, run:
+Before any reviewer request, including direct handoffs, verify the live PR is open and ready. Never route a draft, even with green CI.
 
 ```bash
+gh pr view <PR_NUMBER> --json state,isDraft
 gh pr checks <PR_NUMBER>
 ```
 
-Use an equivalent read-only GitHub status surface only if `gh pr checks` is unavailable, and state that substitution explicitly in the PR. The check is current-head scoped: re-run it after any push, yours or a peer's. Stacked PRs
+Recheck after every push. If `gh pr checks` is unavailable, cite the equivalent read-only GitHub status source in the PR. Stacked PRs
 (`baseRefName` not `dev` / default) with lint-only green are observer/no-action:
 name base PR / merge order / retarget-CI, then request primary cross-family
 review only after dev-rebase/full CI. Full-CI stacked heads still name base
@@ -47,7 +46,7 @@ CI status: pending on current head <sha-or-short-sha>
 Next author action: re-check CI before assigning a primary reviewer
 ```
 
-Pending CI is not a halt-state: unblock a peer PR or take the next `post-review-pickup` lane. The recheck trigger is the Fleet's `route-review` (green) or `repair-ci` (red) wake, never a harness PR monitor (Auto-fix never fires on green) or a self-scheduled poll. On the wake, re-run `gh pr checks <PR_NUMBER>` before assigning a reviewer.
+Pending CI is not a halt-state: unblock a peer PR or take the next `post-review-pickup` lane. The recheck trigger is the Fleet's `route-review` (green) or `repair-ci` (red) wake, never a harness PR monitor (Auto-fix never fires on green) or a self-scheduled poll. On wake, repeat §2 before assigning a reviewer.
 
 ### Failing, Cancelled, Timed Out, Or Deep Red
 
@@ -63,7 +62,7 @@ CI status: failing on current head <sha-or-short-sha>
 
 ### No Checks Returned
 
-If no checks, proceed only without a controller, and A2A the reviewer too: no `review` wake fires without CI. Otherwise a missing context holds the seat until the next base event or `workflow_dispatch`; park that recheck and drive another lane.
+For a ready PR without a controller or checks, also notify the reviewer by A2A because CI cannot wake them. Otherwise a missing context holds the seat until the next base event or `workflow_dispatch`; park that recheck and drive another lane.
 
 ## 4. Re-Review Requests
 
