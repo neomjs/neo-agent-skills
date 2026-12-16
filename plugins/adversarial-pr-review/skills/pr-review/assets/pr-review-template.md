@@ -174,7 +174,7 @@ Expand only when triggered; omit otherwise:
 *(Required per guide §7.5.)*
 
 - [ ] Execution evidence: exact-head required CI [green at `<SHA>` / N/A — docs-template] + non-CI surface receipt [present / gap flagged / N/A]
-- [ ] Outstanding verified inherited CI defects (passed on retry or non-required; never red required CI): [none / #N each]
+- [ ] Outstanding verified inherited CI defects (passed on retry; a red check holds this review): [none / #N each]
 - [ ] AC-table cross-read: `## AC Evidence`, `## Test Evidence`, and `## Post-Merge Validation` agree
 - [ ] Reviewer falsifier & test location: [N/A / command + result; canonical spec path verified]
 
