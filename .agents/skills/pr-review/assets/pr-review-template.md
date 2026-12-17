@@ -160,7 +160,7 @@ Expand only when triggered; omit otherwise:
 
 ### 🔗 Cross-Skill Integration Audit
 
-*(Required per guide §8.1 when touching skills, `AGENTS.md`, workflow conventions, or MCP tools; mark N/A otherwise.)*
+*(Required per guide §8 when touching skills, `AGENTS.md`, workflow conventions, or MCP tools; mark N/A otherwise.)*
 
 - [ ] Predecessor skills/references wired to invoke or cite the new pattern
 - [ ] Owning skill payload and downstream consumers updated
