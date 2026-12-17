@@ -23,8 +23,10 @@ operator read the tab at 5 of 10 beside the released list: nothing had compared 
    without session context grade the unlabelled pair from 1 to 10, in swapped order. A change that
    composes nothing new (a bug, a token) needs the pair only.
 4. **The verdict first.** Before any criterion the review says whether the new whole beats the
-   released one. `NOT_BETTER` is Request Changes that no criterion fix clears. The design read goes
-   to the named design seat, or to its declared fallback while the seat is away.
+   released one. Trading away an existing visual strength for a local metric is `NOT_BETTER`
+   (`Request Changes` that no criterion fix clears), ineligible for `Approve+Follow-Up` or
+   `Residual-Owner: #N`. The design read goes to the named design seat, or to its declared
+   fallback while the seat is away.
 
 ## Retirement trigger
 

@@ -8,7 +8,7 @@
 
 ## §0 — Patch-blind premise snapshot (BEFORE the diff)
 
-Write your **patch-blind** premise **before** reading the diff: the *premise authority* is the substrate, never the patch (a green checklist over a wrong premise is theater). Capture five fields:
+First verify at the top level: are we building the right thing for the parent goal, and does the changed whole beat `dev` without trading away an existing working strength? Write your **patch-blind** premise **before** reading the diff (substrate is authority, never the patch or a green checklist). Capture five fields:
 
 1. **Inputs read before the patch** — the ticket/issue and every PR naming it (`gh pr list --state all --search <N>`; a design rejected in a closed PR ends the review there, as one premise RA), changed-file list, current `dev` source of touched files, sibling precedent, and authority substrate (ADRs, `learn/`, owning service). **Never take the PR body as premise authority** — it is a claim to verify. Read affected files (JSDoc carries intent; `src/core/Base.mjs` is the bar), neighbors, and imports; use `memory-mining` / `ask_knowledge_base` when thin. Unfindable intent is the finding: ticket the gap. **Intent authority:** PR claims to change / retire / amend / supersede / correct a prior position → mine `Origin Session ID`: premise is intent-vs-diff, not claims-vs-diff, and semantic search misses silently ([correction-culture guide](neomjs/neo-agent-brain:learn/agentos/process/correction-culture.md)).
 2. **In practice** — can the handled state exist? Cite a real run or public flow (no patched internals/private writes). Missing receipt ⇒ Premise-invalid. `N/A — no handled state` only if no existing state is handled and no refusal/guard/cutover is added. For such additions, census rejected upgraded-host states: terminal refusal or eligible cohort with live adoption/migration. Synthetic stubs cannot prove safety.
@@ -213,26 +213,13 @@ Formal reviews assume green current-head CI and active `review-admission/mergeab
 
 ## 8. Cross-Skill Integration Audit
 
-For PRs that introduce new workflow primitives, skill files, architectural conventions, or MCP tool surfaces, the reviewer MUST verify whether other skills / docs / tools need updating to reference the new pattern.
+When a PR changes skills, `AGENTS.md`, workflow conventions, `openapi.yaml`/MCP tools, core primitives, wire formats, or `ai/mcp/server/<name>/config.template.mjs` (read `${CLAUDE_PLUGIN_ROOT}/skills/pull-request/references/mcp-config-template-change-guide.md` first), check:
 
-### 8.1 When This Section Applies
+- [ ] Preceding skills/references invoke or cite the new pattern
+- [ ] Owning payloads and downstream consumers / wire-format readers match
+- [ ] `Decision Record: REQUIRED` verifies ADR authority and merge-order gates
 
-- PR adds or materially changes a skill file (`.agents/skills/**/SKILL.md` or `**/references/*.md`)
-- PR introduces a new workflow convention (new commit-message format, new comment template, new ticket-body section)
-- PR adds a new MCP tool surface
-- PR modifies `AGENTS.md` (per-turn conventions change)
-- PR introduces a new architectural primitive other subsystems will consume
-- PR refactors a substrate or changes a wire format (e.g., event payloads, tool signatures, database schemas)
-- PR changes `ai/mcp/server/<name>/config.template.mjs`; read `${CLAUDE_PLUGIN_ROOT}/skills/pull-request/references/mcp-config-template-change-guide.md` before approval
-
-### 8.2 Verification Checklist
-
-- [ ] Does any existing skill or reference file describe a predecessor step that should now invoke or mention the new pattern?
-- [ ] If a new MCP tool or workflow convention is added, is its trigger and usage documented in the owning skill payload?
-- [ ] If the PR cites `Decision Record: REQUIRED`, does it verify ADR authority and any merge-order gate?
-- [ ] If a wire format or substrate contract changed, does the PR enumerate downstream consumers and verify updates?
-
-Flag any miss in Required Actions: shipping a convention without cross-skill wiring creates a **latent integration gap**.
+Flag missing wiring in Required Actions (`**latent integration gap**`).
 
 ## 9. Strategic-Fit Step-Back
 
@@ -242,7 +229,7 @@ After §3–§8 — or straight from §0 when a catalog row fires — choose exa
 |---|---|
 | **Approve** | Merge-safe; inline nits or Maintainer Polish, no return cycle. |
 | **Request Changes** | Delivered-scope correctness, safety, or code-shape defect; budgeted in-place repair. |
-| **Approve+Follow-Up** | Scope transfer only; worst normal outcome. Requires a merge-safe head, no unresolved correctness, explicit close-target AC ownership, and an independently valuable day-after-merge counterfactual. |
+| **Approve+Follow-Up** | Scope transfer only; worst normal outcome. Requires a merge-safe head, no unresolved correctness, explicit close-target AC ownership, and an independently valuable day-after-merge counterfactual; never defers a visible whole-surface or parent-outcome regression (including via `Residual-Owner` — trading away an existing strength is `Request Changes`). |
 | **Drop+Supersede** | Dead/stale premise at any round, or no merge-safe slice once the family's round is spent; terminal `CHANGES_REQUESTED`, not repair. |
 
 The RC2 `COMMENTED` closure packet is retired; the managed path refuses it.
