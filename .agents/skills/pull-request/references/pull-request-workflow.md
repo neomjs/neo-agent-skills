@@ -9,11 +9,9 @@ Follow declared audience `maintainer` (default) or `contributor`; never infer it
 ## 1. The "Stepping Back" Reflection Protocol (Pre-Commit Gate)
 
 Before `git commit` and `gh pr create`, step back as an Architect:
-- **Minor gaps:** fix JSDoc/Anchor & Echo, edge cases, and test placement on the branch first.
-- **Major refactors:** keep the bounded fix and file a linked follow-up ticket.
-- **Deliberate duplication:** duplicate only when importing is structurally impossible, pinned by a shared-fixture spec ([`deliberate-duplication-audit.md`](../../pr-review/audits/deliberate-duplication-audit.md)).
-- **Write-helper brief & diff audit:** any write-helper brief names exact existing primitives to reuse, superseded code to delete, and a LOC cap; the owning seat audits the full `git diff` line-by-line before commit.
-- **Tier 2.5 foreign-authority:** if a change alters a named peer's contract/surface, send fork + recommendation + evidence and continue independent work without waiting.
+- **Top-level whole check ("right thing?"):** verify the change advances the parent outcome and beats `dev` overall without trading away a working strength to pass a leaf check. Hold `NOT_BETTER` PRs; `Residual-Owner` never excuses shipping a visible regression.
+- **Minor gaps / refactors / duplication:** fix JSDoc, edge cases, and test placement on-branch; split major refactors into follow-up tickets; duplicate only when importing is impossible and pin a shared-fixture spec ([`deliberate-duplication-audit.md`](../../pr-review/audits/deliberate-duplication-audit.md)).
+- **Helper briefs & peer authority:** write-helper briefs name reused primitives, deletions, and a LOC cap, and the seat audits the full `git diff` before commit; Tier 2.5 foreign-authority changes send fork + recommendation + evidence and continue without waiting.
 
 Declare §3.1's class before committing.
 - In Brain run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]`. Add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>` (`--pr-base <ref>` off-dev) before handoff. Never use `--silent` or another checkout.
@@ -254,7 +252,7 @@ For rendered changes embed both whole pages or tabs (released and changed) under
 Use `https://github.com/<owner>/<repo>/blob/<ref>/<path>?raw=true` for repository images.
 Never embed `raw.githubusercontent.com` (private repos can return 404).
 Add `## Cold look` for new or recomposed views (pr-review 📸 audit), else `Cold look: n/a — <reason>`.
-On a `Frame critique:` line list each visible defect, cold readers' too, and its fate.>
+On a `Frame critique:` line list each visible defect, cold readers' too, its fate, and confirm the changed whole beats released `dev` (`NOT_BETTER` holds the PR, never `Residual-Owner`).>
 
 ## Post-Merge Validation
 - [ ] <items verifiable only after merge>
