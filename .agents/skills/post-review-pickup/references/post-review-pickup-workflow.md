@@ -43,6 +43,15 @@ lane it admits with no accepted outcome, reopens D#19384.
   no throttle. When it fires, route to making cold peers live; never slow a
   productive author.
 
+<!-- trigger: a PR for your lane just merged or closed → read ../../free-disk-space/references/release.md -->
+- [`../../free-disk-space/references/release.md`](../../free-disk-space/references/release.md) —
+  when your lane's PR merges or closes, release this seat's outdated lane
+  outputs (operator rulings, 17/19 Dec 2026: clean up own outdated items
+  frequently, no ask); name any output kept for an active consumer or
+  post-merge check in `lane-state:`. Retires once
+  `neomjs/neo-agent-brain#2451`'s host probe and an automatic lane-end sweep
+  both run.
+
 ## 3. Drain the lifecycle queue before opening a new lane
 
 Order matters — it is what keeps peers unblocked:
@@ -54,7 +63,8 @@ Order matters — it is what keeps peers unblocked:
 
 Awareness wakes are live-state hints, not work. If the artifact is already
 handled, merged, owned, or routed, acknowledge or mark it read rather than
-duplicating. When reviewer scarcity is the bottleneck, prefer review and
+duplicating (for your own merged/closed PR, run §2's disk-release pointer).
+When reviewer scarcity is the bottleneck, prefer review and
 coordination lanes over adding another PR to the queue.
 
 ## 4. Author-side: the RC-response is one atomic step
