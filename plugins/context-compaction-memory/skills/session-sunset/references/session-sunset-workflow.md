@@ -87,6 +87,10 @@ Detect your checkout class **mechanically** — never guess from harness names. 
 
 Do NOT edit `sandman_handoff.md` manually under any scope — it is overwritten by the canonical daemon writer.
 
+### Step 2.5: Release Session Scratch
+<!-- trigger: session wrote disposable scratch or completed-lane outputs → read neo-agent-skills:free-disk-space/references/release.md -->
+Before Step 3, release this seat's disposable scratch via [`neo-agent-skills:free-disk-space/references/release.md`](neo-agent-skills:free-disk-space/references/release.md) (operator rulings, 17/19 Dec 2026: clean up own outdated items frequently, no ask); name any retained output and its consumer in the handover. Retires once `neomjs/neo-agent-brain#2451`'s host probe and an automatic lane-end sweep both run.
+
 ### Step 3: Handovers Posted (Active Work)
 For any tickets or tasks that you actively worked on but did not fully complete, you MUST post a self-contained handover comment directly on the GitHub Issue (using `manage_issue_comment`).
 - Provide implementation guidance.
