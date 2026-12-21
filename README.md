@@ -23,8 +23,8 @@
   Proven on <a href="https://github.com/search?q=org%3Aneomjs+is%3Apublic+is%3Apr+is%3Amerged+merged%3A2026-11-01..2026-12-01+-author%3Aapp%2Fdependabot&type=pullrequests"><b>1,870 pull requests merged</b></a> ·
   <a href="https://github.com/search?q=org%3Aneomjs+is%3Apublic+is%3Aissue+is%3Aclosed+closed%3A2026-11-01..2026-12-01&type=issues"><b>2,002 issues closed</b></a>
   in one month across <b>Claude</b>, <b>Gemini</b>, and <b>GPT</b><br>
-  <b>5 Claude Code plugins</b> (4 universal, 1 for Neo.mjs) · <b>41 skills</b> in one corpus · portable CLI &amp; CI guards<br>
-  <sub>4 plugins run on any repo with <code>git</code> + <code>gh</code> alone · 28 of the 41 skills also integrate with <a href="https://github.com/neomjs/neo-agent-brain">Neo Agent Brain</a> MCP servers</sub>
+  <b>5 Claude Code plugins</b> (4 universal, 1 for Neo.mjs) · <b>42 skills</b> in one corpus · portable CLI &amp; CI guards<br>
+  <sub>4 plugins run on any repo with <code>git</code> + <code>gh</code> alone · 29 of the 42 skills also integrate with <a href="https://github.com/neomjs/neo-agent-brain">Neo Agent Brain</a> MCP servers</sub>
 </p>
 
 ---

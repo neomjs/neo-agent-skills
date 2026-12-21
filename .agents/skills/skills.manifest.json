@@ -59,6 +59,10 @@
       "name": "epic-review",
       "description": "Use before starting the first sub-issue of an unreviewed multi-issue epic, when asked to review or pre-validate an epic, or after its source RFC/Discussion: checks roadmap fit, prerequisites, and sub-issue overlap."
     },
+    "free-disk-space": {
+      "name": "free-disk-space",
+      "description": "Reclaim disk space on request, on a host disk pressure alert, or when work ends. Identify owned disposable outputs, protect active readers and verify free space."
+    },
     "goal-scoping": {
       "name": "goal-scoping",
       "description": "Protocol to scope a goal into owned lanes; use before decomposing a release/initiative/major goal, scoping owned streams, fixing scattered unowned micro-tickets, or when tempted to skip planning or assign peers."
