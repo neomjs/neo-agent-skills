@@ -274,9 +274,9 @@ const guide = lines => lines.join('\n');
     assert.equal(lint({root: bare}).exitCode, 0, 'no README or VISION fails nothing, and agentos takes no phrase');
     assert.equal(lint({root, skip: ['named-ai-peers']}).hard, 0, 'a row is skipped like any rule');
 
-    const named = lint({root, files: ['README.md', 'learn/benefits/../agentos/Concept.md']});
+    const named = lint({root, files: ['README.md', 'learn/benefits/Why.md', 'learn/benefits/../agentos/Concept.md']});
 
-    assert.deepEqual([named.hard, named.frontDoorCount, named.fullGuideCount], [1, 1, 1], 'a named file keeps its scope');
+    assert.deepEqual([named.hard, named.frontDoorCount, named.fullGuideCount], [2, 2, 2], 'a named file keeps its scope');
 
     const cli = spawnSync(process.execPath, [GUARD], {cwd: root, encoding: 'utf8'});
 
