@@ -133,6 +133,10 @@ Mechanical lint for a repository's `learn/` guides. Checks whole files so pre-ex
 
 Checks top-level `learn/agentos/*.md` and `learn/benefits/*.md` under `--root` (default: cwd); the ticket rule also walks `learn/guides/`. Script references resolve against every `--script-root` (default: root); tool rows resolve against `--openapi-root` (no-op when no OpenAPI operations exist). `--skip <rule>` drops a rule and refuses unknown rule names.
 
+The decided wording in `scripts/front-door-phrases.mjs` is checked in `README.md`, `.github/VISION.md` and every `*.md` below `learn/benefits/`.
+A HARD row fails the run, a WARN row only warns.
+A row arrives by pull request, with the record that decided it in `authority`.
+
 Enable in CI via `reusable-pr-baseline.yml` (off by default):
 
 ```yaml

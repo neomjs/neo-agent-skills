@@ -50,6 +50,7 @@
     "scripts/check-commit-authorship.mjs",
     "scripts/check-discussion-fidelity.mjs",
     "scripts/check-guides.mjs",
+    "scripts/front-door-phrases.mjs",
     "scripts/check-npm-overrides.mjs",
     "scripts/check-pr-body.mjs",
     "scripts/ci-job-count.mjs",
