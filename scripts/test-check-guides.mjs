@@ -255,28 +255,31 @@ const guide = lines => lines.join('\n');
     assert.deepEqual(checkFrontDoorPhrases('Named AI peers.\n```\nNamed AI peers.\n```').map(f => f.line), [1], 'fenced code is skipped');
 
     const phrase = 'Named AI peers own their work.\n',
+          faulty = `Not a framework. [gone](./missing.md)\n${phrase}`,
           root   = tree({
-              'README.md'                     : `Not a framework. [gone](./missing.md)\n${phrase}`,
+              'README.md'                     : faulty,
               '.github/VISION.md'             : phrase,
               'learn/benefits/Why.md'         : phrase,
-              'learn/benefits/body/Nested.md' : phrase,
+              'learn/benefits/body/Nested.md' : faulty,
               'learn/agentos/Concept.md'      : phrase
           }),
           bare   = tree({'learn/agentos/Concept.md': phrase});
 
-    assert.deepEqual(discoverFrontDoor(root), ['README.md', '.github/VISION.md', join('learn', 'benefits', 'Why.md')]);
+    assert.deepEqual(discoverFrontDoor(root),
+        ['README.md', '.github/VISION.md', join('learn', 'benefits', 'Why.md'), join('learn', 'benefits', 'body', 'Nested.md')]);
     assert.deepEqual(discoverFrontDoor(bare), [], 'an absent file is not listed');
 
-    // One HARD each in README, VISION and Why. The two guides warn no-mermaid, and the two root files nothing
+    // Discovered: one HARD per front-door file, and no guide rule for the root files or the nested page
     const all = lint({root});
 
-    assert.deepEqual([all.hard, all.warn, all.frontDoorCount, all.fullGuideCount], [3, 2, 3, 2]);
+    assert.deepEqual([all.hard, all.warn, all.frontDoorCount, all.fullGuideCount], [4, 2, 4, 2]);
     assert.equal(lint({root: bare}).exitCode, 0, 'no README or VISION fails nothing, and agentos takes no phrase');
     assert.equal(lint({root, skip: ['named-ai-peers']}).hard, 0, 'a row is skipped like any rule');
 
-    const named = lint({root, files: ['README.md', 'learn/benefits/Why.md', 'learn/benefits/../agentos/Concept.md']});
+    // Named: every guide rule as without a table, and the table on the front-door files
+    const named = lint({root, files: ['README.md', '.github/VISION.md', 'learn/benefits/body/Nested.md', 'learn/benefits/../agentos/Concept.md']});
 
-    assert.deepEqual([named.hard, named.frontDoorCount, named.fullGuideCount], [2, 2, 2], 'a named file keeps its scope');
+    assert.deepEqual([named.hard, named.warn, named.frontDoorCount, named.fullGuideCount], [5, 6, 3, 4]);
 
     const cli = spawnSync(process.execPath, [GUARD], {cwd: root, encoding: 'utf8'});
 
