@@ -233,7 +233,7 @@ const guide = lines => lines.join('\n');
         ['role-grid',                'WARN', '| **For a CTO:** | compounding capacity |',      'For a developer arriving cold, it works.'],
         ['ai-llm-maintainer',        'HARD', 'Written for the AI / LLM maintainer.',           'Written for an LLM maintainer.'],
         ['model-working-here',       'HARD', 'If you are a model working here, read on.',      'If you are a developer working here, read on.'],
-        ['named-ai-peers',           'HARD', 'Named AI maintainers own their work.',           'A named maintainer owns each AI lane.'],
+        ['named-ai-peers',           'HARD', 'Named AI maintainers own their work.',           'The named modules load lazily.'],
         ['record-anyone-can-read',   'HARD', 'It leaves a record anyone can read.',            'It leaves a record of every decision.'],
         ['one-human-directs',        'HARD', 'One human directs the team.',                    'One human merges each pull request.']
     ];
@@ -247,10 +247,12 @@ const guide = lines => lines.join('\n');
 
     // The other alternatives of a pattern, and the markdown shapes a role grid comes in
     for (const line of ['Stick with Svelte.', 'They remain a viable choice.', 'Our named AI agents.', 'Named AI peers.',
+        'We are a team of named maintainers.', '### 4. An Institution of Named Peers', 'Named AI peer maintainers.', 'Named peer maintainers.',
         'A record everyone can prove.', '- For an architect: x', '1. __For a developer:__ x', '**For an engineering lead**: x']) {
         assert.equal(checkFrontDoorPhrases(line).length, 1, line)
     }
 
+    assert.deepEqual(checkFrontDoorPhrases('The named agents wake.\nIt named Clio first.\nIt is named in the ticket.'), [], 'no persona adjective');
     assert.deepEqual(checkFrontDoorPhrases('- For a CTO, value compounds.\nAsk for a CTO: the sponsor.'), [], 'no grid in a sentence');
     assert.deepEqual(checkFrontDoorPhrases('Named AI peers.\n```\nNamed AI peers.\n```').map(f => f.line), [1], 'fenced code is skipped');
 

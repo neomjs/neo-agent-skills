@@ -54,7 +54,7 @@ export const FRONT_DOOR_PHRASES = Object.freeze([{
     authority: 'guide-authoring-bar.md §2'
 }, {
     id       : 'named-ai-peers',
-    pattern  : /\bnamed AI (maintainers?|agents?|peers?)\b/i,
+    pattern  : /\bnamed (?:AI (?:peer )?(?:maintainers?|agents?|peers?)|(?:peer )?(?:maintainers?|peers?))\b/i,
     severity : 'HARD',
     detail   : 'a name as an adjective reads as a shipped persona; say what the peers do in their own name',
     authority: 'neomjs/neo#21595'
