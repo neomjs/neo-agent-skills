@@ -1,6 +1,7 @@
 /**
  * @summary Decided front-door wording as data: the phrases `check-guides.mjs` reports in `README.md`,
- * `.github/VISION.md` and `learn/benefits/*.md`. A HARD row fails the run, a WARN row warns.
+ * `.github/VISION.md` and the Markdown below `learn/benefits/`. A HARD row fails the run, a WARN row warns.
+ * Matching is per line, so a phrase wrapped over a line break is not found.
  *
  * A row arrives by pull request, with the record that decided it in `authority`. The same pull request adds the line
  * the row finds, and a near miss it leaves alone, to `test-check-guides.mjs`.
