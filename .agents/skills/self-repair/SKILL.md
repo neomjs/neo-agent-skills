@@ -1,6 +1,6 @@
 ---
 name: self-repair
-description: "Autonomous diagnostics and recovery protocol; use on healthcheck/health-checklist, MCP failure, system degradation/collapse, Agent OS troubleshooting, Sandman handoff failure, or self-repair/recovery."
+description: "Diagnostics and recovery protocol; use on healthcheck/health-checklist, MCP failure, an unexplained tool refusal, system degradation/collapse, Agent OS troubleshooting, or Sandman handoff failure."
 ---
 # Autonomous Self-Repair Workflow
 
