@@ -12,9 +12,11 @@ import {tmpdir}                                        from 'node:os';
 import {dirname, join}                                 from 'node:path';
 import {fileURLToPath}                                 from 'node:url';
 import {
-    RULES, checkDeadLinks, checkDeadScriptRefs, checkMermaidBlock, checkMermaidOrientation, checkOpenApiToolParity,
-    checkProse, checkTicketIds, discoverGuideSeries, extractMermaidBlocks, lintGuide, parseArgs, runLint
+    RULES, checkDeadLinks, checkDeadScriptRefs, checkFrontDoorPhrases, checkMermaidBlock, checkMermaidOrientation,
+    checkOpenApiToolParity, checkProse, checkTicketIds, discoverFrontDoor, discoverGuideSeries, extractMermaidBlocks,
+    lintGuide, parseArgs, runLint
 } from './check-guides.mjs';
+import {FRONT_DOOR_PHRASES}                            from './front-door-phrases.mjs';
 
 const
     here     = dirname(fileURLToPath(import.meta.url)),
@@ -220,6 +222,68 @@ const guide = lines => lines.join('\n');
     assert.ok(cwdRun.stdout.includes(join('learn', 'guides', 'series', 'Step.md')), 'the finding names its file')
 }
 
+// ── The front door ─────────────────────────────────────────────────────────────────────────────
+{
+    // Per row: a line it finds, and a near miss it leaves alone
+    const cases = [
+        ['not-designed-for',         'HARD', 'Neo is not designed for small sites.',           'Neo is designed for large sites.'],
+        ['stick-with-other-library', 'HARD', 'Stick with React for standard apps.',            'Stick with the plan and ship.'],
+        ['remains-a-viable-choice',  'HARD', 'Vue remains a viable choice here.',              'Neo is a viable choice for a grid.'],
+        ['best-in-class-concession', 'HARD', 'Best-in-class for standard business applications.', 'A best-in-class data grid.'],
+        ['role-grid',                'WARN', '| **For a CTO:** | compounding capacity |',      'For a developer arriving cold, it works.'],
+        ['ai-llm-maintainer',        'HARD', 'Written for the AI / LLM maintainer.',           'Written for an LLM maintainer.'],
+        ['model-working-here',       'HARD', 'If you are a model working here, read on.',      'If you are a developer working here, read on.'],
+        ['named-ai-peers',           'HARD', 'Named AI maintainers own their work.',           'A named maintainer owns each AI lane.'],
+        ['record-anyone-can-read',   'HARD', 'It leaves a record anyone can read.',            'It leaves a record of every decision.'],
+        ['one-human-directs',        'HARD', 'One human directs the team.',                    'One human merges each pull request.']
+    ];
+
+    assert.deepEqual(cases.map(([id]) => id), FRONT_DOOR_PHRASES.map(row => row.id), 'every row has its two fixtures');
+
+    for (const [id, severity, hit, miss] of cases) {
+        assert.deepEqual(checkFrontDoorPhrases(hit).map(f => [f.rule, f.severity]), [[id, severity]], hit);
+        assert.deepEqual(checkFrontDoorPhrases(miss), [], miss)
+    }
+
+    // The other alternatives of a pattern, and the markdown shapes a role grid comes in
+    for (const line of ['Stick with Svelte.', 'They remain a viable choice.', 'Our named AI agents.', 'Named AI peers.',
+        'A record everyone can prove.', '- For an architect: x', '1. __For a developer:__ x', '**For an engineering lead**: x']) {
+        assert.equal(checkFrontDoorPhrases(line).length, 1, line)
+    }
+
+    assert.deepEqual(checkFrontDoorPhrases('- For a CTO, value compounds.\nAsk for a CTO: the sponsor.'), [], 'no grid in a sentence');
+    assert.deepEqual(checkFrontDoorPhrases('Named AI peers.\n```\nNamed AI peers.\n```').map(f => f.line), [1], 'fenced code is skipped');
+
+    const phrase = 'Named AI peers own their work.\n',
+          root   = tree({
+              'README.md'                     : `Not a framework. [gone](./missing.md)\n${phrase}`,
+              '.github/VISION.md'             : phrase,
+              'learn/benefits/Why.md'         : phrase,
+              'learn/benefits/body/Nested.md' : phrase,
+              'learn/agentos/Concept.md'      : phrase
+          }),
+          bare   = tree({'learn/agentos/Concept.md': phrase});
+
+    assert.deepEqual(discoverFrontDoor(root), ['README.md', '.github/VISION.md', join('learn', 'benefits', 'Why.md')]);
+    assert.deepEqual(discoverFrontDoor(bare), [], 'an absent file is not listed');
+
+    // One HARD each in README, VISION and Why. The two guides warn no-mermaid, and the two root files nothing
+    const all = lint({root});
+
+    assert.deepEqual([all.hard, all.warn, all.frontDoorCount, all.fullGuideCount], [3, 2, 3, 2]);
+    assert.equal(lint({root: bare}).exitCode, 0, 'no README or VISION fails nothing, and agentos takes no phrase');
+    assert.equal(lint({root, skip: ['named-ai-peers']}).hard, 0, 'a row is skipped like any rule');
+
+    const named = lint({root, files: ['README.md', 'learn/benefits/../agentos/Concept.md']});
+
+    assert.deepEqual([named.hard, named.frontDoorCount, named.fullGuideCount], [1, 1, 1], 'a named file keeps its scope');
+
+    const cli = spawnSync(process.execPath, [GUARD], {cwd: root, encoding: 'utf8'});
+
+    assert.equal(cli.status, 1, 'a HARD row fails the run');
+    assert.match(cli.stdout, /✗ HARD {2}\[named-ai-peers\] line 2: "Named AI peers"/)
+}
+
 // ── A crafted guide cannot stall the job that judges it ─────────────────────────────────────────
 //
 // The guides are pull-request input. Each input below made the pre-port code rescan from every position: a fence or
@@ -241,7 +305,9 @@ const guide = lines => lines.join('\n');
     fast('many dead links', () => checkDeadLinks('[x](./a.md)\n'.repeat(30000), '/repo', () => false));
     fast('many dead script refs', () => checkDeadScriptRefs('`ai:x`\n'.repeat(30000), new Set()));
     fast('many tokens on one line', () => checkTicketIds('```\n' + '#1234 '.repeat(100000) + '\n```'));
-    fast('many color declarations on one line', () => checkTicketIds('```\n' + 'color: #1234; '.repeat(30000) + '\n```'))
+    fast('many color declarations on one line', () => checkTicketIds('```\n' + 'color: #1234; '.repeat(30000) + '\n```'));
+    fast('a long gap after a list marker', () => checkFrontDoorPhrases('- ' + ' '.repeat(100000) + 'x'));
+    fast('repeated concession openers', () => checkFrontDoorPhrases('best-in-class '.repeat(20000)))
 }
 
 // ── It ships, or consumers cannot invoke it ────────────────────────────────────────────────────
@@ -250,6 +316,7 @@ const guide = lines => lines.join('\n');
 
     assert.equal(pkg.bin['neo-agent-skills-guides'], './scripts/check-guides.mjs');
     assert.ok(pkg.files.includes('scripts/check-guides.mjs'), 'the guard must be in the published file list');
+    assert.ok(pkg.files.includes('scripts/front-door-phrases.mjs'), 'and so must the table it imports');
     assert.equal(RULES.length, new Set(RULES).size, 'rule ids are unique')
 }
 
