@@ -17,9 +17,12 @@
  * **WARN (exit 0 unless `--warn-as-error`), heuristics a person confirms:** `no-mermaid`, `mermaid-lr-squish`,
  * `feature-list-heading` (reference leaking into an explanation guide) and `identity-framework`.
  *
- * **Scope.** Every rule runs over the top-level `learn/agentos/*.md` and `learn/benefits/*.md` of the root. The
+ * **Scope.** Every guide rule runs over the top-level `learn/agentos/*.md` and `learn/benefits/*.md` of the root. The
  * ticket rule also walks nested `learn/guides/`. Widening every rule there would turn legacy debt into a hard gate;
  * `decisions/`, `tooling/` and `process/` stay out of the full rule set.
+ *
+ * **Front door.** `README.md`, `.github/VISION.md` and `learn/benefits/*.md` also take the decided phrases of
+ * `front-door-phrases.mjs`, each row HARD or WARN as it says. The first two take nothing else.
  *
  * **Data roots.** `dead-script-ref` resolves against the `package.json` and `cloud/package.json` of each
  * `--script-root` (default: the root). `openapi-tool-parity` resolves against `--openapi-root` (default: the root),
@@ -31,6 +34,7 @@ import {existsSync, readdirSync, readFileSync, realpathSync} from 'node:fs';
 import path                                                   from 'node:path';
 import process                                                from 'node:process';
 import {fileURLToPath}                                        from 'node:url';
+import {FRONT_DOOR_PHRASES}                                   from './front-door-phrases.mjs';
 
 /**
  * Conceptual-guide directories, top-level `*.md` only.
@@ -45,12 +49,13 @@ export const GUIDE_DIRS = ['learn/agentos', 'learn/benefits'];
 export const GUIDE_SERIES_DIR = 'learn/guides';
 
 /**
- * Every rule id, HARD first, so `--skip` can refuse a name no rule answers to.
+ * Every rule id, the guide rules first (HARD before WARN), so `--skip` can refuse a name no rule answers to.
  * @member {String[]} RULES
  */
 export const RULES = [
     'mermaid-reserved-word', 'mermaid-self-loop', 'dead-link', 'dead-script-ref', 'openapi-tool-parity', 'ticket-id',
-    'no-mermaid', 'mermaid-lr-squish', 'feature-list-heading', 'identity-framework'
+    'no-mermaid', 'mermaid-lr-squish', 'feature-list-heading', 'identity-framework',
+    ...FRONT_DOOR_PHRASES.map(row => row.id)
 ];
 
 /**
@@ -80,6 +85,9 @@ export const FEATURE_LIST_HEADING = /^#{2,3}\s+(available\s+)?(tools?|configurat
 export const TOOLS_HEADING = /^#{2,4}\s+(available\s+|mcp\s+|agent\s+|the\s+)?tools?\b/i;
 
 const
+    // The front door: its two files outside the guide directories, and the guide directory that joins them
+    FRONT_DOOR_FILES   = ['README.md', '.github/VISION.md'],
+    FRONT_DOOR_DIR     = 'learn/benefits',
     TOOL_TABLE_ROW     = /^\|\s*`([a-z][a-z0-9_]*)`\s*\|/,
     // CSS hexadecimal lengths that would otherwise read as numeric ticket ids
     CSS_HEX_LENGTHS    = new Set([4, 6, 8]),
@@ -361,6 +369,31 @@ export function checkProse(content) {
 }
 
 /**
+ * @summary The {@link FRONT_DOOR_PHRASES} rows found outside fenced code, one finding per row and line.
+ * @param {String} content
+ * @returns {Object[]} findings
+ */
+export function checkFrontDoorPhrases(content) {
+    const findings = [];
+    let inFence = false;
+
+    content.split('\n').forEach((raw, i) => {
+        const line = raw.trim();
+
+        if (line.startsWith('```')) { inFence = !inFence; return }
+        if (inFence) return;
+
+        for (const {id, pattern, severity, detail, authority} of FRONT_DOOR_PHRASES) {
+            const match = line.match(pattern);
+
+            if (match) findings.push({severity, rule: id, line: i + 1, detail: `"${match[0]}": ${detail} (${authority})`})
+        }
+    });
+
+    return findings
+}
+
+/**
  * @summary Every full-scope finding for one guide. Pure apart from the injectable `existsFn`.
  * @param {String} content
  * @param {Object} ctx `{fileDir, scriptKeys, operationIds, existsFn}`
@@ -410,6 +443,18 @@ export function discoverGuides(rootDir) {
 }
 
 /**
+ * @summary The front-door files the root has, root-relative. An absent one is simply not listed.
+ * @param {String} rootDir
+ * @returns {String[]}
+ */
+export function discoverFrontDoor(rootDir) {
+    return [
+        ...FRONT_DOOR_FILES.filter(file => existsSync(path.join(rootDir, file))),
+        ...discoverGuides(rootDir).filter(file => isFrontDoorFile(file, rootDir))
+    ]
+}
+
+/**
  * @param {String} rootDir
  * @returns {String[]} every `*.md` under {@link GUIDE_SERIES_DIR}, root-relative. Symlinks are not followed.
  */
@@ -431,6 +476,16 @@ export function discoverGuideSeries(rootDir) {
     visit(GUIDE_SERIES_DIR);
 
     return files.sort()
+}
+
+/** @summary `file` resolved against `rootDir` and named from it, so `learn/benefits/../x.md` is judged as `learn/x.md` */
+const rootName = (file, rootDir) => path.relative(rootDir, path.resolve(rootDir, file)).split(path.sep).join('/');
+
+/** @summary Whether the phrase table reads `file`: one of {@link FRONT_DOOR_FILES}, or in {@link FRONT_DOOR_DIR} */
+function isFrontDoorFile(file, rootDir) {
+    const name = rootName(file, rootDir);
+
+    return FRONT_DOOR_FILES.includes(name) || (path.posix.dirname(name) === FRONT_DOOR_DIR && name.endsWith('.md'))
 }
 
 /**
@@ -541,11 +596,14 @@ export function runLint(options = {}) {
           scriptKeys   = loadScriptKeys((options.scriptRoots?.length ? options.scriptRoots : [root]).map(dir => path.resolve(dir))),
           operationIds = loadOperationIds(path.resolve(options.openapiRoot || root)),
           explicit     = Boolean(options.files?.length),
-          fullFiles    = explicit ? options.files : discoverGuides(root),
+          // README.md and VISION.md are no guides: only the phrase table reads them
+          fullFiles    = explicit ? options.files.filter(file => !FRONT_DOOR_FILES.includes(rootName(file, root))) : discoverGuides(root),
+          phraseFiles  = explicit ? options.files.filter(file => isFrontDoorFile(file, root)) : discoverFrontDoor(root),
           ticketFiles  = explicit ? options.files.filter(file => isGuideSeriesFile(file, root)) : discoverGuideSeries(root),
           files        = new Map();
 
     for (const file of fullFiles)   files.set(file, {...files.get(file), full: true});
+    for (const file of phraseFiles) files.set(file, {...files.get(file), phrases: true});
     for (const file of ticketFiles) files.set(file, {...files.get(file), ticketIds: true});
 
     let hard = 0,
@@ -557,6 +615,7 @@ export function runLint(options = {}) {
               findings = [];
 
         if (scope.full) findings.push(...lintGuide(content, {fileDir: path.dirname(abs), scriptKeys, operationIds}));
+        if (scope.phrases) findings.push(...checkFrontDoorPhrases(content));
         if (scope.ticketIds) findings.push(...checkTicketIds(content));
 
         const kept = findings.filter(finding => !skip.has(finding.rule)).sort((a, b) => a.line - b.line);
@@ -574,17 +633,18 @@ export function runLint(options = {}) {
     const failed  = hard > 0 || (options.warnAsError && warn > 0),
           skipped = skip.size ? `, skipping ${[...skip].join(', ')}` : '';
 
-    console.log(`\n[guides] ${fullFiles.length} full guide(s), ${ticketFiles.length} guide-series ticket-id scan(s)${skipped}: ${hard} hard, ${warn} warning(s).`);
+    console.log(`\n[guides] ${fullFiles.length} full guide(s), ${phraseFiles.length} front-door phrase scan(s), ${ticketFiles.length} guide-series ticket-id scan(s)${skipped}: ${hard} hard, ${warn} warning(s).`);
 
     if (failed) console.error(`[guides] FAILED: ${hard} hard failure(s)${options.warnAsError ? ` + ${warn} warning(s) (--warn-as-error)` : ''}.`);
     else        console.log('[guides] OK');
 
-    return {exitCode: failed ? 1 : 0, hard, warn, fullGuideCount: fullFiles.length, ticketIdGuideCount: ticketFiles.length}
+    return {exitCode: failed ? 1 : 0, hard, warn, fullGuideCount: fullFiles.length, frontDoorCount: phraseFiles.length, ticketIdGuideCount: ticketFiles.length}
 }
 
 const USAGE = [
     'Usage: neo-agent-skills-guides [files...] [--root <dir>] [--script-root <dir>]... [--openapi-root <dir>] [--skip <rule>[,<rule>]]... [--warn-as-error]',
     '  Full guide lint: learn/agentos/*.md and learn/benefits/*.md. Ticket-id lint: learn/guides/**/*.md.',
+    '  Front-door phrase lint: README.md, .github/VISION.md and learn/benefits/*.md.',
     '  --root <dir>         lint the guides under <dir> (default: the working directory).',
     '  --script-root <dir>  a manifest root resolving ai:* references (repeatable; default: the root).',
     '  --openapi-root <dir> where ai/mcp/server/*/openapi.yaml live (default: the root).',
