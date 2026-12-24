@@ -5,52 +5,51 @@ PR/CI state to their operator and does not enter this private lifecycle queue.
 
 ## 1. The whole intent
 
-After a lifecycle event, continue the current goal through its next unresolved
-outcome. A merged PR retires its delivered leaf, not installed acceptance or
-ownership of the parent outcome.
+After a lifecycle event, advance the current goal through its next unresolved
+outcome. A merged PR retires its leaf, not installed acceptance or parent
+ownership.
 
-1. Use the shared outcome state (§6) to identify the blocker or acceptance gap
-   the next action advances. Keep §3's lifecycle queue first.
-2. Pull ready existing work serving that outcome. Adjacency breaks ties after
-   goal impact; it never enlarges scope.
-3. If ready work is missing, contribute bounded planning on the existing
-   outcome: evidence, disposition and an owned next action. New implementation
-   follows the established plan and intake authority; creating a ticket does
-   not establish its priority.
+1. Use the shared outcome state (§6) to find the blocker or acceptance gap the
+   next action advances; keep §3's lifecycle queue first.
+2. Pull ready work serving that outcome. Adjacency breaks ties after goal
+   impact and never enlarges scope.
+3. Without ready work, contribute bounded planning on the outcome: evidence,
+   disposition, and an owned next action. Implementation follows the accepted
+   plan and intake authority; filing a ticket does not set priority.
 
-**Scope boundary:** this skill covers lifecycle continuation. A blocker excludes
-that action, not the goal; resolve or route it, then advance another ready step
-within the accepted scope.
-
-**Revalidation:** a ready acceptance action this rule makes ineligible, or a fresh
-lane it admits with no accepted outcome, reopens D#19384.
+**Scope boundary:** a blocker excludes that action, not the goal — resolve or
+route it, then advance another ready step in scope. **Revalidation:** a ready
+acceptance action this rule excludes, or a fresh lane admitted with no accepted
+outcome, reopens D#19384.
 
 ## 2. Sibling payloads (read on trigger only)
 
+<!-- trigger: accepted retirement or replacement (even mid-lane) with open artifacts → read ../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation -->
+- [`../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation`](../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation) —
+  at an accepted retirement or replacement, even within the same lane, close or
+  re-scope every artifact taking the retired thing as its base in the same turn
+  against one decision record on the epic/ticket (tickets, epic rows, PRs,
+  branches, claims, in-flight asks, handovers, memories).
+
 <!-- trigger: before choosing a new internal lane, or fresh-session/watchdog review intake with no active author lane → read ./pre-review-intake-lane-gate.md -->
-- [`./pre-review-intake-lane-gate.md`](./pre-review-intake-lane-gate.md) — when
-  role payloads must be read before lane choice, and when review-first is
-  legitimate.
+- [`./pre-review-intake-lane-gate.md`](./pre-review-intake-lane-gate.md) — role
+  payload reads before lane choice and legitimate review-first rationales.
 
 <!-- trigger: watchdog/night-shift wake, operator driver command, or lane-driver handoff → read https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/wake-substrate/NightShiftLeasedDriver.md -->
 - Brain-owned [night-shift leased-driver runbook](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/wake-substrate/NightShiftLeasedDriver.md) — TTL, renewal, and
-  direct-driver routing for autonomous windows. A lane-ownership contract, not a
-  review-pickup variant.
+  direct-driver routing for autonomous windows (not a review-pickup variant).
 
 <!-- trigger: lane-discovery moment → read ./author-concentration-detector.md -->
 - [`./author-concentration-detector.md`](./author-concentration-detector.md) —
-  authorship concentration is **telemetry, not policy**: no band, no scoreboard,
-  no throttle. When it fires, route to making cold peers live; never slow a
-  productive author.
+  authorship concentration is **telemetry, not policy** (no band, scoreboard, or
+  throttle); when it fires, make cold peers live rather than slowing authors.
 
 <!-- trigger: a PR for your lane just merged or closed → read ../../free-disk-space/references/release.md -->
 - [`../../free-disk-space/references/release.md`](../../free-disk-space/references/release.md) —
-  when your lane's PR merges or closes, release this seat's outdated lane
-  outputs (operator rulings, 17/19 Dec 2026: clean up own outdated items
-  frequently, no ask); name any output kept for an active consumer or
-  post-merge check in `lane-state:`. Retires once
-  `neomjs/neo-agent-brain#2451`'s host probe and an automatic lane-end sweep
-  both run.
+  on lane PR merge/close, release this seat's outdated lane outputs (operator
+  rulings, 17/19 Dec 2026: clean up own outdated items frequently, no ask); name
+  kept outputs in `lane-state:`. Retires once `neomjs/neo-agent-brain#2451`'s
+  host probe and automatic lane-end sweep both run.
 
 ## 3. Drain the lifecycle queue before opening a new lane
 
@@ -118,25 +117,22 @@ cloud mode uses `[merge-readiness-uncertified][issuer-unavailable:cloud-mode]`.
 
 ## 7. Deferring a known lane
 
-**A defer needs a named falsifier; a second defer of the same lane needs a
-decision.**
+**A defer needs a named falsifier; a second defer needs a decision.**
 
-- Legitimate defer: name the artifact to re-read, the check to run, the peer
-  signal awaited, or the external unblock condition. "Do it fresh next turn" or
-  "await steer" name nothing.
-- A turn never ends into an unbounded wait. After every owned bounded lane, a
-  wait a producer wakes on (Fleet open-work for CI, review or merge; an external
-  comment; a 1:1 A2A; a subagent's completion) ends the turn naming it in
-  `lane-state:`, with no self-timer. Only an uncovered wait (an `AGENT:*`
-  broadcast, a forge outside open-work, a degraded wake route) ends with a
-  self-timer inside the provider's cache TTL (≤ 50 min on Anthropic) or a
-  subscription its message triggers. The plane defers wakes above its context
-  gate (neo-agent-brain `ai/daemons/wake/contextGatePolicy.mjs`); "waits on X"
-  alone is the hold state §L3 forbids.
+- Legitimate defer: name the artifact to re-read, check to run, peer signal
+  awaited, or external unblock condition — never "do it fresh next turn" or
+  "await steer".
+- Never end into an unbounded wait. A wait a producer wakes on (Fleet open-work
+  for CI/review/merge, external comment, 1:1 A2A, subagent completion) ends the
+  turn naming it in `lane-state:` with no self-timer. Only an uncovered wait
+  (`AGENT:*` broadcast, forge outside open-work, degraded wake route) uses a
+  self-timer inside the provider cache TTL (≤ 50 min on Anthropic) or a
+  subscription. The plane defers wakes above its context gate
+  (`ai/daemons/wake/contextGatePolicy.mjs`); bare "waits on X" is a forbidden
+  §L3 hold state.
 - Deferring the same positive-ROI lane twice while busy elsewhere is drift:
-  execute it, hand it to a named peer with the collision state, or downgrade it
-  with evidence, surfaced where lifecycle decisions already surface; never in
-  dedicated telemetry.
+  execute it, hand it to a named peer with collision state, or downgrade it with
+  evidence where lifecycle decisions already surface.
 
 ## 8. Emitting lane-state
 
@@ -181,9 +177,9 @@ it.
 
 | Anti-pattern | Why it harms |
 |---|---|
-| Naming a PR's merge state from a wake, a prior summary, or your own earlier sentence | Wakes and recollection are stale by construction; this is how false merge-ready claims reach the operator |
-| Claiming a review you were not assigned | Collides with the assigned reviewer and distorts cross-family seat accounting |
-| Fixup commits without the author-response comment + the handback | Leaves the reviewer unaware; the RC cycle silently stalls |
+| Naming PR merge state from a wake, summary, or earlier text | Stale by construction; feeds false merge-ready claims to the operator |
+| Claiming an unassigned/someone-else's review seat | Collides with the assigned reviewer and distorts cross-family accounting |
+| Fixup commits without author-response comment + handback | Leaves the reviewer unaware; stalls the RC cycle |
 | Treating operator-suppressed broadcast as work-stop | Confuses coordination visibility with implementation authority |
-| A self-timer (`ScheduleWakeup`, `schedule`, cron) on a wait a producer already wakes on | Each fire re-reads the whole session for news that arrives anyway |
-| Duplicating this content into the PR lifecycle maps | Violates the Map vs Atlas split and raises routine context load |
+| Self-timer (`ScheduleWakeup`, `schedule`, cron) on a producer-woken wait | Re-reads the full session for news that arrives anyway |
+| Duplicating this content into PR lifecycle maps | Violates Map vs Atlas and inflates routine context load |

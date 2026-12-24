@@ -4,21 +4,17 @@ Declined predecessors carry decisions; read their reasons.
 
 ## (iii) Memory Core rationale sweep
 
-Immediately before `create_issue`, run at least one `query_raw_memories` keyed on the **problem's nouns**: repo, package, file/symbol and existing failed mechanism, never the proposed solution.
-
-**Query the PROBLEM's nouns, never the SOLUTION's.** This is the distinction the arm turns on, and it is not "search harder":
+Before `create_issue`, run `query_raw_memories` on the **problem's nouns** (repo, package, file/symbol, failed symptom) — never the proposed solution:
 
 | | example | finds |
 |---|---|---|
-| ❌ the solution's nouns — the mechanism you are about to build | *"MC gate for ticket-create"* | only prior art that chose the same fix |
-| ❌ structural / boilerplate phrasing | *"should we add a gate for…"* | session boilerplate; Memory Core indexes artifacts |
-| ✅ the problem's nouns — the symptom as observed | *"vast amounts of additional tickets"*, *"different casualty each run"* | prior art that solved the same problem **differently** |
+| ❌ solution's nouns (mechanism to build) | *"MC gate for ticket-create"* | only prior art choosing the same fix |
+| ❌ structural / boilerplate phrasing | *"should we add a gate for…"* | boilerplate noise |
+| ✅ problem's nouns (observed symptom) | *"vast amounts of additional tickets"*, *"different casualty each run"* | prior art solving the problem **differently** |
 
-Use the operator's symptom vocabulary; searching only your proposed mechanism hides other solutions.
+> **2026-08-31 anchors:** `neo-agent-skills#32` missed `neomjs/neo#16212` and `neomjs/neo#18000` missed `neomjs/neo#17796` by querying solution/suite nouns instead of symptoms.
 
-> **2026-08-31 anchors:** `neo-agent-skills#32` missed `neomjs/neo#16212` by querying the proposed mechanism instead of *"vast amounts of additional tickets"*. `neomjs/neo#18000` missed `neomjs/neo#17796` by querying a suite name instead of *"different casualty each run"*. Match the symptom across different solutions and suites.
-
-`query_summaries` and `explore_lane_landscape` widen the sweep when the first call returns only noise.
+Widen with `query_summaries` and `explore_lane_landscape` when the first call returns noise.
 
 ## (iv) Own-assignment sweep
 
@@ -26,27 +22,20 @@ Use the operator's symptom vocabulary; searching only your proposed mechanism hi
 gh issue list --repo <r> --state open --assignee @me --json number,title
 ```
 
-Read the **bodies** of the two or three same-surface hits, including tables and deferred clauses. Old open self-assignments escape `(i)`'s recency window and, worded differently, its noun searches; incidental discoveries need this check too.
+Read the **bodies** (including tables and deferred clauses) of same-surface hits; old self-assignments escape `(i)`'s recency window and noun searches.
 
 ## (v) Epic-layer outcome-authority sweep
 
-Fires only on **epic-labeled** filings.
+Fires only on **epic-labeled** filings:
 
 ```bash
 gh issue list --repo <r> --label epic --state open --json number,title
 gh issue list --repo <r> --label epic --state closed --search "<outcome nouns>" --limit 15
 ```
 
-Compare **terminal predicates**, not titles: *what state of the world does this Epic declare finished?* Two Epics that finish the same sentence are one Epic, however differently they open.
+Compare **terminal predicates**, not titles (*what world state does this Epic finish?*): read every open epic's `Terminal predicate:` line (`epic-create` puts it first) plus closed `--search` openings, then run semantic overlap queries selectively on plausible matches rather than all-body reads (29 Engine epics on 2026-09-02 ≈ 290k chars).
 
-**Read every open predicate, then closed hits and ranked bodies.** `epic-create` puts `Terminal predicate:` first to keep the open read affordable:
-
-1. **Every open row + closed search hits:** read each open epic's `Terminal predicate:` line, plus the predicate or body opening of same-outcome hits from the closed `--search`.
-2. **Ranked bodies:** for missing or arguably overlapping predicates, run the semantic outcome-overlap query and read its ranked candidates. Retrieval proposes; the reader judges overlap.
-
-**Cost control:** read open predicates exhaustively, closed epics and bodies selectively. On 2026-09-02, 29 Engine epics implied ~290k characters for an all-body read; re-query populations rather than calling them small. Standing outcomes can predate `(i)`'s window and use different nouns, splitting ownership when missed.
-
-> **Anchor — `neomjs/neo-agent-brain#38` vs open `#54`, 2026-08-13.** Two roots, 17 and 16 children, the same two terminal predicates. The author's §1a sweep ran honestly and **passed**; a peer's epic review caught it after filing.
+> **Anchor — `neomjs/neo-agent-brain#38` vs `#54`, 2026-08-13:** two roots with identical terminal predicates passed §1a until caught in epic review.
 
 ## Attestation
 
@@ -62,16 +51,18 @@ Prose discipline that leaves no artifact cannot be checked; these arms exist bec
 
 ## Same-turn reconciliation
 
-If content belongs on a surviving parent, port it there in the same turn. An accepted direction-changing fold, graduation or successor publication must also reconcile the older work it replaces. A new exploratory option alone retires nothing.
+An accepted retirement, direction-changing fold, graduation, or successor publication reconciles every artifact it replaces **in the same turn** — even mid-lane, with no ticket creation or sunset event. A new exploratory option alone retires nothing; a bare "do not pick up" warning in a handover binds nothing and is replaced by closing or re-scoping each artifact against one recorded decision.
 
-**The intent check (every not-planned close, issues and PRs alike):** an artifact's intent, the outcome it wanted, outlives its prescription, the way it proposed to get there. A changed architecture retires the prescription, not the intent. The closing comment names each still-valid intent and where it lives now: an open successor, or this artifact re-scoped instead of closed. Only an intent that is itself wrong closes with the artifact, and the comment says why. Closing your own artifact takes this check. Closing another author's takes two agreeing peers: you and its author, or a cross-family peer when the author is unreachable. Origin: the operator, 2026-10-28, after one seat closed a run of still-valid engine PRs.
+**The intent check (every not-planned close, issues and PRs alike):** an artifact's intent (desired outcome) outlives its prescription (proposed method). Name each still-valid intent and its surviving owner or re-scoped artifact; only a wrong intent closes with the artifact, with reason. Closing your own artifact takes this check; closing another author's takes two agreeing peers (you + author, or a cross-family peer if unreachable; operator, 2026-10-28).
 
-Reuse adjacency results and predecessor PR links: read affected tickets, open PRs (draft or ready), research recommendations, tool assumptions and active handovers/checklists. Find predecessors before filing; disposition them once successor IDs exist. Abandonment reconciles immediately against existing outcome/research owners:
+**Sweep by retired base, not just name:** read what each live artifact takes as its **base** across affected tickets, epic rows, open PRs (draft or ready), branches, active `[lane-claim]`s, in-flight A2A asks, research recommendations, handovers, and Memory Core turns still recommending the dead approach:
 
-1. Cite the accepted decision and compare each recommendation with the **current outcome and required interactions**, not just its technical feasibility. A reusable reference does not authorize a superseded research/delivery path. Keep, narrow, transfer or retire each prescription; move unique obligations, evidence and dissent to a named surviving owner first. Existing research can own the remainder without another ticket.
-2. Update old entry heads and both sides' successor links. Retire obsolete instructions; preserve history. Close superseded PRs after the intent check, with decision/successor links, or retarget surviving scope. A finally rejected narrow implementation ticket closes `not_planned` per `ticket-intake` §4; unresolved outcomes stay open, and partial overlap leaves remaining obligations current. Epic closure uses `epic-resolution`.
-3. Apply own-authored or explicitly authorized changes. For foreign bodies/ACs, follow `ticket-create` §11: propose exact text and record the owner/application still owed. A pending proposal is not applied reconciliation.
-4. For immutable entries, put exact superseded IDs → current authority on the surviving owner's current entry and active handover. Preserve history. Read back bodies, links, states and mappings; mutable old heads must reveal disposition/owner. Report pending owner actions separately; unapplied cleanup is incomplete.
+1. **One decision record on the epic/ticket, never in-tree tombstones:** record the retirement rationale once on the owning epic or ticket and link every closed or re-scoped artifact to it. Never write closed-trail tombstones into repository trees.
+2. **Accepted survivor & salvage proof:** name a survivor **only if it was accepted** (never crown an unaccepted older artifact). A part transfers out of a dead trail only on **salvage proof** — it combines with the accepted base and remains valuable; otherwise close whole. Move unique obligations, evidence, and dissent to a named surviving owner first.
+3. **In-flight asks (plain message and structured Task):** answer every open ask on its **own message ID** so a late delivery meets a closed or re-scoped ask instead of reviving the dead base (late arrival, `Completed`, or a prior review approval never authorizes adopting a retired base):
+   - **`[ask-withdrawn]`** when its sole purpose died; **`[ask-rescoped]`** when one ask serves `A` and `B` and only `A` retires — `B` stays live, and its late result advances `B` without reviving `A`.
+   - For structured Tasks, cancel from `Submitted` when authorized; for a `Working` Task (originator cannot cancel), send the `[ask-withdrawn]` / `[ask-rescoped]` reply on its ID, link the supersession from the surviving entry, and report any unresolved recipient state separately rather than claiming it closed.
+4. **Tickets, epic rows, PRs, branches, claims & handovers:** retire obsolete `[lane-claim]`s, close superseded PRs (after the intent check) and delete dead branches, close finally rejected narrow tickets `not_planned` (`ticket-intake` §4; epics use `epic-resolution`), and update epic rows and active handovers to cite the decision record. For foreign bodies/ACs, propose exact text (`ticket-create` §11) and report pending owner actions separately. For immutable entries, map exact superseded IDs → current authority on the surviving owner's current entry and active handover; read back mutable heads to confirm disposition is visible at point of use.
 
 ## Empirical anchor
 
