@@ -30,6 +30,39 @@ If the agent already has an open PR waiting on CI, use
    `--ff-only` handback. A refused fork/CI route stays with a named maintainer until
    an alternate accepts and execution is verified; it is not another author rebase
    request. Use existing lifecycle communication.
+
+   When a curated Engine issue has concurrent closing PRs from different outside
+   authors, coordinate at first detection. Check the issue's native linked PRs
+   (`closedByPullRequestsReferences`); assignees can omit an outside author. If
+   that lookup is incomplete, record unknown rather than assuming no sibling.
+   The first maintainer who confirms a genuine overlap coordinates until an
+   explicit handoff, ordinarily the maintainer triaging the later PR; name that
+   person once. On both PR threads, reuse a sufficient existing notice or add the
+   missing one: link the sibling, name the coordinator, state what each author
+   can do next (including waiting), and give a check-back. Before a competing
+   patch supersedes the other, give both authors the reason for the decision and
+   account for any promised repair on the evidence available. Read the actual
+   request, current head, response or defense, relevant body edits, and run and
+   review state:
+   - **Requested, not returned:** an eligible reviewer asked for a repair and no
+     later head or author response answered it. Name the outstanding action.
+   - **Returned, needs inspection:** a new head or same-head reply/body edit
+     responds to the request. Check what it returned or defended on that head and
+     run before deciding.
+   - **Same-head handback awaiting maintainers:** an author response or PR-body
+     correction hands the next action to the project. A pending approval or CI
+     wait is project-owned, not author inactivity.
+
+   Use existing reviewers' findings to identify the one technical check that
+   could change the decision; at most a specific technical distinction justifies
+   deeper comparison. Each PR keeps its own eligible reviewer, review budget and
+   checks. Coordination adds no approval step, fresh review budget or priority;
+   where the PRs have no eligible approver in common, each reviewer assesses its
+   own patch and the coordinator brings the findings together. Ask both authors'
+   agreement before moving complementary work. Record the coordinator, both
+   notices, check-back and decision. This is pilot wording for Engine #21050;
+   revisit or retire it when the pilot reports its result.
+
 4. **Lane discovery:** inspect assigned-to-me, fresh operator focus, and open
    unassigned positive-ROI tickets. Prefer an author lane when one is
    claimable without violating collision checks and no older outside PR needs
