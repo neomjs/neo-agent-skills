@@ -27,6 +27,13 @@ lane it admits with no accepted outcome, reopens D#19384.
 
 ## 2. Sibling payloads (read on trigger only)
 
+<!-- trigger: accepted retirement or replacement (even mid-lane) with open artifacts → read ../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation -->
+- [`../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation`](../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation) —
+  at an accepted retirement or replacement, even within the same lane, close or
+  re-scope every artifact taking the retired thing as its base in the same turn
+  against one decision record on the epic/ticket (tickets, epic rows, PRs,
+  branches, claims, in-flight asks, handovers, memories).
+
 <!-- trigger: before choosing a new internal lane, or fresh-session/watchdog review intake with no active author lane → read ./pre-review-intake-lane-gate.md -->
 - [`./pre-review-intake-lane-gate.md`](./pre-review-intake-lane-gate.md) — when
   role payloads must be read before lane choice, and when review-first is
