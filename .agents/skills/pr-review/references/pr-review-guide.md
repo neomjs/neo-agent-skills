@@ -4,6 +4,8 @@
 >
 > **Standalone / plugin workspace (no Agent OS MCP servers):** run §0–§9 via `gh` CLI and `git`: read the linked issue/Contract Ledger (`gh issue view <N> --comments`), PR state/files (`gh pr view <PR> --json state,mergedAt,baseRefName,headRefOid,files`), checks (`gh pr checks <PR>`), and base source (`git show <base>:<path>`) *before* inspecting `gh pr diff <PR>`. Sweep prior art via `git log -S "<symbol>" -p` and `gh pr/issue list --state all --search "<topic>"` (**capability note:** git/GitHub keyword search covers committed history and public threads, not cross-session semantic Memory Core diaries or Knowledge Base graph queries). Deliver the review in chat by default; run `gh pr review <PR> --approve|--request-changes|--comment --body-file <file>` **only** when the user explicitly asks to post on GitHub (Directory Policy §2D; skip `manage_pr_review`, `ai:structure-map`, Memory Core UUIDs, A2A hand-offs, and `post-review-pickup`).
 
+**Unconnected Dot seat exception (#601):** a registered Dot without Memory Core uses `- **Origin Session ID:** Memory Core unavailable in Dot seat; exact head recorded.` in any full review form. The GitHub review login selects the exception; a self-declared marker or harness ID does not. All other review checks remain mandatory. Retire the exception for that identity when its Memory Core connection is verified.
+
 **Neo peers** must confirm the live PR is open with `isDraft: false` before any review. Skip drafts even if assigned.
 
 ## §0 — Patch-blind premise snapshot (BEFORE the diff)
