@@ -53,6 +53,8 @@ Shared-checkout harnesses (Gemini CLI, Antigravity, Codex shared checkout) MUST 
 
 Before the first `git push` or any force-push updating a PR branch (`git fetch origin`), confirm `$(git merge-base HEAD origin/dev) = $(git rev-parse origin/dev)` or `git rebase origin/dev` (skip on first push of a fresh branch only after `git log origin/dev..HEAD` confirms zero sibling merges).
 
+Before each Neo maintainer push/new PR apply [admission guard](neo-agent-skills:ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection).
+
 ### 2.2 Branch-Discipline Check (pre-push)
 
 `.husky/pre-push` blocks `chore(data):` commits on feature branches: [`audits/branch-discipline-check.md`](../audits/branch-discipline-check.md).
