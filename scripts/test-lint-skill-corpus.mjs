@@ -8,9 +8,10 @@
  * boundary cases below are the expensive part of that rule and the reason they are ported verbatim
  * rather than re-derived.
  *
- * Run: `node scripts/test-lint-skill-corpus.mjs`
+ * Run: `node --test scripts/test-lint-skill-corpus.mjs`
  */
 
+import assert         from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {
     appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
@@ -18,28 +19,32 @@ import {
 } from 'node:fs';
 import {tmpdir}                  from 'node:os';
 import {dirname, join, relative} from 'node:path';
+import {describe, it}            from 'node:test';
 import {fileURLToPath}           from 'node:url';
 
 const
-    here     = dirname(fileURLToPath(import.meta.url)),
-    repoRoot = join(here, '..'),
-    SURFACE  = [
+    here                      = dirname(fileURLToPath(import.meta.url)),
+    repoRoot                  = join(here, '..'),
+    SURFACE                   = [
         '.agents/skills/pr-review/audits/review-cost-circuit-breaker.md',
         '.agents/skills/pr-review/references/pr-review-guide.md'
     ],
-    LIMIT                       = 41357,
-    DOCUMENT_REFERENCE_CENSUS   = '.agents/skills/document-references.v1.json',
-    PACKAGE_NAME                = 'neo-agent-skills';
+    LIMIT                     = 41357,
+    DOCUMENT_REFERENCE_CENSUS = '.agents/skills/document-references.v1.json',
+    PACKAGE_NAME              = 'neo-agent-skills';
 
 /**
  * @summary Run the lint inside a disposable copy of the repo, after applying a mutation.
+ * @param {Object} t Node test context
  * @param {Function} [mutate] receives the copy's root
  * @param {Object} [options]
  * @param {String} [options.commitMessage] enables a two-commit git fixture and the --base path
  * @returns {{code: Number, out: String}}
  */
-function run(mutate, {commitMessage = null} = {}) {
+function run(t, mutate, {commitMessage = null} = {}) {
     const work = mkdtempSync(join(tmpdir(), 'corpus-lint-'));
+
+    t.after(() => rmSync(work, {recursive: true, force: true}));
 
     cpSync(join(repoRoot, '.agents'), join(work, '.agents'), {recursive: true});
     cpSync(join(repoRoot, 'scripts'), join(work, 'scripts'), {recursive: true});
@@ -67,20 +72,17 @@ function run(mutate, {commitMessage = null} = {}) {
 
         if (commitMessage) args.push('--base', 'HEAD~1');
 
-        out = execFileSync('node', args, {cwd: work, encoding: 'utf8'})
+        out = execFileSync('node', args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']})
     } catch (err) {
         code = err.status ?? 1;
         out  = `${err.stdout ?? ''}${err.stderr ?? ''}`
     }
-
-    rmSync(work, {recursive: true, force: true});
 
     return {code, out}
 }
 
 /** @summary Current byte sum of the budgeted surface. */
 const fileBytes = path => Buffer.byteLength(readFileSync(path, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
-const surfaceBytes = () => SURFACE.reduce((sum, rel) => sum + fileBytes(join(repoRoot, rel)), 0);
 
 /** @summary Apply a mutation to the copied manifest, preserving its on-disk shape. */
 function editManifest(work, mutate) {
@@ -127,10 +129,10 @@ function markdownFiles(dir) {
 function exposeRawDocumentToken(work) {
     const
         census = JSON.parse(readFileSync(join(work, DOCUMENT_REFERENCE_CENSUS), 'utf8')),
-        row     = census.rows.find(candidate => candidate.canonicalOwner === 'neomjs/neo-agent-brain'),
-        root    = join(work, '.agents/skills', row.referencingSkills[0]),
-        file    = markdownFiles(root).find(candidate => readFileSync(candidate, 'utf8').includes(row.resolution)),
-        source  = readFileSync(file, 'utf8');
+        row    = census.rows.find(candidate => candidate.canonicalOwner === 'neomjs/neo-agent-brain'),
+        root   = join(work, '.agents/skills', row.referencingSkills[0]),
+        file   = markdownFiles(root).find(candidate => readFileSync(candidate, 'utf8').includes(row.resolution)),
+        source = readFileSync(file, 'utf8');
 
     writeFileSync(file, source.replace(row.resolution, `../../../../${row.token}`))
 }
@@ -139,15 +141,15 @@ function exposeRawDocumentToken(work) {
 function projectedDocumentFindings(consumer) {
     const
         agentsProjection = join(consumer, '.agents/skills'),
-        census            = JSON.parse(readFileSync(join(agentsProjection, 'document-references.v1.json'), 'utf8')),
-        rowsByToken        = new Map(census.rows.map(row => [row.token, row])),
-        rowsByOwnerSlug    = new Map(census.rows.flatMap(row => {
+        census           = JSON.parse(readFileSync(join(agentsProjection, 'document-references.v1.json'), 'utf8')),
+        rowsByToken      = new Map(census.rows.map(row => [row.token, row])),
+        rowsByOwnerSlug  = new Map(census.rows.flatMap(row => {
             const match = /^learn\/(?:[A-Za-z0-9_.-]+\/)?decisions\/\d{4}-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.md$/.exec(row.token);
 
             return match ? [[`${row.canonicalOwner}#${match[1]}`, row]] : []
         })),
-        findings          = [],
-        observed          = new Set();
+        findings         = [],
+        observed         = new Set();
 
     /** @summary Scan one projected document-bearing source. */
     function scan(source, file) {
@@ -214,14 +216,19 @@ function projectedDocumentFindings(consumer) {
  * `viaSymlink` hands the materializer its root through a symlink one level shallower than the real
  * checkout. Node realpaths the package it runs from, so a root kept as given puts the two ends of every
  * relative link in different path spaces, and the link dangles on any OS.
+ * @param {Object} t Node test context
+ * @param {Object} [options]
+ * @returns {{code: Number, out: String}}
  */
-function runConsumerDocumentReferences({mutate = false, viaSymlink = false} = {}) {
+function runConsumerDocumentReferences(t, {mutate = false, viaSymlink = false} = {}) {
     const
         base        = mkdtempSync(join(tmpdir(), 'skill-consumer-')),
         consumer    = viaSymlink ? join(base, 'real', 'checkout') : base,
         root        = viaSymlink ? join(base, 'link') : consumer,
         installed   = join(consumer, 'node_modules', PACKAGE_NAME),
         packageJson = JSON.stringify({name: 'reference-fixture-consumer', private: true, version: '1.0.0'}, null, 2) + '\n';
+
+    t.after(() => rmSync(base, {recursive: true, force: true}));
 
     let code = 0, out = '';
 
@@ -259,8 +266,6 @@ function runConsumerDocumentReferences({mutate = false, viaSymlink = false} = {}
         code = err.status ?? 1;
         out  = `${err.stdout ?? ''}${err.stderr ?? ''}${err.message ?? ''}`
     }
-
-    rmSync(base, {recursive: true, force: true});
 
     return {code, out}
 }
@@ -478,7 +483,7 @@ const cases = [
         c.rows[0].kinds.push(c.rows[0].kinds[0])
     }), 'duplicate kinds add no information and make the typed row non-canonical'],
 
-    // ── D19816 ADR slug & custody reference hygiene arm ─────────────────────────────────────────
+    // ── ADR slug & custody reference hygiene arm ────────────────────────────────────────────────
     ['a qualified <org>/<repo>#adr:<slug> reference passes', 0, w => {
         appendFileSync(
             join(w, '.agents/skills/structural-pre-flight/references/structural-pre-flight-workflow.md'),
@@ -514,10 +519,10 @@ const cases = [
             row.resolution = 'https://github.com/neomjs/neo/blob/dev/learn/agentos/decisions/0008-cross-process-cache-coherence.md'
         });
         const
-            skillFile = join(w, '.agents/skills/create-skill/SKILL.md'),
+            skillFile    = join(w, '.agents/skills/create-skill/SKILL.md'),
             manifestFile = join(w, '.agents/skills/skills.manifest.json'),
-            guideFile = join(w, '.agents/skills/guide-authoring/references/guide-authoring-bar.md'),
-            radarFile = join(w, '.agents/skills/tech-debt-radar/references/tech-debt-radar-guide.md');
+            guideFile    = join(w, '.agents/skills/guide-authoring/references/guide-authoring-bar.md'),
+            radarFile    = join(w, '.agents/skills/tech-debt-radar/references/tech-debt-radar-guide.md');
 
         writeFileSync(skillFile, readFileSync(skillFile, 'utf8').replace('0008-skill-anatomy-and-authoring-contract.md', '0008-cross-process-cache-coherence.md'));
         writeFileSync(manifestFile, readFileSync(manifestFile, 'utf8').replace('0008-skill-anatomy-and-authoring-contract.md', '0008-cross-process-cache-coherence.md'));
@@ -614,74 +619,69 @@ consumerCases = [
         {viaSymlink: true}]
 ];
 
-let failed = 0;
+describe('lint-skill-corpus: boundary cases', () => {
+    for (const [name, expected, mutate, because, options] of cases) {
+        it(name, t => {
+            const {code, out} = run(t, mutate, options);
 
-console.log(`surface today: ${surfaceBytes()} of ${LIMIT} — headroom ${LIMIT - 1 - surfaceBytes()}\n`);
-
-for (const [name, expected, mutate, because, options] of cases) {
-    const {code, out} = run(mutate, options),
-          outOk       = !options?.expectedOut || options.expectedOut.test(out),
-          ok          = code === expected && outOk;
-
-    if (!ok) {
-        failed++;
-        if (out) console.log(out)
+            assert.equal(code, expected, `${because}\n${out}`);
+            if (options?.expectedOut) {
+                assert.match(out, options.expectedOut, `${because}\n${out}`)
+            }
+        })
     }
+});
 
-    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name} → exit ${code} (expected ${expected}) — ${because}`)
-}
+describe('lint-skill-corpus: consumer document-reference reach', () => {
+    for (const [name, expected, mutate, because, options] of consumerCases) {
+        it(name, t => {
+            const {code, out} = runConsumerDocumentReferences(t, {mutate, ...options});
 
-for (const [name, expected, mutate, because, options] of consumerCases) {
-    const {code, out} = runConsumerDocumentReferences({mutate, ...options}),
-          ok          = code === expected;
-
-    if (!ok) {
-        failed++;
-        if (out) console.log(out)
+            assert.equal(code, expected, `${because}\n${out}`)
+        })
     }
+});
 
-    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name} → exit ${code} (expected ${expected}) — ${because}`)
-}
+describe('lint-skill-corpus: test suite wiring parity', () => {
+    it('package.json test script runs node --test over scripts/test-*.mjs without && short-circuiting', () => {
+        const testScript = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.test;
 
-const
-    packageTestSuites = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.test
-        .match(/node (scripts\/test-[\w-]+\.mjs)/g)?.map(command => command.slice(5)).sort() ?? [],
-    workflowTestSuites = readFileSync(join(repoRoot, '.github/workflows/skill-corpus.yml'), 'utf8')
-        .match(/node (scripts\/test-[\w-]+\.mjs)/g)?.map(command => command.slice(5)).sort() ?? [],
-    missingSuites     = packageTestSuites.filter(suite => !workflowTestSuites.includes(suite)),
-    extraSuites       = workflowTestSuites.filter(suite => !packageTestSuites.includes(suite)),
-    suiteParityOk     = missingSuites.length === 0 && extraSuites.length === 0;
+        assert.match(testScript, /^node --test (?:"scripts\/test-\*\.mjs"|'scripts\/test-\*\.mjs'|scripts\/test-\*\.mjs)$/);
+        assert.equal(testScript.includes('&&'), false, 'npm test must not short-circuit on &&')
+    });
 
-if (!suiteParityOk) {
-    failed++;
-    console.log('  FAIL package.json test suites and skill-corpus workflow suites must match');
-    for (const suite of missingSuites) console.log(`    missing from workflow: ${suite}`);
-    for (const suite of extraSuites) console.log(`    missing from package.json: ${suite}`);
-} else {
-    console.log('  ok  package.json test suites and skill-corpus workflow suites match')
-}
+    it('every scripts/test-*.mjs file on disk matches skill-corpus.yml workflow steps', () => {
+        const
+            diskTestSuites     = readdirSync(join(repoRoot, 'scripts'))
+                .filter(file => /^test-[\w-]+\.mjs$/.test(file))
+                .map(file => `scripts/${file}`)
+                .sort(),
+            workflowTestSuites = readFileSync(join(repoRoot, '.github/workflows/skill-corpus.yml'), 'utf8')
+                .match(/node (scripts\/test-[\w-]+\.mjs)/g)?.map(command => command.slice(5)).sort() ?? [],
+            missingFromCi      = diskTestSuites.filter(suite => !workflowTestSuites.includes(suite)),
+            extraInCi          = workflowTestSuites.filter(suite => !diskTestSuites.includes(suite));
 
-/**
- * @summary Verifies root `.gitattributes` keeps representative tracked `.md`, `.yml`, and `.mjs` files LF
- * under `git -c core.autocrlf=true` checkout, and confirms removing `.gitattributes` reproduces CRLF (#368).
- * @returns {{ok: Boolean, detail: String}}
- */
-function checkAutocrlfGitattributes() {
-    const
-        sampleFiles = [
-            '.agents/skills/pull-request/references/pull-request-workflow.md',
-            '.github/workflows/skill-corpus.yml',
-            'scripts/generate-agents-md.mjs'
-        ],
-        gitattributesPath = join(repoRoot, '.gitattributes'),
-        work              = mkdtempSync(join(tmpdir(), 'gitattributes-crlf-')),
-        cleanEnv          = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
-        git               = args => execFileSync('git', args, {cwd: work, encoding: 'utf8', env: cleanEnv});
+        assert.deepEqual(missingFromCi, [], `test suites on disk missing from skill-corpus.yml: ${missingFromCi.join(', ')}`);
+        assert.deepEqual(extraInCi, [], `test suites in skill-corpus.yml missing from scripts/: ${extraInCi.join(', ')}`)
+    })
+});
 
-    try {
-        if (!readFileSync(gitattributesPath, 'utf8').includes('eol=lf')) {
-            return {ok: false, detail: 'root .gitattributes must declare eol=lf'}
-        }
+describe('lint-skill-corpus: root .gitattributes line endings', () => {
+    it('enforces LF under core.autocrlf=true and flips to CRLF without .gitattributes', t => {
+        const
+            sampleFiles       = [
+                '.agents/skills/pull-request/references/pull-request-workflow.md',
+                '.github/workflows/skill-corpus.yml',
+                'scripts/generate-agents-md.mjs'
+            ],
+            gitattributesPath = join(repoRoot, '.gitattributes'),
+            work              = mkdtempSync(join(tmpdir(), 'gitattributes-crlf-')),
+            cleanEnv          = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
+            git               = args => execFileSync('git', args, {cwd: work, encoding: 'utf8', env: cleanEnv});
+
+        t.after(() => rmSync(work, {recursive: true, force: true}));
+
+        assert.ok(readFileSync(gitattributesPath, 'utf8').includes('eol=lf'), 'root .gitattributes must declare eol=lf');
 
         git(['init', '-q']);
         git(['config', 'user.email', 'ci@local']);
@@ -702,9 +702,7 @@ function checkAutocrlfGitattributes() {
 
         const crlfWithAttr = sampleFiles.filter(rel => readFileSync(join(work, rel), 'utf8').includes('\r\n'));
 
-        if (crlfWithAttr.length > 0) {
-            return {ok: false, detail: `CRLF persisted under .gitattributes: ${crlfWithAttr.join(', ')}`}
-        }
+        assert.deepEqual(crlfWithAttr, [], `CRLF persisted under .gitattributes: ${crlfWithAttr.join(', ')}`);
 
         // Mutation guard: removing .gitattributes must make core.autocrlf=true materialize CRLF
         rmSync(join(work, '.gitattributes'));
@@ -715,28 +713,10 @@ function checkAutocrlfGitattributes() {
 
         const crlfWithoutAttr = sampleFiles.filter(rel => readFileSync(join(work, rel), 'utf8').includes('\r\n'));
 
-        if (crlfWithoutAttr.length !== sampleFiles.length) {
-            return {ok: false, detail: `expected CRLF without .gitattributes on all ${sampleFiles.length} files, got ${crlfWithoutAttr.length}`}
-        }
-
-        return {ok: true, detail: 'core.autocrlf=true stays LF with .gitattributes and flips to CRLF without it'}
-    } catch (err) {
-        return {ok: false, detail: err.message}
-    } finally {
-        rmSync(work, {recursive: true, force: true})
-    }
-}
-
-const autocrlfCheck = checkAutocrlfGitattributes();
-
-if (!autocrlfCheck.ok) {
-    failed++;
-    console.log(`  FAIL root .gitattributes enforces LF under core.autocrlf=true — ${autocrlfCheck.detail}`)
-} else {
-    console.log(`  ok  root .gitattributes enforces LF under core.autocrlf=true — ${autocrlfCheck.detail}`)
-}
-
-const total = cases.length + consumerCases.length + 2;
-
-console.log(`\n${total - failed}/${total} passed`);
-process.exit(failed ? 1 : 0);
+        assert.equal(
+            crlfWithoutAttr.length,
+            sampleFiles.length,
+            `expected CRLF without .gitattributes on all ${sampleFiles.length} files, got ${crlfWithoutAttr.length}`
+        )
+    })
+});
