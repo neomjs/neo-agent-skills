@@ -64,9 +64,7 @@ If the agent already has an open PR waiting on CI, use
    revisit or retire it when the pilot reports its result.
 
 4. **Lane discovery:** inspect assigned-to-me, fresh operator focus, and open
-   unassigned positive-ROI tickets. Prefer an author lane when one is
-   claimable without violating collision checks and no older outside PR needs
-   an actionable maintainer step.
+   unassigned positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; otherwise prefer a claimable noncolliding author lane after older actionable outside PRs.
 5. **Decision:** either claim the author lane and proceed through
    `ticket-intake`, or record a review-first rationale before loading
    `/pr-review`.
