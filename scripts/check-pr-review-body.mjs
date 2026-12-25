@@ -180,9 +180,23 @@ export const ORIGIN_SESSION = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{
 export const MC_UNCONNECTED_DOT_REVIEWERS = Object.freeze(['neo-dot-dorothy']);
 
 /**
- * @member {RegExp} DOT_ORIGIN_UNAVAILABLE
+ * @summary Recognizes an unfenced Dot origin list item with a truthful unavailable disclosure.
+ * @param {String} line One Markdown line from the review body.
+ * @returns {Boolean}
  */
-export const DOT_ORIGIN_UNAVAILABLE = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+Memory Core unavailable in Dot seat(?:[.;][^\r\n]*)?\s*$/i;
+export function isDotOriginUnavailable(line) {
+    const item = line.trim(),
+          label = '**origin session id:**',
+          disclosure = 'memory core unavailable in dot seat';
+
+    if (!['*', '-'].includes(item[0]) || !item[1] || item[1].trim() !== '') return false;
+
+    const field = item.slice(1).trimStart().toLowerCase();
+    if (!field.startsWith(label) || !field[label.length] || field[label.length].trim() !== '') return false;
+
+    const value = field.slice(label.length).trimStart();
+    return value === disclosure || value.startsWith(disclosure + ';') || value.startsWith(disclosure + '.')
+}
 
 /**
  * The Round-2 H1. `reviewShape` tests the micro H1 first, so a body carrying both selects `micro`.
@@ -514,7 +528,7 @@ export function templateMisses(body, shape, state, reviewer = '') {
     // The light form names its origin line but has never required the UUID; every other shape does,
     // except a registered unconnected Dot reporting the missing capability on its own origin line.
     const dotOriginUnavailable = MC_UNCONNECTED_DOT_REVIEWERS.includes(reviewer.toLowerCase()) &&
-        lines.some(line => DOT_ORIGIN_UNAVAILABLE.test(line));
+        lines.some(isDotOriginUnavailable);
 
     shape !== 'micro' && !ORIGIN_SESSION.test(body) && !dotOriginUnavailable && visible.push('Origin Session ID: a Memory Core UUID on its own line');
 
