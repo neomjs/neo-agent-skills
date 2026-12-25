@@ -446,6 +446,12 @@ const
     activated = history([{baseRefName: 'dev', mergedAt: '2026-07-16T20:54:31Z', number: 15307, state: 'MERGED'}]),
     rc        = (extra = {}) => ({state: 'CHANGES_REQUESTED', ...extra});
 
+expect('registered unconnected Dot owes no MCP budget provenance', canonical, rc({reviewer: 'neo-dot-dorothy'}), 'REVIEW_SHAPE_VALID');
+expect('registered Dot honest origin and no budget marker', canonical.replace(UUID, 'Memory Core unavailable in Dot seat'), rc({reviewer: 'neo-dot-dorothy', activation: activated}), 'REVIEW_SHAPE_VALID');
+expect('registered Dot remains exempt when budget activation is unprovable', canonical, rc({reviewer: 'neo-dot-dorothy', activation: history(activated.closingPullRequests.nodes, {hasNextPage: true})}), 'REVIEW_SHAPE_VALID');
+expect('unknown Dot still owes budget provenance', canonical, rc({reviewer: 'neo-dot-unknown'}), 'BUDGET_PROVENANCE_MISSING');
+expect('registered Dot cannot claim a managed budget override', `${canonical}\n[review-budget-managed] [review-budget-override]`, rc({reviewer: 'neo-dot-dorothy'}), 'BUDGET_OVERRIDE_UNMANAGED');
+expect('registered Dot still owes required template evidence', canonical.replaceAll('[ARCH_ALIGNMENT]', '[RENAMED]'), rc({reviewer: 'neo-dot-dorothy'}), 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]');
 expect('no activation coordinate, no provenance', canonical, rc(), 'BUDGET_PROVENANCE_MISSING');
 expect('managed provenance', `${canonical}\n[review-budget-managed]`, rc(), 'REVIEW_SHAPE_VALID');
 expect('a disclosed bypass', `${canonical}\n[review-budget-bypass] reason: the MCP server was down`, rc(), 'REVIEW_SHAPE_VALID');
