@@ -182,6 +182,9 @@ const
     });
 
     expect('Dot canonical Request Changes with honest MC gap', `${unavailable(canonical)}\n[review-budget-managed]`, {...dot, state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot exact disclosure without suffix', canonical.replace(UUID, 'Memory Core unavailable in Dot seat'), dot, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot accepts alternate case and benign punctuation', canonical.replace(UUID, 'MEMORY CORE UNAVAILABLE IN DOT SEAT. Not connected.'), dot, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot disclosure with extra word is not exact', canonical.replace(UUID, 'Memory Core unavailable in Dot seat uncertain'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
     expect('Dot cannot omit origin without disclosure', canonical.replace(UUID, ''), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
     expect('Dot cannot substitute harness identifier', canonical.replace(UUID, 'harness-123'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
     expect('Dot cannot hide disclosure in a fence', unavailable(canonical).replace(/^(\s*[*-]\s+\*\*Origin Session ID:\*\*[^\n]+)$/m, '~~~\n$1\n~~~'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
