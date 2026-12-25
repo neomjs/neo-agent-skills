@@ -17,7 +17,7 @@ A ticket that calls an existing behavior wrong carries its `Design authority:` l
 ### 1a. The Content Sweep (Duplicate Detection)
 Verify no equivalent ticket or closed exclusion already exists. Redundant tickets pollute the Knowledge Base.
 
-Duplicates hide in **two substrates**; sweep **both as the LAST step immediately before `create_issue`** — never at lane-start or before drafting. A pre-draft sweep goes stale while you write: in a thundering herd, a peer's ticket can land in between. The boundary mailbox check (`§mailbox_check_protocol`) is for general coordination, **not** the dup gate.
+Sweep **both duplicate substrates immediately before `create_issue`**: lane-start/pre-draft reads go stale. The boundary mailbox check (`§mailbox_check_protocol`) coordinates; it is not the duplicate gate.
 
 **(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates, older open owners and closed rulings:** read at least the latest 20 open GitHub issues from the live tracker (issue number, title, author, labels, URL), then query open and closed state on the problem's nouns: an open owner older than the latest 20 is the one a fold needs.
 
@@ -27,13 +27,13 @@ gh issue list --state open --search "<problem nouns>" --limit 15
 gh issue list --state closed --search "<problem nouns>" --limit 15
 ```
 
-Read the `Out of Scope` and `Avoided Traps` sections of any same-surface closed hit — a closed ticket's title rarely reveals that it governs adjacent scope, and a closed hit answers what was already decided, never whether the premise matters (`neomjs/neo#18308` zero-backwards-compatibility ruling while `#18537` still closed `not_planned`, `neomjs/neo#18399` `Out of Scope` exclusion, `neomjs/neo#16391` / PR `#16403` already-shipped `hasLandedInPlace`). An MCP call may stand in for the open page only when live and created-descending (`list_issues`, `sort: 'created'`): updated-descending buries untouched fresh filings (`#15603`). All three runs are required even when KB and local searches return no hits.
+Read `Out of Scope` and `Avoided Traps` on same-surface closed hits; titles omit adjacent rulings, and closed hits establish decisions, not premise validity (`neomjs/neo#18308`/`#18537` compatibility, `#18399` exclusion, `#16391`/PR #16403 shipped `hasLandedInPlace`). An MCP call may stand in for the open page only when live and created-descending (`list_issues`, `sort: 'created'`): updated-descending buries untouched fresh filings (`#15603`). All three runs are required even when KB and local searches return no hits.
 
 If live GitHub state cannot be fetched, retry through the approved path; if still unreachable, stop before `create_issue` and report the blocker rather than filing from stale evidence.
 
-Record them on one attestation line in the ticket body, e.g. `Live latest-open + closed sweep: checked latest 20 open + open and closed search (<problem nouns>, Out of Scope / Avoided Traps read on hits) at <timestamp>; no equivalent or prior exclusion found` (or link the existing ticket instead of filing).
+Attest in the body: `Live latest-open + closed sweep: latest 20 open; open/closed search (<nouns>, scope/exclusions read) at <timestamp>; no equivalent/prior exclusion` (or link existing owner).
 
-**Backlog band:** add the open-issue count to that line (under 25 green, 25–50 orange, over 50 red). Every open ticket is prior art; in orange or red, fold into an owning ticket or epic if one exists, else file the needed ticket.
+**Neo admission:** attest fresh separate issue/PR totals (drafts included; no mixed REST totals). Issues <25 green, 25–50 orange. Stop discretionary tickets if projected issues >50 or PRs >25; hold new PR locally if projected PRs >25 or seat already owns 3 unapproved PRs (changed-head stale approvals count). Recent full Engine run median to green >30min (record sample/window): hold pushes no merge needs. Unknown/stale: hold admission. Drain reviews/CI; continue outside reports, existing corrections and named urgent repairs (reason/owner). Recheck each write.
 
 **(ii) A2A in-flight claim sweep (mandatory) — catches IN-FLIGHT duplicates not yet on GitHub:** in a thundering herd a peer's intent first exists only as an A2A `[lane-claim]`/`[lane-intent]` invisible to `(i)`. Immediately before `create_issue`, scan the mailbox for recent claims on the same scope:
 
