@@ -173,8 +173,8 @@ export const REMEDIES = Object.freeze({
 export const ORIGIN_SESSION = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\s*$/im;
 
 /**
- * Verified Dot reviewer logins not yet connected to Memory Core (#601). Remove each login on verified MC onboarding.
- * The submitting GitHub account, not review prose, selects this temporary provenance exception.
+ * Verified Dot reviewer logins without Agent OS/Memory Core access (#601). Remove on verified onboarding.
+ * The submitting GitHub account, not review prose, selects these temporary provenance exceptions.
  * @member {String[]} MC_UNCONNECTED_DOT_REVIEWERS
  */
 export const MC_UNCONNECTED_DOT_REVIEWERS = Object.freeze(['neo-dot-dorothy']);
@@ -737,7 +737,13 @@ export function resolveActivation({base, closingPullRequests: history}) {
  * @param {Object} envelope
  * @returns {String|null}
  */
-function budgetFailure({budgetActivation, pullRequest, review: {body}}) {
+function budgetFailure({budgetActivation, pullRequest, review: {body, reviewer}}) {
+    // A verified, unconnected Dot cannot submit through the managed MCP budget service.
+    // Its other template, state and independence checks still run; never claim an override.
+    if (MC_UNCONNECTED_DOT_REVIEWERS.includes(reviewer.toLowerCase())) {
+        return body.includes(BUDGET_OVERRIDE) ? 'BUDGET_OVERRIDE_UNMANAGED' : null
+    }
+
     // No activation coordinate means the caller's whole history postdates the budget.
     if (budgetActivation !== null) {
         const resolved = resolveActivation(budgetActivation);
