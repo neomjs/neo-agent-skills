@@ -46,7 +46,7 @@ In plain words: [Outside authors only, on approval: what someone using the engin
 ### 🕸️ Context & Graph Linking
 *   **Target Epic / Issue ID:** Resolves #[Issue Number]
 *   **Related Graph Nodes:** [Related node IDs or conceptual tags]
-*   **Origin Session ID:** [Neo Memory Core UUID, not harness/task/transcript; registered unconnected Dot: Memory Core unavailable in Dot seat; exact head recorded.]
+*   **Origin Session ID:** [Neo Memory Core UUID, not harness/task/transcript; Dot: see guide]
 - [ ] PR body attribution: `Authored by …` is the only attribution; no harness-appended backlink.
 
 ---
