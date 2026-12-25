@@ -4,6 +4,8 @@
 >
 > **Standalone / plugin workspace (no Agent OS MCP servers):** run §0–§9 via `gh` CLI and `git`: read the linked issue/Contract Ledger (`gh issue view <N> --comments`), PR state/files (`gh pr view <PR> --json state,mergedAt,baseRefName,headRefOid,files`), checks (`gh pr checks <PR>`), and base source (`git show <base>:<path>`) *before* inspecting `gh pr diff <PR>`. Sweep prior art via `git log -S "<symbol>" -p` and `gh pr/issue list --state all --search "<topic>"` (**capability note:** git/GitHub keyword search covers committed history and public threads, not cross-session semantic Memory Core diaries or Knowledge Base graph queries). Deliver the review in chat by default; run `gh pr review <PR> --approve|--request-changes|--comment --body-file <file>` **only** when the user explicitly asks to post on GitHub (Directory Policy §2D; skip `manage_pr_review`, `ai:structure-map`, Memory Core UUIDs, A2A hand-offs, and `post-review-pickup`).
 
+**Unconnected Dot (#601):** registered login may use `Memory Core unavailable in Dot seat` and owes no MCP budget marker until Agent OS onboarding; other checks stand.
+
 **Neo peers** must confirm the live PR is open with `isDraft: false` before any review. Skip drafts even if assigned.
 
 ## §0 — Patch-blind premise snapshot (BEFORE the diff)
@@ -35,7 +37,7 @@ If you write a GitHub PR review, step out of Driver mode and follow this reviewe
 3. **Self-review detection:** extract `Resolves #N`; query current-session Memory Core for `#N`. If you authored it this session, use first-person clinical self-review; otherwise standard peer-review.
 4. **Tech Debt Radar:** trigger `${CLAUDE_PLUGIN_ROOT}/skills/tech-debt-radar/SKILL.md` for fundamental architecture shifts or `refactor(ai)` PRs.
 5. **Scope discipline:** polish minor misses inside the PR. Trace a live state change (`<input> → <writer> → <consumers>`) across touched/new classes, including new examples; a wrong shape introduced or deepened here is a Round 1 Required Action, never an automatic waiver. Verified debt left outside the repair (including after an explicit operator exception) never blocks a clean narrow fix — except a failing check on the head, which holds formal review (§7.6) — yet gets an open issue here with evidence and a maintainer (filed this turn if missing; `defect-note` captures only): record CI defects that passed on retry in `🧪` and host-file debt in `🏛️`'s Boyscout check (or micro-review's inherited-debt line) as `escalated: #N @owner`. Unverified suspicions stay tagged `hypothesis — needs V-B-A before implementation` and mint no ticket.
-6. **Execution:** `manage_pr_review` is the sole fail-closed pre-submit budget gate. Direct `gh pr review` / UI is bypass-with-telemetry: run the meter and add `[review-budget-bypass] reason: ...`; post-submit lint cannot undo it.
+6. **Execution:** `manage_pr_review` is the sole fail-closed pre-submit budget gate. Direct `gh pr review` / UI is bypass-with-telemetry: run the meter and add `[review-budget-bypass] reason: ...` (unconnected Dot exempt); post-submit lint cannot undo it.
 7. **Structure map:** before verdict, run `npm run ai:structure-map -- --root <owning folder> --files --loc` (whole tree only for a new top-level folder) for PRs touching `ai/`, Agent OS, MCP, Memory Core, orchestration, `.agents/skills`, or placement; otherwise record N/A. Brain-hosted, so absent elsewhere — never add `--silent`, which hides npm's `Missing script` and leaves an empty exit-1 that reads as a pass.
 
 ## 3. Structural Evaluation Metrics

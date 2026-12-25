@@ -6,7 +6,7 @@ In plain words: [Outside authors only, on approval: what someone using the engin
 
 ### State Vector
 - **Target SHA:** `[Insert precise SHA being reviewed]`
-- **Origin Session ID:** `[Neo Memory Core UUID, not harness/task/transcript]`
+- **Origin Session ID:** [Neo Memory Core UUID, not harness/task/transcript; Dot: see guide]
 - **Current reviewDecision:** `[Current GitHub reviewDecision]`
 - **Semantic Status:** `[e.g., APPROVED / ALIGNED]`
 - **CI Status:** `[e.g., GREEN / PENDING]`

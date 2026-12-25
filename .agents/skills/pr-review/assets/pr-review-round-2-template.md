@@ -13,7 +13,7 @@ In plain words: [Outside authors only, on approval: what someone using the engin
 *   **PR / Target Issue:** #[PR] / #[Issue]
 *   **Round-1 Review ID:** [reviewId or URL] · **Author Response:** [commentId or URL]
 *   **Head under review:** [short SHA]
-*   **Origin Session ID:** [Memory Core UUID — its own line, and the full UUID; provenance is checked mechanically across every documented review format]
+*   **Origin Session ID:** [Neo Memory Core UUID, not harness/task/transcript; Dot: see guide]
 
 ### 📋 Disposition
 

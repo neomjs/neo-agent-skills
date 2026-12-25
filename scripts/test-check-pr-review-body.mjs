@@ -169,6 +169,30 @@ const
     expect(`${shape} template, approved`, body, {}, 'REVIEW_SHAPE_VALID', null)
 });
 
+// Only the explicitly registered unconnected Dot can disclose unavailable MC; all other rules remain live.
+{
+    const dot         = {reviewer: 'neo-dot-dorothy'},
+          unavailable = body => body.replace(UUID, 'Memory Core unavailable in Dot seat; exact head recorded.');
+
+    [canonical, followUp, microDelta, round2].forEach(body => {
+        expect('unconnected Dot discloses unavailable MC', unavailable(body), dot, 'REVIEW_SHAPE_VALID', null);
+        expect('other agent cannot self-declare the exception', unavailable(body), {}, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+        expect('similarly named unknown Dot cannot self-declare', unavailable(body), {reviewer: 'neo-dot-unknown'}, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+        expect('Dot may still give a real origin UUID', body, dot, 'REVIEW_SHAPE_VALID', null)
+    });
+
+    expect('Dot canonical Request Changes with honest MC gap', `${unavailable(canonical)}\n[review-budget-managed]`, {...dot, state: 'CHANGES_REQUESTED'}, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot exact disclosure without suffix', canonical.replace(UUID, 'Memory Core unavailable in Dot seat'), dot, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot accepts alternate case and benign punctuation', canonical.replace(UUID, 'MEMORY CORE UNAVAILABLE IN DOT SEAT. Not connected.'), dot, 'REVIEW_SHAPE_VALID', null);
+    expect('Dot disclosure with extra word is not exact', canonical.replace(UUID, 'Memory Core unavailable in Dot seat uncertain'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+    expect('Dot cannot omit origin without disclosure', canonical.replace(UUID, ''), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+    expect('Dot cannot substitute harness identifier', canonical.replace(UUID, 'harness-123'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+    expect('Dot cannot hide disclosure in a fence', unavailable(canonical).replace(/^(\s*[*-]\s+\*\*Origin Session ID:\*\*[^\n]+)$/m, '~~~\n$1\n~~~'), dot, 'TEMPLATE_INCOMPLETE', 'Origin Session ID: a Memory Core UUID on its own line');
+    expect('Dot still owes host trace', unavailable(canonical).split('\n').filter(line => !line.includes('Boyscout host-file check')).join('\n'), dot, 'TEMPLATE_INCOMPLETE');
+    expect('Dot still owes plain words for outside contributor', unavailable(canonical).split('\n').filter(line => !line.startsWith(PLAIN_WORDS_ANCHOR)).join('\n'), {...dot, authorAssociation: 'FIRST_TIME_CONTRIBUTOR'}, 'PLAIN_WORDS_MISSING');
+    expect('Dot still owes review metrics', unavailable(canonical).replaceAll('[ARCH_ALIGNMENT]', '[RENAMED]'), dot, 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]')
+}
+
 // A class audit can name a failure in prose yet omit the one disposition the policy checks.
 const hostLine    = canonical.split('\n').find(line => line.includes('Boyscout host-file check')),
       withoutHost = swap(canonical, hostLine, '');
@@ -422,6 +446,12 @@ const
     activated = history([{baseRefName: 'dev', mergedAt: '2026-07-16T20:54:31Z', number: 15307, state: 'MERGED'}]),
     rc        = (extra = {}) => ({state: 'CHANGES_REQUESTED', ...extra});
 
+expect('registered unconnected Dot owes no MCP budget provenance', canonical, rc({reviewer: 'neo-dot-dorothy'}), 'REVIEW_SHAPE_VALID');
+expect('registered Dot honest origin and no budget marker', canonical.replace(UUID, 'Memory Core unavailable in Dot seat'), rc({reviewer: 'neo-dot-dorothy', activation: activated}), 'REVIEW_SHAPE_VALID');
+expect('registered Dot remains exempt when budget activation is unprovable', canonical, rc({reviewer: 'neo-dot-dorothy', activation: history(activated.closingPullRequests.nodes, {hasNextPage: true})}), 'REVIEW_SHAPE_VALID');
+expect('unknown Dot still owes budget provenance', canonical, rc({reviewer: 'neo-dot-unknown'}), 'BUDGET_PROVENANCE_MISSING');
+expect('registered Dot cannot claim a managed budget override', `${canonical}\n[review-budget-managed] [review-budget-override]`, rc({reviewer: 'neo-dot-dorothy'}), 'BUDGET_OVERRIDE_UNMANAGED');
+expect('registered Dot still owes required template evidence', canonical.replaceAll('[ARCH_ALIGNMENT]', '[RENAMED]'), rc({reviewer: 'neo-dot-dorothy'}), 'TEMPLATE_INCOMPLETE', '[ARCH_ALIGNMENT]');
 expect('no activation coordinate, no provenance', canonical, rc(), 'BUDGET_PROVENANCE_MISSING');
 expect('managed provenance', `${canonical}\n[review-budget-managed]`, rc(), 'REVIEW_SHAPE_VALID');
 expect('a disclosed bypass', `${canonical}\n[review-budget-bypass] reason: the MCP server was down`, rc(), 'REVIEW_SHAPE_VALID');

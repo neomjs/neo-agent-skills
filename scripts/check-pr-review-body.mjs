@@ -173,6 +173,32 @@ export const REMEDIES = Object.freeze({
 export const ORIGIN_SESSION = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\s*$/im;
 
 /**
+ * Verified Dot reviewer logins without Agent OS/Memory Core access (#601). Remove on verified onboarding.
+ * The submitting GitHub account, not review prose, selects these temporary provenance exceptions.
+ * @member {String[]} MC_UNCONNECTED_DOT_REVIEWERS
+ */
+export const MC_UNCONNECTED_DOT_REVIEWERS = Object.freeze(['neo-dot-dorothy']);
+
+/**
+ * @summary Recognizes an unfenced Dot origin list item with a truthful unavailable disclosure.
+ * @param {String} line One Markdown line from the review body.
+ * @returns {Boolean}
+ */
+export function isDotOriginUnavailable(line) {
+    const item = line.trim(),
+          label = '**origin session id:**',
+          disclosure = 'memory core unavailable in dot seat';
+
+    if (!['*', '-'].includes(item[0]) || !item[1] || item[1].trim() !== '') return false;
+
+    const field = item.slice(1).trimStart().toLowerCase();
+    if (!field.startsWith(label) || !field[label.length] || field[label.length].trim() !== '') return false;
+
+    const value = field.slice(label.length).trimStart();
+    return value === disclosure || value.startsWith(disclosure + ';') || value.startsWith(disclosure + '.')
+}
+
+/**
  * The Round-2 H1. `reviewShape` tests the micro H1 first, so a body carrying both selects `micro`.
  * @member {RegExp} ROUND_2_H1
  */
@@ -479,9 +505,10 @@ function hasHostDisposition(lines, body, state) {
  * @param {String} body
  * @param {String} shape From `reviewShape`.
  * @param {String} [state] Only a request for changes can refer to an in-scope repair.
+ * @param {String} [reviewer] Authenticated GitHub reviewer login from the envelope.
  * @returns {{visible: String[], invisible: String[]}}
  */
-export function templateMisses(body, shape, state) {
+export function templateMisses(body, shape, state, reviewer = '') {
     const
         lines     = unfencedLines(body),
         visible   = [],
@@ -498,8 +525,12 @@ export function templateMisses(body, shape, state) {
         visible.push('Host-file check: trace a live change, cite its open issue or name its Required Action. Mark a non-class audit N/A.')
     }
 
-    // The light form names its origin line but has never required the UUID; every other shape does.
-    shape !== 'micro' && !ORIGIN_SESSION.test(body) && visible.push('Origin Session ID: a Memory Core UUID on its own line');
+    // The light form names its origin line but has never required the UUID; every other shape does,
+    // except a registered unconnected Dot reporting the missing capability on its own origin line.
+    const dotOriginUnavailable = MC_UNCONNECTED_DOT_REVIEWERS.includes(reviewer.toLowerCase()) &&
+        lines.some(isDotOriginUnavailable);
+
+    shape !== 'micro' && !ORIGIN_SESSION.test(body) && !dotOriginUnavailable && visible.push('Origin Session ID: a Memory Core UUID on its own line');
 
     if (shape === 'micro') {
         !MICRO_CLASS.test(lineWith('**Class:**')) && visible.push('Class: micro | contained | mechanical')
@@ -706,7 +737,13 @@ export function resolveActivation({base, closingPullRequests: history}) {
  * @param {Object} envelope
  * @returns {String|null}
  */
-function budgetFailure({budgetActivation, pullRequest, review: {body}}) {
+function budgetFailure({budgetActivation, pullRequest, review: {body, reviewer}}) {
+    // A verified, unconnected Dot cannot submit through the managed MCP budget service.
+    // Its other template, state and independence checks still run; never claim an override.
+    if (MC_UNCONNECTED_DOT_REVIEWERS.includes(reviewer.toLowerCase())) {
+        return body.includes(BUDGET_OVERRIDE) ? 'BUDGET_OVERRIDE_UNMANAGED' : null
+    }
+
     // No activation coordinate means the caller's whole history postdates the budget.
     if (budgetActivation !== null) {
         const resolved = resolveActivation(budgetActivation);
@@ -853,7 +890,7 @@ export function judgeReview(envelope) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 
-    const {invisible, visible} = templateMisses(body, shape, state);
+    const {invisible, visible} = templateMisses(body, shape, state, reviewer);
 
     return visible.length || invisible.length
         ? verdict('fail', 'TEMPLATE_INCOMPLETE', visible[0] ?? null)
