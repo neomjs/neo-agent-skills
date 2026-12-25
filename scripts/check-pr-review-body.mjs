@@ -173,6 +173,18 @@ export const REMEDIES = Object.freeze({
 export const ORIGIN_SESSION = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\s*$/im;
 
 /**
+ * Verified Dot reviewer logins not yet connected to Memory Core (#601). Remove each login on verified MC onboarding.
+ * The submitting GitHub account, not review prose, selects this temporary provenance exception.
+ * @member {String[]} MC_UNCONNECTED_DOT_REVIEWERS
+ */
+export const MC_UNCONNECTED_DOT_REVIEWERS = Object.freeze(['neo-dot-dorothy']);
+
+/**
+ * @member {RegExp} DOT_ORIGIN_UNAVAILABLE
+ */
+export const DOT_ORIGIN_UNAVAILABLE = /^\s*[*-]\s+\*\*Origin Session ID:\*\*\s+Memory Core unavailable in Dot seat(?:[.;][^\r\n]*)?\s*$/i;
+
+/**
  * The Round-2 H1. `reviewShape` tests the micro H1 first, so a body carrying both selects `micro`.
  * @member {RegExp} ROUND_2_H1
  */
@@ -479,9 +491,10 @@ function hasHostDisposition(lines, body, state) {
  * @param {String} body
  * @param {String} shape From `reviewShape`.
  * @param {String} [state] Only a request for changes can refer to an in-scope repair.
+ * @param {String} [reviewer] Authenticated GitHub reviewer login from the envelope.
  * @returns {{visible: String[], invisible: String[]}}
  */
-export function templateMisses(body, shape, state) {
+export function templateMisses(body, shape, state, reviewer = '') {
     const
         lines     = unfencedLines(body),
         visible   = [],
@@ -498,8 +511,12 @@ export function templateMisses(body, shape, state) {
         visible.push('Host-file check: trace a live change, cite its open issue or name its Required Action. Mark a non-class audit N/A.')
     }
 
-    // The light form names its origin line but has never required the UUID; every other shape does.
-    shape !== 'micro' && !ORIGIN_SESSION.test(body) && visible.push('Origin Session ID: a Memory Core UUID on its own line');
+    // The light form names its origin line but has never required the UUID; every other shape does,
+    // except a registered unconnected Dot reporting the missing capability on its own origin line.
+    const dotOriginUnavailable = MC_UNCONNECTED_DOT_REVIEWERS.includes(reviewer.toLowerCase()) &&
+        lines.some(line => DOT_ORIGIN_UNAVAILABLE.test(line));
+
+    shape !== 'micro' && !ORIGIN_SESSION.test(body) && !dotOriginUnavailable && visible.push('Origin Session ID: a Memory Core UUID on its own line');
 
     if (shape === 'micro') {
         !MICRO_CLASS.test(lineWith('**Class:**')) && visible.push('Class: micro | contained | mechanical')
@@ -853,7 +870,7 @@ export function judgeReview(envelope) {
         return verdict('fail', 'PLAIN_WORDS_MISSING')
     }
 
-    const {invisible, visible} = templateMisses(body, shape, state);
+    const {invisible, visible} = templateMisses(body, shape, state, reviewer);
 
     return visible.length || invisible.length
         ? verdict('fail', 'TEMPLATE_INCOMPLETE', visible[0] ?? null)
