@@ -31,6 +31,11 @@
 #
 # The trigger cannot be asserted here — a reusable workflow does not see its caller's `on:` block.
 # It is a caller obligation, tracked per repository under #14.
+#
+# APPROVAL FRESHNESS BASE RESOLUTION — the advisory `Approval freshness` step resolves `--base` to the
+# base branch's live tip (`refs/heads/<base.ref>`) rather than the event's `pull_request.base.sha` snapshot,
+# so fork-point comparisons see current base history; a failed live-tip fetch fails closed as
+# `STALE_APPROVAL_UNVERIFIABLE_DELTA`.
 
 name: Reusable PR Baseline
 
@@ -477,8 +482,10 @@ jobs:
 
       # Advisory Layer 1 freshness visibility inside `PR baseline`: keeps `PR baseline` green on a stale
       # approval (avoiding a circular deadlock where a reviewer cannot re-review a red baseline) while
-      # surfacing a workflow warning and step summary with withdrawal guidance. Truncated or malformed
-      # review observations still fail closed (exit 2).
+      # surfacing a workflow warning and step summary with withdrawal guidance. Resolves `--base` to the
+      # base branch's live tip (`refs/heads/<base.ref>`) so fork-point checks compare against live base
+      # history, failing closed as `STALE_APPROVAL_UNVERIFIABLE_DELTA` if the live-tip fetch fails.
+      # Truncated or malformed review observations still fail closed (exit 2).
       - name: Approval freshness
         if: ${{ !cancelled() }}
         working-directory: ${{ github.workspace }}
@@ -486,13 +493,21 @@ jobs:
           APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
           ROSTER: ${{ inputs.team_roster_repository != '' && format('{0}/team-roster/{1}', runner.temp, inputs.team_roster_path) || '' }}
           SKILLS_ROOT: ${{ runner.temp }}/neo-agent-skills-guards
           SUMMARY_FILE: ${{ runner.temp }}/approval-freshness-summary.md
         run: |
+          base_tip_sha="0000000000000000000000000000000000000000"
+          if [ -n "${BASE_REF}" ] && git check-ref-format "refs/heads/${BASE_REF}" \
+            && git fetch --no-tags origin "refs/heads/${BASE_REF}" \
+            && resolved="$(git rev-parse --verify "FETCH_HEAD^{commit}" 2>/dev/null)" \
+            && [[ "${resolved}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+            base_tip_sha="${resolved}"
+          fi
+
           if [ -s "${APPROVED_SHAS_FILE}" ]; then
             while IFS= read -r sha || [ -n "${sha}" ]; do
               if [[ "${sha}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && [ "${sha}" != "${HEAD_SHA}" ]; then
@@ -505,7 +520,7 @@ jobs:
 
           args=(
             --head "${HEAD_SHA}"
-            --base "${BASE_SHA}"
+            --base "${base_tip_sha}"
             --reviews-file "${REVIEWS_FILE}"
             --author-login "${AUTHOR_LOGIN}"
             --author-association "${AUTHOR_ASSOCIATION}"

@@ -15,8 +15,8 @@
  */
 
 import assert            from 'node:assert/strict';
-import {spawnSync}       from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir}          from 'node:os';
 import {dirname, join}   from 'node:path';
 import {describe, it}    from 'node:test';
@@ -267,6 +267,7 @@ export function validateReusablePrBaseline(source) {
               ['rendered_surface_paths input default', /^      rendered_surface_paths:\n(?:        .*\n)*?        default: '\[\]'\n/m],
               ['PR-body anchors rendered_surface_paths through env', /^\s*RENDERED_SURFACE_PATHS: \$\{\{ inputs\.rendered_surface_paths \}\}\s*$/m, anchorsStep],
               ['PR-body anchors pass rendered-paths', /--rendered-paths "\$\{RENDERED_SURFACE_PATHS\}"/, anchorsStep],
+              ['approval-freshness header documents live base-tip resolution', /refs\/heads\/<base\.ref>[\s\S]*STALE_APPROVAL_UNVERIFIABLE_DELTA/],
               ['approval-freshness live reviews fetch', /github\.rest\.pulls\.listReviews/, readReviewsStep],
               ['approval-freshness reviews file in runner.temp', /^\s*REVIEWS_FILE: \$\{\{ runner\.temp \}\}\/pr-reviews\.json\s*$/m, readReviewsStep],
               ['approval-freshness eligible approved SHAs file in runner.temp', /^\s*APPROVED_SHAS_FILE: \$\{\{ runner\.temp \}\}\/pr-approved-shas\.txt\s*$/m, readReviewsStep],
@@ -274,6 +275,8 @@ export function validateReusablePrBaseline(source) {
               ['approval-freshness isolated absolute bin', bin('neo-agent-skills-approval-freshness'), freshnessStep],
               ['approval-freshness isolated runner root', GUARD_ROOT, freshnessStep],
               ['approval-freshness checked in the caller workspace', WORKSPACE, freshnessStep],
+              ['approval-freshness receives base branch ref through env', /^\s*BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}\s*$/m, freshnessStep],
+              ['approval-freshness resolves live base tip with fail-closed sentinel', /base_tip_sha="0000000000000000000000000000000000000000"[\s\S]*check-ref-format "refs\/heads\/\$\{BASE_REF\}"[\s\S]*git fetch --no-tags origin "refs\/heads\/\$\{BASE_REF\}"[\s\S]*rev-parse --verify "FETCH_HEAD\^\{commit\}"[\s\S]*--base "\$\{base_tip_sha\}"/, freshnessStep],
               ['approval-freshness runs in advisory mode', /--advisory/, freshnessStep],
               ['approval-freshness fetches every missing eligible approved SHA read-only', /while IFS= read -r sha[\s\S]*git fetch --no-tags origin "\$\{sha\}" \|\| true[\s\S]*done < "\$\{APPROVED_SHAS_FILE\}"/, freshnessStep],
               ['approval-freshness emits warning and summary on stale', /::warning title=Approval freshness::[\s\S]*GITHUB_STEP_SUMMARY/, freshnessStep],
@@ -379,6 +382,7 @@ export function validateReusablePrBaseline(source) {
     if (/\$\{\{/.test(runScripts(code(guidesStep)))) failures.push('guides skip list interpolated into run:');
     if (/\$\{\{/.test(runScripts(code(anchorsStep)))) failures.push('PR-body anchors interpolate expressions into run:');
     if (/\$\{\{/.test(runScripts(code(freshnessStep)))) failures.push('approval-freshness interpolates expressions into run:');
+    if (/github\.event\.pull_request\.base\.sha/.test(code(freshnessStep))) failures.push('approval-freshness uses stale pull_request.base.sha instead of live base tip');
     if (/listCommits|COMMITS_FILE|--commits-file/.test(code(readReviewsStep + freshnessStep))) failures.push('approval-freshness fetches PR commits unnecessarily');
     if (/CHANGES_REQUESTED|DISMISSED|group_by/.test(code(readReviewsStep + freshnessStep))) failures.push('approval-freshness duplicates review-state resolution in workflow');
 
@@ -1401,6 +1405,121 @@ describe('reusable PR baseline contract', () => {
             'missing approval-freshness emits warning and summary on stale');
         expectMutationFailure('approval-freshness interpolates expression into run', source,
             inStep('Approval freshness', '--head "${HEAD_SHA}"', '--head "${{ github.event.pull_request.head.sha }}"'),
-            'approval-freshness interpolates expressions into run:')
+            'approval-freshness interpolates expressions into run:');
+        expectMutationFailure('approval-freshness falls back to stale pull_request.base.sha', source,
+            inStep('Approval freshness', 'BASE_REF: ${{ github.event.pull_request.base.ref }}', 'BASE_SHA: ${{ github.event.pull_request.base.sha }}'),
+            'approval-freshness uses stale pull_request.base.sha instead of live base tip');
+        expectMutationFailure('approval-freshness drops refs/heads live base fetch', source,
+            inStep('Approval freshness', 'git fetch --no-tags origin "refs/heads/${BASE_REF}"', 'git fetch --no-tags origin "${BASE_REF}"'),
+            'missing approval-freshness resolves live base tip with fail-closed sentinel');
+        expectMutationFailure('approval-freshness drops null-OID fail-closed sentinel on fetch failure', source,
+            inStep('Approval freshness', 'base_tip_sha="0000000000000000000000000000000000000000"', 'base_tip_sha="${HEAD_SHA}"'),
+            'missing approval-freshness resolves live base tip with fail-closed sentinel')
+    });
+
+    describe('Layer-1 advisory approval-freshness live-base-tip shell execution', () => {
+        it('resolves live refs/heads/<base.ref> tip and fails closed as STALE_APPROVAL_UNVERIFIABLE_DELTA on fetch failure', t => {
+            const baselineJob   = jobSource(source, 'pr-baseline'),
+                  freshnessStep = stepSource(baselineJob, 'Approval freshness'),
+                  match         = `${freshnessStep}\n`.match(/\n( +)run: \|\n((?:\1  .*\n|\n)+)/);
+            assert.ok(match, 'Approval freshness step must carry a run: | block');
+
+            const runScript  = match[2].replace(new RegExp(`^${match[1]}  `, 'gm'), ''),
+                  workDir    = mkdtempSync(join(tmpdir(), 'baseline-freshness-')),
+                  originDir  = join(workDir, 'origin.git'),
+                  callerDir  = join(workDir, 'workspace'),
+                  skillsRoot = join(workDir, 'guards'),
+                  binDir     = join(skillsRoot, 'node_modules', '.bin'),
+                  env        = {
+                      ...process.env,
+                      GIT_AUTHOR_EMAIL   : 't@t.t',
+                      GIT_AUTHOR_NAME    : 't',
+                      GIT_COMMITTER_EMAIL: 't@t.t',
+                      GIT_COMMITTER_NAME : 't'
+                  },
+                  g          = (dir, args, input) => execFileSync('git', ['-C', dir, ...args], {
+                      encoding: 'utf8',
+                      env,
+                      input,
+                      stdio   : [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe']
+                  }).trim();
+            t.after(() => rmSync(workDir, {force: true, recursive: true}));
+
+            mkdirSync(binDir, {recursive: true});
+            symlinkSync(join(root, 'scripts', 'check-approval-freshness.mjs'), join(binDir, 'neo-agent-skills-approval-freshness'));
+
+            execFileSync('git', ['init', '-q', '--bare', originDir], {stdio: 'ignore'});
+            const blob     = text => g(originDir, ['hash-object', '-w', '--stdin'], `${text}\n`),
+                  safe     = blob('safe'),
+                  vuln     = blob('vulnerable'),
+                  feat     = blob('feature'),
+                  tSafe    = g(originDir, ['mktree'], `100644 blob ${safe}\tf\n`),
+                  tVuln    = g(originDir, ['mktree'], `100644 blob ${vuln}\tf\n`),
+                  tPr      = g(originDir, ['mktree'], `100644 blob ${vuln}\tf\n100644 blob ${feat}\tg\n`),
+                  c0       = g(originDir, ['commit-tree', tSafe, '-m', 'base: f is safe']),
+                  c1       = g(originDir, ['commit-tree', tVuln, '-p', c0, '-m', 'base: vuln']),
+                  baseTip  = g(originDir, ['commit-tree', tSafe, '-p', c1, '-m', 'base: revert']),
+                  approved = g(originDir, ['commit-tree', tPr, '-p', c1, '-m', 'PR approved on C1']),
+                  rewHead  = g(originDir, ['commit-tree', tPr, '-p', c0, '-m', 'PR rewritten on C0']);
+
+            g(originDir, ['update-ref', 'refs/heads/dev', baseTip]);
+            g(originDir, ['update-ref', 'refs/heads/pr-head', rewHead]);
+            g(originDir, ['update-ref', 'refs/heads/approved-keep', approved]);
+
+            execFileSync('git', ['clone', '--quiet', '--branch', 'pr-head', originDir, callerDir], {stdio: 'ignore'});
+
+            const reviewsFile      = join(workDir, 'pr-reviews.json'),
+                  approvedShasFile = join(workDir, 'pr-approved-shas.txt');
+            writeFileSync(reviewsFile, JSON.stringify({
+                reviews  : [{author_association: 'MEMBER', commit_id: approved, id: 1, state: 'APPROVED', submitted_at: '2026-01-01T00:00:00Z', user: {login: 'reviewer'}}],
+                truncated: false
+            }));
+            writeFileSync(approvedShasFile, `${approved}\n`);
+
+            const runStep = baseRef => {
+                const summaryFile = join(workDir, `summary-${baseRef}.md`),
+                      stepSummary = join(workDir, `gh-summary-${baseRef}.md`);
+                writeFileSync(stepSummary, '');
+
+                const res = spawnSync('bash', ['-eo', 'pipefail', '-c', runScript], {
+                    cwd     : callerDir,
+                    encoding: 'utf8',
+                    env     : {
+                        ...process.env,
+                        APPROVED_SHAS_FILE : approvedShasFile,
+                        AUTHOR_ASSOCIATION : 'NONE',
+                        AUTHOR_LOGIN       : 'outside-dev',
+                        BASE_REF           : baseRef,
+                        GITHUB_STEP_SUMMARY: stepSummary,
+                        HEAD_SHA           : rewHead,
+                        REVIEWS_FILE       : reviewsFile,
+                        ROSTER             : '',
+                        SKILLS_ROOT        : skillsRoot,
+                        SUMMARY_FILE       : summaryFile
+                    }
+                });
+
+                assert.equal(res.status, 0, `Approval freshness (${baseRef}) exited ${res.status}: ${res.stderr}`);
+                const lines = res.stdout.trim().split('\n');
+                return {
+                    stdout     : res.stdout,
+                    stepSummary: readFileSync(stepSummary, 'utf8'),
+                    verdict    : JSON.parse(lines[0])
+                }
+            };
+
+            const live = runStep('dev');
+            assert.equal(live.verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED');
+            assert.equal(live.verdict.baseSha, baseTip, 'resolves live refs/heads/dev tip');
+            assert.ok(live.verdict.detail.includes(c0.slice(0, 7)) && live.verdict.detail.includes(c1.slice(0, 7)));
+            assert.match(live.stdout, /::warning title=Approval freshness::/);
+            assert.match(live.stepSummary, /STALE_APPROVAL_CONTENT_CHANGED/);
+
+            const failed = runStep('deleted-branch');
+            assert.equal(failed.verdict.code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA');
+            assert.equal(failed.verdict.baseSha, '0'.repeat(40), 'fetch failure falls back to null-OID sentinel');
+            assert.match(failed.stdout, /::warning title=Approval freshness::/);
+            assert.match(failed.stepSummary, /STALE_APPROVAL_UNVERIFIABLE_DELTA/)
+        })
     })
 });

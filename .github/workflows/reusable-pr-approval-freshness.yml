@@ -2,11 +2,16 @@
 #
 # Publishes a Check Run named `Approval freshness` on the live PR head commit:
 # - `conclusion: 'success'` when no eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) active approval exists,
-#   any active eligible approval matches the current head, or the head matches `git merge-tree --write-tree`
-#   of `merge-base(base, head)` and an active eligible approved commit.
+#   any active eligible approval matches the current head, or `merge-base(base, approved)` is an ancestor
+#   of (or equal to) `merge-base(base, head)` and the head matches `git merge-tree --write-tree` of
+#   `merge-base(base, head)` and an active eligible approved commit.
 # - `conclusion: 'neutral'` when no active eligible approval covers the current head (never deadlocking merge
 #   controls or blocking re-review on red CI, while visibly flagging both SHAs, the approver, and the
 #   `[MERGE_HOLD]` / `[RE_REVIEW_HOLD]` withdrawal reminder).
+#
+# `--base` is always resolved to the base branch's live tip (`refs/heads/<base.ref>`), never
+# `pull_request.base.sha`, so fork points compare against live base history; a failed live-tip fetch fails
+# closed as `STALE_APPROVAL_UNVERIFIABLE_DELTA`.
 #
 # Calling this workflow on both `pull_request_target` (or `pull_request`) and `pull_request_review` makes
 # the Check Run self-clearing: pushing an invalidating commit marks the new head `neutral`, and submitting
@@ -150,12 +155,12 @@ jobs:
             if (pr.merged) return;
 
             const headSha = String(pr.head?.sha || '').toLowerCase(),
-                  baseSha = String(pr.base?.sha || '').toLowerCase(),
+                  baseRef = String(pr.base?.ref || '').trim(),
                   assoc   = String(pr.author_association || '').trim().toUpperCase(),
                   author  = String(pr.user?.login || '');
 
-            if (!fullShaRe.test(headSha) || !fullShaRe.test(baseSha)) {
-                throw new Error('Live pull request did not report valid head and base commit SHAs.')
+            if (!fullShaRe.test(headSha) || !baseRef || /[\r\n\0]/.test(baseRef)) {
+                throw new Error('Live pull request did not report a valid head commit SHA and base branch ref.')
             }
 
             const reviews      = [],
@@ -196,7 +201,7 @@ jobs:
             fs.writeFileSync(process.env.APPROVED_SHAS_FILE, [...approvedShas].map(sha => `${sha}\n`).join(''));
 
             core.setOutput('head_sha', headSha);
-            core.setOutput('base_sha', baseSha);
+            core.setOutput('base_ref', baseRef);
             core.setOutput('author_login', author);
             core.setOutput('author_association', assoc)
 
@@ -209,11 +214,14 @@ jobs:
         run: git clone --quiet --depth 1 --branch "${ROSTER_REF}" "https://github.com/${ROSTER_REPO}.git" "${ROSTER_DIR}"
 
       # Bare git object store only: never materializes a working tree, so untrusted PR files never land on disk.
+      # Resolves `--base` from the base branch's live tip (`refs/heads/<base.ref>`); a failed fetch leaves the
+      # null OID sentinel so any moved-head verification fails closed as `STALE_APPROVAL_UNVERIFIABLE_DELTA`.
       - name: Fetch bare pull-request history
+        id: fetch
         if: ${{ steps.pr.outputs.merged != 'true' }}
         env:
           APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
-          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_GIT_DIR: ${{ runner.temp }}/pr-git
@@ -225,11 +233,18 @@ jobs:
           git init --bare --quiet "${PR_GIT_DIR}"
           git -C "${PR_GIT_DIR}" remote add origin "${REPO_URL}"
 
-          if [ -s "${APPROVED_SHAS_FILE}" ]; then
-            auth_b64="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
-            auth_hdr="http.${SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth_b64}"
+          auth_b64="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          auth_hdr="http.${SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth_b64}"
+          base_tip_sha="0000000000000000000000000000000000000000"
 
-            git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${BASE_SHA}" || true
+          if [ -s "${APPROVED_SHAS_FILE}" ]; then
+            if [ -n "${BASE_REF}" ] && git -C "${PR_GIT_DIR}" check-ref-format "refs/heads/${BASE_REF}" \
+              && git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "refs/heads/${BASE_REF}" \
+              && resolved="$(git -C "${PR_GIT_DIR}" rev-parse --verify "FETCH_HEAD^{commit}" 2>/dev/null)" \
+              && [[ "${resolved}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+              base_tip_sha="${resolved}"
+            fi
+
             git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "refs/pull/${PR_NUMBER}/head" || true
 
             if ! git -C "${PR_GIT_DIR}" cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
@@ -241,14 +256,20 @@ jobs:
                 git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${sha}" || true
               fi
             done < "${APPROVED_SHAS_FILE}"
+          elif [ -n "${BASE_REF}" ] && git -C "${PR_GIT_DIR}" check-ref-format "refs/heads/${BASE_REF}" \
+            && resolved="$(git -C "${PR_GIT_DIR}" -c "${auth_hdr}" ls-remote --refs origin "refs/heads/${BASE_REF}" 2>/dev/null | TARGET_REF="refs/heads/${BASE_REF}" awk '$2 == ENVIRON["TARGET_REF"] {print $1}')" \
+            && [[ "${resolved}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+            base_tip_sha="${resolved}"
           fi
+
+          echo "base_sha=${base_tip_sha}" >> "$GITHUB_OUTPUT"
 
       - name: Evaluate approval freshness
         if: ${{ steps.pr.outputs.merged != 'true' }}
         env:
           AUTHOR_ASSOCIATION: ${{ steps.pr.outputs.author_association }}
           AUTHOR_LOGIN: ${{ steps.pr.outputs.author_login }}
-          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          BASE_SHA: ${{ steps.fetch.outputs.base_sha }}
           GENERATED_PATHS: ${{ inputs.generated_paths }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_GIT_DIR: ${{ runner.temp }}/pr-git

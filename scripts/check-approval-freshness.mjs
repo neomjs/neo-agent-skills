@@ -8,10 +8,12 @@
  * active eligible approval covers the current PR head:
  *
  * - **Exact head match (`APPROVED_CURRENT`):** any active eligible approval matches `--head` directly.
- * - **Mechanical base update (`APPROVED_MECHANICAL_BASE_UPDATE`):** `git merge-tree --write-tree` of
- *   `merge-base(base, head)` and the approved commit produces a tree whose `git diff --name-only` against
- *   `--head` is empty (covering rebase, base merge, squash, binary files, and merge-commit edits regardless
- *   of who pushed). Declared `--generated-paths` exemptions apply to team authors only.
+ * - **Mechanical base update (`APPROVED_MECHANICAL_BASE_UPDATE`):** `merge-base(base, approved)` is an
+ *   ancestor of, or equal to, `merge-base(base, head)` (`git merge-base --is-ancestor`), and
+ *   `git merge-tree --write-tree` of `merge-base(base, head)` and the approved commit produces a tree whose
+ *   `git diff --name-only` against `--head` is empty (covering rebase, base merge, squash, binary files,
+ *   and merge-commit edits regardless of who pushed). Declared `--generated-paths` exemptions apply to team
+ *   authors only.
  * - **Stale approval (`STALE_APPROVAL_*`):** no active eligible approval matches `--head` or merges cleanly
  *   to it; any unreviewed code/docs/binary edit, moved line, merge conflict, outsider lockfile edit, or
  *   unreachable commit fails closed as stale.
@@ -381,12 +383,16 @@ function commitExists(sha, cwd) {
 }
 
 /**
- * @summary Checks whether `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
- * Zero differing files means mechanical equivalence (rebase, base merge, squash, binary equality, and
- * clean merges). Any differing or conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
+ * @summary Checks that `headSha` has a unique fork point on `baseSha` at or after `approvedSha`'s unique fork point
+ * on `baseSha`, then verifies `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
+ * Moving the fork point backward (or diverging across base history) fails closed as `content-changed`; multiple
+ * merge-bases (ambiguous fork points) or an undecidable merge-base/ancestry error fails closed as `unverifiable`.
+ * Zero differing files means mechanical equivalence (rebase, base merge, squash, binary equality, and clean merges).
+ * Any differing or conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
  * @param {Object} params
  * @param {String} params.approvedSha
  * @param {String} params.baseHead Merge-base of PR base and PR head.
+ * @param {String} params.baseSha Pull-request base commit SHA (live base branch tip).
  * @param {String} params.cwd Git checkout or bare repository path.
  * @param {String[]} params.allowedGeneratedPaths POSIX globs exempt from drift (empty for non-team authors).
  * @param {String[]} params.declaredGeneratedPaths Caller-configured generated-path globs for diagnostics.
@@ -394,10 +400,43 @@ function commitExists(sha, cwd) {
  * @param {String} params.headSha
  * @returns {{status: 'mechanical'|'content-changed'|'unverifiable', detail: String}}
  */
-function verifyMechanicalUpdate({allowedGeneratedPaths, approvedSha, authorIsTeam, baseHead, cwd, declaredGeneratedPaths, headSha}) {
+function verifyMechanicalUpdate({allowedGeneratedPaths, approvedSha, authorIsTeam, baseHead, baseSha, cwd, declaredGeneratedPaths, headSha}) {
     if (!commitExists(approvedSha, cwd)) {
         return {
             detail: `Cannot verify delta from ${shortSha(approvedSha)} to ${shortSha(headSha)}: approved commit is unreachable in local git history.`,
+            status: 'unverifiable'
+        }
+    }
+
+    const baseApprovedRes   = runGit(['merge-base', '--all', baseSha, approvedSha], cwd),
+          baseApprovedLines = baseApprovedRes.ok
+              ? baseApprovedRes.stdout.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+              : [],
+          baseApproved      = baseApprovedLines.length === 1 && FULL_SHA_RE.test(baseApprovedLines[0])
+              ? baseApprovedLines[0].toLowerCase()
+              : null;
+
+    if (!baseApproved) {
+        return {
+            detail: baseApprovedLines.length > 1
+                ? `Approved commit ${shortSha(approvedSha)} has ${baseApprovedLines.length} merge-bases against ${shortSha(baseSha)} (${baseApprovedLines.map(shortSha).join(', ')}); fork point is ambiguous.`
+                : `Could not compute merge-base for approved commit ${shortSha(approvedSha)} against ${shortSha(baseSha)}${baseApprovedRes.stderr ? `: ${baseApprovedRes.stderr}` : ''}.`,
+            status: 'unverifiable'
+        }
+    }
+
+    const ancestorRes = runGit(['merge-base', '--is-ancestor', baseApproved, baseHead], cwd);
+
+    if (ancestorRes.status === 1) {
+        return {
+            detail: `Head ${shortSha(headSha)} forks from ${shortSha(baseHead)}, which does not contain approved commit ${shortSha(approvedSha)}'s fork point ${shortSha(baseApproved)}.`,
+            status: 'content-changed'
+        }
+    }
+
+    if (!ancestorRes.ok) {
+        return {
+            detail: `Could not verify fork-point ancestry between ${shortSha(baseApproved)} and ${shortSha(baseHead)}${ancestorRes.stderr ? `: ${ancestorRes.stderr}` : ''}.`,
             status: 'unverifiable'
         }
     }
@@ -575,9 +614,12 @@ export function judgeApprovalFreshness({
         newest         = resolved.activeApprovals[0],
         allowedPaths   = authorIsTeam ? patterns : [],
         baseHeadReady  = commitExists(head, cwd) && commitExists(base, cwd),
-        baseHeadRes    = baseHeadReady ? runGit(['merge-base', base, head], cwd) : null,
-        baseHead       = baseHeadRes?.ok && FULL_SHA_RE.test(baseHeadRes.stdout.trim())
-            ? baseHeadRes.stdout.trim().toLowerCase()
+        baseHeadRes    = baseHeadReady ? runGit(['merge-base', '--all', base, head], cwd) : null,
+        baseHeadLines  = baseHeadRes?.ok
+            ? baseHeadRes.stdout.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+            : [],
+        baseHead       = baseHeadLines.length === 1 && FULL_SHA_RE.test(baseHeadLines[0])
+            ? baseHeadLines[0].toLowerCase()
             : null;
 
     if (!baseHead) {
@@ -589,9 +631,11 @@ export function judgeApprovalFreshness({
             baseSha        : base,
             code           : 'STALE_APPROVAL_UNVERIFIABLE_DELTA',
             conclusion     : 'neutral',
-            detail         : baseHeadReady
-                ? `Could not compute merge-base for head ${shortSha(head)} against ${shortSha(base)}.`
-                : `Cannot verify delta to ${shortSha(head)}: base or head commit is unreachable in local git history.`,
+            detail         : baseHeadLines.length > 1
+                ? `Head ${shortSha(head)} has ${baseHeadLines.length} merge-bases against ${shortSha(base)} (${baseHeadLines.map(shortSha).join(', ')}); fork point is ambiguous.`
+                : (baseHeadReady
+                    ? `Could not compute merge-base for head ${shortSha(head)} against ${shortSha(base)}.`
+                    : `Cannot verify delta to ${shortSha(head)}: base or head commit is unreachable in local git history.`),
             headSha        : head,
             outcome        : 'stale'
         })
@@ -616,6 +660,7 @@ export function judgeApprovalFreshness({
                 approvedSha           : approval.commitId,
                 authorIsTeam,
                 baseHead,
+                baseSha               : base,
                 cwd,
                 declaredGeneratedPaths: patterns,
                 headSha               : head
@@ -704,7 +749,7 @@ function printHelp(write) {
         '',
         'Options:',
         '  --head <sha>                 Current pull-request head SHA (required).',
-        '  --base <sha>                 Pull-request base SHA (required).',
+        '  --base <sha>                 Live base branch tip SHA, never stale pull_request.base.sha (required).',
         '  --reviews-file <path>        JSON file of live PR reviews or {reviews, truncated} (required).',
         '  --author-login <login>       Authenticated PR author login.',
         '  --author-association <assoc> GitHub author_association (missing fails closed to outside).',
@@ -821,6 +866,7 @@ export async function run(argv = process.argv.slice(2), {cwd = process.cwd(), er
         out(`✅ ${verdict.code}: ${verdict.statusDescription}`)
     } else if (verdict.outcome === 'stale') {
         error(`⚠️ ${verdict.code}: ${verdict.statusDescription}`);
+        error(`   ${verdict.detail}`);
         error(`   ${WITHDRAWAL_REMINDER}.`)
     } else {
         error(`❌ ${verdict.code}: ${verdict.statusDescription}`)
