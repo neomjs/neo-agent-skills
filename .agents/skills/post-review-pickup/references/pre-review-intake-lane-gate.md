@@ -24,7 +24,7 @@ If the agent already has an open PR waiting on CI, use
    and live outside PRs across the organization, including those without a review
    request. Check the [24-hour Engine first-timer repair](../../pull-request/references/first-timer-repair.md)
    when an actionable author handback has stalled. Advance older maintainer work: an eligible review, safe
-   maintenance or a human merge handoff. Separate CI, author, reviewer and operator
+   maintenance or a merge handoff under `pull-request` §6.1.2. Separate CI, author, reviewer and operator
    holds; a wake is not delivery. Follow `pull-request-workflow.md` §10 for scoped
    help, independent approval, the one-rebase-request ceiling and merge-method
    `--ff-only` handback. A refused fork/CI route stays with a named maintainer until

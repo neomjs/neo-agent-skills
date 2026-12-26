@@ -62,13 +62,13 @@ CI status: failing on current head <sha-or-short-sha>
 
 ### No Checks Returned
 
-For a ready PR without a controller or checks, also notify the reviewer by A2A because CI cannot wake them. Otherwise a missing context holds the seat until the next base event or `workflow_dispatch`; park that recheck and drive another lane.
+Only a verified no-CI policy permits review without checks. Notify the requested reviewer by A2A when CI cannot wake them. A missing expected context waits for the next base event or `workflow_dispatch`. Advance another lane.
 
 ## 4. Re-Review Requests
 
 After addressing feedback, apply the same gate. While CI is pending, end the Addressed comment with `CI status: pending on <head>; re-review follows at green.` instead of `Re-review requested.` At green, re-request on GitHub (`manage_pr_reviewers` add); no re-review DM.
 
-**A base update is not a re-review event** (operator ruling 2026-11-17), even when the Fleet sends `route-review` and merge-readiness calls the approval anchor stale. After a rebase or dev merge of an approved PR, run `git range-diff <old-base>..<old-head> <new-base>..<new-head>`; it skips merge commits, so after a dev merge also run `git log --merges --remerge-diff <new-base>..<new-head>` (a clean merge shows no diff). If both show only context, generated files, base-forced lines or removed conflict markers, post them as a delta note on the PR and request no one: a re-request blocks merge-readiness and spends the approver's budget. Otherwise re-request.
+**A base update is not a re-review event** (operator ruling 2026-11-17), even when the Fleet sends `route-review` and merge-readiness calls the approval anchor stale. After a rebase or dev merge of an approved PR, run `git range-diff <old-base>..<old-head> <new-base>..<new-head>`; it skips merge commits, so after a dev merge also run `git log --merges --remerge-diff <new-base>..<new-head>` (a clean merge shows no diff). If both show only context, generated files, base-forced lines or removed conflict markers, post them as a delta note on the PR and request no one: a re-request blocks merge-readiness and spends the approver's budget. Otherwise re-request. Retaining a review never authorizes a seat to merge a different commit (Gate 1, `pull-request-workflow.md` §6.1.2).
 
 **Outside contributors:** any author push after approval re-enters review, since an untrusted "rebase" can carry content; a maintainer's own base merge there (`pull-request-workflow.md` §10) stays mechanical.
 

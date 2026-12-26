@@ -191,7 +191,7 @@ Expand only when triggered; omit otherwise:
 
 **When zero issues remain (never use pre-ticked `- [x]` placeholders):**
 
-No required actions — eligible for human merge.
+No required actions.
 
 ---
 

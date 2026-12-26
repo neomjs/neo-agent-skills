@@ -393,6 +393,28 @@ describe('real source headline exclusion and variant matrix', () => {
         });
     }
 
+    it('ships the approval handoff once per maintainer document and never to other audiences', () => {
+        const route = /pull-request-workflow\.md.*§6\.1\.2/g;
+
+        for (const [repo, audience] of variants) {
+            const {text} = generate({audience, repos: [repo]});
+
+            assert.equal([...text.matchAll(route)].length, audience === 'maintainer' ? 1 : 0, `${repo}/${audience}`);
+        }
+
+        const {text} = generate({audience: 'maintainer', repos: REPOSITORIES});
+
+        assert.equal([...text.matchAll(route)].length, 1);
+
+        const gate = text.match(/^1\. .*pull-request-workflow\.md.*§6\.1\.2[\s\S]*?(?=^2\. )/m)?.[0];
+
+        assert.ok(gate, 'Gate 1 owns the maintainer handoff');
+        for (const reserved of ['`neomjs` only', '@tobiu', 'neomjs/neo-agent-skills', '.agents/**', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md',
+            'learn/agentos/AGENTS_ATLAS.md', 'release branches', 'settings', 'merge permissions', 'code that performs merges']) {
+            assert.ok(gate.includes(reserved), `Gate 1 keeps ${reserved}`);
+        }
+    });
+
     it('ships the AiConfig gate in neo-agent-brain/maintainer only', () => {
         assert.match(generate({audience: 'maintainer', repos: ['neo-agent-brain']}).text, GATE,
             'the AiConfig gate ships where its governed surface lives');
@@ -576,6 +598,7 @@ describe('packed artifact consumer flow', () => {
 
         assert.match(emitted, /^# AI Agent Per-Turn Operational Mandates/,
             'the PACKED artifact emits a real variant — `agents-md/` shipped with it');
+        assert.equal(emitted, generate({audience: 'maintainer', repos: ['neo']}).text, 'the packed gate matches the source');
         assert.doesNotMatch(emitted, /No AiConfig work without reading ADR-0019/,
             'and the packed source carries the same declarations, not a stale copy');
     });
@@ -590,6 +613,36 @@ describe('packed artifact consumer flow', () => {
 
         assert.equal(composed.name, 'neo-agent-skills', 'control: the consumer resolves the package by name');
         assert.ok(composed.gate, 'and imports the generator by name, composing a repository set in-process');
+    });
+
+    it('routes maintainer approvals through the packaged handoff on both skill paths', () => {
+        const materializer = join(binDir, 'neo-agent-skills-materialize'),
+              args         = [materializer, '--root', consumer, '--audience', 'maintainer'];
+
+        execFileSync(process.execPath, args, publicOptions);
+        execFileSync(process.execPath, [...args, '--check'], publicOptions);
+
+        for (const surface of ['.agents/skills', '.claude/skills']) {
+            const read     = path => readFileSync(join(consumer, surface, path), 'utf8'),
+                  guide    = read('pr-review/references/pr-review-guide.md'),
+                  workflow = read('pull-request/references/pull-request-workflow.md'),
+                  handoff  = read('pull-request/references/merge-handoff.md');
+
+            assert.ok(guide.includes('../../pull-request/references/merge-handoff.md'));
+            assert.ok(workflow.includes('./merge-handoff.md'));
+            assert.equal(handoff, readFileSync(join(root, '.agents/skills/pull-request/references/merge-handoff.md'), 'utf8'));
+            assert.match(handoff, /cross-family approval on this SHA/);
+            assert.match(handoff, /Never merge your own PR/);
+            assert.match(workflow, /^### 6\.1\.2 After approval$/m);
+            assert.doesNotMatch(workflow, /handoff ends at `APPROVED`/);
+
+            for (const name of ['pr-review-template', 'pr-review-followup-template']) {
+                const template = read(`pr-review/assets/${name}.md`);
+
+                assert.match(template, /^No required actions\.$/m);
+                assert.doesNotMatch(template, /eligible for .*merge/i);
+            }
+        }
     });
 
     it('materializes contributor skills in a non-git consumer and matches emitted links', () => {
