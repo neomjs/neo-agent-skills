@@ -19,13 +19,15 @@ Derive the window from **multiple sources, trusting none alone**:
 - Release project boards — **board state ≠ shipped reality either way**: unfiled work makes boards look done (v13.1: 300–500 unfiled changes), and done-columns can hold deferred work.
 - Milestone views and **the operator's magnitude estimate** — the human carries the unfiled-work picture; whether to mention unfiled mass is an editorial call, but it must inform scope framing.
 
+**Order before drafting:** in the notes epic map shipped roadmap cornerstones/blockers to scope, audience value and proof. Rank by **what would the community care about most?** (breadth/frequency of use); roadmap and investment inform, not determine, rank. Reconcile at cut; explain changes and substantively cover each cornerstone. Spectacle, LOC, ticket count and mining depth are not impact.
+
 ## §3 Heavy Memory-Core mining per arc — `DISCIPLINE-ONLY`
 
 Ticket titles do not tell stories; sessions do. Per candidate hero chapter, run a 3–10-call mining sweep **before drafting the chapter** (`/memory-mining` discipline):
 
 - `query_summaries` / `query_raw_memories` on the arc's vocabulary (the incident name, the subsystem, the epic number) — surface the turning points, dead ends, and corrections the chapter must narrate.
 - `get_all_summaries` / session rollups bounded to the window for chronology.
-- A chapter without mining behind it is a candidate, not a chapter. The hero chapters are the arcs where the mining came back DEEP (real friction, real reversals, numbers) — not the arcs that sound impressive.
+- Mine the §2 lead first. Mining enriches, not ranks, arcs. Without Memory Core, disclose the gap and use pinned primary sources.
 - War-Story chapters additionally mine the incident's forensics tickets end-to-end (Symptom → Investigation → Culprit → Fix-the-class, §5).
 
 ## §4 Truth is the floor: anchors while drafting, one fact check at the end — `MACHINE-ENFORCEABLE-CANDIDATE` (review-side)
@@ -53,14 +55,16 @@ The measurable precedent is a **set, never one file** — majors AND minors both
 - **Header block:** `# Neo.mjs vX.Y.Z Release Notes` (H1 = GitHub release title, §6), followed immediately by an italic lead hook (≤160 chars, unique to the release, naming what it ships — populates `meta description`, `og:description`, and GitHub's release description, as in `v14.0.0`), then the attribution line (*Written and reviewed by the maintainers who built the release. Tobias Uhlig challenged the drafts and merged it.*), then `Release Type` / `Stability` / `Upgrade Path`. Never lead with attribution or metadata.
 - **TL;DR blockquote** — the release in one breath, positioned against what came before.
 - **"vX.Y in 2 Minutes"** — the one line, the stat, the gates/proofs, the honest bound.
-- **Hero chapters** — the mined arcs (§3); v13.0 carried five. Each narrates change, evidence, and numbers; each stands alone.
+- **Hero chapters** — mined arcs (§3) in §2 order; each stands alone with evidence/numbers. The lead owns the hook/SEO, TL;DR opening and first hero; use distinct real views for multi-surface value.
 - **War Story** (when the window carries one): Symptom → Investigation → Culprit → **Fix-the-class** (never the point-fix), with numbers.
 - **Honest bounds** — what is proven vs what is the standing watch; test-borne vs production-borne evidence, stated in-document. Velocity/scale numbers qualified in BOTH directions (`v12.1.0.md` contextualizes a *lower* number; silence is the failure mode).
 - **Named case studies with real timelines** — bug names as narrative hooks, actual clock-time, verbatim human moments in `> [!NOTE]` sidebars; Mermaid before/afters (render-verified before merge — `guide-authoring-bar` §3; a staging note renders at `#/news/releases/<id>` once a local `releases.json` lists it) and code-in-action where the story is architectural.
 - **Continuity / upgrade path** — what existing users do, what defers to the next release (minors use the drop-in-replacement idiom where true, per `v11.24.0.md`).
-- **Full Changelog tail** — written from `gh pr list --state merged --base dev --limit 1000 --search "merged:<prev>..<cut>"`, grouped in `<details>` blocks as in `v14.0.0`, and regenerated at cut head (never replacing the narrative). Credit every outside contributor and active team member (never `@dependabot`) with a bare `@handle` (GitHub's Release Contributors widget `mentions_count` ignores `[@handle](url)` links; keep clickable links in community prose backed by bare `@handle`s in the Full Changelog and team line).
+- **Full Changelog tail** — regenerate at cut from `gh pr list --state merged --base dev --limit 1000 --search "merged:<prev>..<cut>"`, grouped in `<details>` (v14.0.0). Credit all contributors; **widget is external-only:** census deduplicated eligible live outside logins by role, not name prefix. Use bare `@handle` only for these; credit owners/maintainers/agent seats by name/PR links, never mention bots. Preserve deleted-account bylines/commit links; distinguish feedback from merged authorship. Audit mentions across the whole body; check actual GitHub widget against census after publication, correct discrepancies. Mention count is not authorship.
 - **Bans:** changelog-dump structure (grouped appendices support the story, never replace it); a link ledger woven through the chapters (anchors gather in the Full Changelog tail; a chapter links what a reader would open); caveats scattered across chapters (they sit in Honest bounds); unsourced superlatives; scope-shrinking framings (§1, rule 4).
-- **Cross-family review before every iteration merges** — same rule as blog posts: it opens with the whole-note verdict, read beside the previous major, and answers the impact questions; authority-adjacent claims reviewed LAST per the blog bar.
+- **Cross-family review before each merge** — whole-note verdict beside prior major; authority claims last per blog bar. Independently rank the community-facing arc (§2) before reading the draft. Check hook, TL;DR, hero, visuals, links, upgrade path and book outline; displaced lead or bad mention census = Required Action, even with green CI.
+
+**14.3 regression:** release conditions [#24030](https://github.com/neomjs/neo/issues/24030), Docs epics [#24181](https://github.com/neomjs/neo/issues/24181)/[#24466](https://github.com/neomjs/neo/issues/24466). Docs wins for everyday discovery/learning, not its ticket count: lead with parser/reader continuity, class discovery, deep links, live config/events and popout; Tidewatch is supporting proof. A late one-shot Docs aside and internal bare mentions fail this bar. See [#608](https://github.com/neomjs/neo-agent-skills/issues/608).
 
 ## Illustrated release books — Engine 14.2.0 onward — `DISCIPLINE-ONLY`
 
@@ -82,14 +86,16 @@ The authoring surface is **`.github/RELEASE_NOTES/v{version}.md`** in the engine
 6. `buildScripts/docs/index/release.mjs` lists a staging note in `releases.json` without a date (no `publishedAt` means unreleased), so it renders at its Portal route before the cut (§7).
 7. **The cut's one human step is merging the release PR** (`§critical_gates`): agents run `publish.mjs prepare --version <semver> --ticket <prep leaf> --body-file <body>` to open it, then `finish`. Re-runs resume; the cut record stays open until npm and the Portal verify.
 
+Post-publish prose repair: keep code/tag/npm unchanged; review archive correction, align GitHub body, corpus/Portal/SEO and book; verify rendered note/widget and record revision separately.
+
 ## §7 Cut-readiness checklist — `MACHINE-ENFORCEABLE-CANDIDATE`
 
 The notes epic's final iteration passes when:
 
 - [ ] The operator read the TL;DR and chapter titles at iteration 1, while direction was cheap to change
-- [ ] Iteration banner removed; content reviewed cross-family at final head, the review opening with `CONVERTS` read beside the previous major (§5)
+- [ ] Iteration banner removed; final cross-family `CONVERTS` beside previous major, independent lead ranking and actual hierarchy/proof checked (§2, §5).
 - [ ] `Release Type` / `Stability` designations operator-confirmed (§4)
-- [ ] Scope numbers and Full Changelog regenerated from live GitHub (§2, §5), with bare `@handle` mentions covering every outside contributor and active team member
+- [ ] Scope and changelog regenerated from live cut; full mention audit and preserved credits (§5); verify rendered external-only widget post-publish.
 - [ ] Every claim anchored (§4); the one consolidated fact check, the numbers-verify sweep included (the `#14327` class, "sequence LAST"), has run once against the final text
 - [ ] Read at `#/news/releases/<id>` beside the previous note: it renders and keeps that note's sections; a dropped one is a decision on the notes epic (13.4.0 lost `What you can try`)
 - [ ] For Engine 14.2.0 and later, the version-specific illustrated book and linked-cover fallback pass the pre-cut readback; deployed Portal native-reader/fullscreen readback remains tracked through completion (Illustrated release books)
