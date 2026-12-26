@@ -383,12 +383,12 @@ function commitExists(sha, cwd) {
 }
 
 /**
- * @summary Checks that `headSha` forks at or after `approvedSha`'s fork point on `baseSha`, then verifies
- * `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
- * Moving the fork point backward (or diverging across base history) fails closed as `content-changed`; an
- * undecidable merge-base or ancestry error fails closed as `unverifiable`. Zero differing files means
- * mechanical equivalence (rebase, base merge, squash, binary equality, and clean merges). Any differing or
- * conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
+ * @summary Checks that `headSha` has a unique fork point on `baseSha` at or after `approvedSha`'s unique fork point
+ * on `baseSha`, then verifies `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
+ * Moving the fork point backward (or diverging across base history) fails closed as `content-changed`; multiple
+ * merge-bases (ambiguous fork points) or an undecidable merge-base/ancestry error fails closed as `unverifiable`.
+ * Zero differing files means mechanical equivalence (rebase, base merge, squash, binary equality, and clean merges).
+ * Any differing or conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
  * @param {Object} params
  * @param {String} params.approvedSha
  * @param {String} params.baseHead Merge-base of PR base and PR head.
@@ -408,14 +408,19 @@ function verifyMechanicalUpdate({allowedGeneratedPaths, approvedSha, authorIsTea
         }
     }
 
-    const baseApprovedRes = runGit(['merge-base', baseSha, approvedSha], cwd),
-          baseApproved    = baseApprovedRes.ok && FULL_SHA_RE.test(baseApprovedRes.stdout.trim())
-              ? baseApprovedRes.stdout.trim().toLowerCase()
+    const baseApprovedRes   = runGit(['merge-base', '--all', baseSha, approvedSha], cwd),
+          baseApprovedLines = baseApprovedRes.ok
+              ? baseApprovedRes.stdout.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+              : [],
+          baseApproved      = baseApprovedLines.length === 1 && FULL_SHA_RE.test(baseApprovedLines[0])
+              ? baseApprovedLines[0].toLowerCase()
               : null;
 
     if (!baseApproved) {
         return {
-            detail: `Could not compute merge-base for approved commit ${shortSha(approvedSha)} against ${shortSha(baseSha)}${baseApprovedRes.stderr ? `: ${baseApprovedRes.stderr}` : ''}.`,
+            detail: baseApprovedLines.length > 1
+                ? `Approved commit ${shortSha(approvedSha)} has ${baseApprovedLines.length} merge-bases against ${shortSha(baseSha)} (${baseApprovedLines.map(shortSha).join(', ')}); fork point is ambiguous.`
+                : `Could not compute merge-base for approved commit ${shortSha(approvedSha)} against ${shortSha(baseSha)}${baseApprovedRes.stderr ? `: ${baseApprovedRes.stderr}` : ''}.`,
             status: 'unverifiable'
         }
     }
@@ -609,9 +614,12 @@ export function judgeApprovalFreshness({
         newest         = resolved.activeApprovals[0],
         allowedPaths   = authorIsTeam ? patterns : [],
         baseHeadReady  = commitExists(head, cwd) && commitExists(base, cwd),
-        baseHeadRes    = baseHeadReady ? runGit(['merge-base', base, head], cwd) : null,
-        baseHead       = baseHeadRes?.ok && FULL_SHA_RE.test(baseHeadRes.stdout.trim())
-            ? baseHeadRes.stdout.trim().toLowerCase()
+        baseHeadRes    = baseHeadReady ? runGit(['merge-base', '--all', base, head], cwd) : null,
+        baseHeadLines  = baseHeadRes?.ok
+            ? baseHeadRes.stdout.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+            : [],
+        baseHead       = baseHeadLines.length === 1 && FULL_SHA_RE.test(baseHeadLines[0])
+            ? baseHeadLines[0].toLowerCase()
             : null;
 
     if (!baseHead) {
@@ -623,9 +631,11 @@ export function judgeApprovalFreshness({
             baseSha        : base,
             code           : 'STALE_APPROVAL_UNVERIFIABLE_DELTA',
             conclusion     : 'neutral',
-            detail         : baseHeadReady
-                ? `Could not compute merge-base for head ${shortSha(head)} against ${shortSha(base)}.`
-                : `Cannot verify delta to ${shortSha(head)}: base or head commit is unreachable in local git history.`,
+            detail         : baseHeadLines.length > 1
+                ? `Head ${shortSha(head)} has ${baseHeadLines.length} merge-bases against ${shortSha(base)} (${baseHeadLines.map(shortSha).join(', ')}); fork point is ambiguous.`
+                : (baseHeadReady
+                    ? `Could not compute merge-base for head ${shortSha(head)} against ${shortSha(base)}.`
+                    : `Cannot verify delta to ${shortSha(head)}: base or head commit is unreachable in local git history.`),
             headSha        : head,
             outcome        : 'stale'
         })
@@ -739,7 +749,7 @@ function printHelp(write) {
         '',
         'Options:',
         '  --head <sha>                 Current pull-request head SHA (required).',
-        '  --base <sha>                 Pull-request base SHA (required).',
+        '  --base <sha>                 Live base branch tip SHA, never stale pull_request.base.sha (required).',
         '  --reviews-file <path>        JSON file of live PR reviews or {reviews, truncated} (required).',
         '  --author-login <login>       Authenticated PR author login.',
         '  --author-association <assoc> GitHub author_association (missing fails closed to outside).',

@@ -960,6 +960,82 @@ try {
                 reviews          : [review('APPROVED', cApp, {login: 'reviewer'})]
             }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'missing intermediate commit object fails closed as unverifiable');
 
+            // Multiple merge-bases (two fork points after a hotfix merge into base) MUST fail closed as
+            // STALE_APPROVAL_UNVERIFIABLE_DELTA regardless of whether hotfix P2 was committed before or after h (P1)
+            for (const [orderLabel, p2Day, p1Day] of [
+                ['hotfix committed before h', 2, 3],
+                ['hotfix committed after h', 3, 2]
+            ]) {
+                const multiRepo = tempDir('approval-multi-fork-'),
+                      mg        = (args, {day = 1, input} = {}) => execFileSync('git', ['-C', multiRepo, ...args], {
+                          encoding: 'utf8',
+                          env     : {
+                              ...env,
+                              GIT_AUTHOR_DATE   : `2026-01-0${day}T00:00:00Z`,
+                              GIT_COMMITTER_DATE: `2026-01-0${day}T00:00:00Z`
+                          },
+                          input,
+                          stdio   : [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe']
+                      }).trim();
+
+                mg(['init', '-q', '--bare']);
+
+                const mBlob  = text => mg(['hash-object', '-w', '--stdin'], {input: `${text}\n`}),
+                      mSafe  = mBlob('safe'),
+                      mVuln  = mBlob('vulnerable'),
+                      mH     = mBlob('h'),
+                      mG     = mBlob('feature'),
+                      tOld   = mg(['mktree'], {input: `100644 blob ${mVuln}\tf\n`}),
+                      tFix   = mg(['mktree'], {input: `100644 blob ${mSafe}\tf\n`}),
+                      tH     = mg(['mktree'], {input: `100644 blob ${mVuln}\tf\n100644 blob ${mH}\th\n`}),
+                      tTip   = mg(['mktree'], {input: `100644 blob ${mSafe}\tf\n100644 blob ${mH}\th\n`}),
+                      tPr    = mg(['mktree'], {input: `100644 blob ${mVuln}\tf\n100644 blob ${mG}\tg\n100644 blob ${mH}\th\n`}),
+                      mC0    = mg(['commit-tree', tOld, '-m', 'base: f is vulnerable'], {day: 1}),
+                      mP2    = mg(['commit-tree', tFix, '-p', mC0, '-m', 'hotfix branch: f is safe'], {day: p2Day}),
+                      mP1    = mg(['commit-tree', tH, '-p', mC0, '-m', 'base: h'], {day: p1Day}),
+                      mBase  = mg(['commit-tree', tTip, '-p', mP1, '-p', mP2, '-m', 'base tip: hotfix merged'], {day: 4}),
+                      mApp   = mg(['commit-tree', tPr, '-p', mP1, '-m', 'PR: add g'], {day: 5}),
+                      mHead  = mg(['commit-tree', tPr, '-p', mApp, '-p', mP2, '-m', 'PR: merge hotfix branch, keep vulnerable f'], {day: 6}),
+                      mBaseHeadAll = mg(['merge-base', '--all', mBase, mHead]).split(/\r?\n/).filter(Boolean);
+
+                assert.equal(mBaseHeadAll.length, 2, `${orderLabel}: fixture has exactly two merge-bases`);
+                assert.equal(mg(['show', `${mg(['merge-tree', '--write-tree', mBase, mApp])}:f`]), 'safe',
+                    `${orderLabel}: merging approved commit keeps safe f`);
+                assert.equal(mg(['show', `${mg(['merge-tree', '--write-tree', mBase, mHead])}:f`]), 'vulnerable',
+                    `${orderLabel}: merging two-fork-point head restores vulnerable f`);
+
+                const headMultiVerdict = judgeApprovalFreshness({
+                    authorAssociation: 'NONE',
+                    authorLogin      : 'outside-dev',
+                    baseSha          : mBase,
+                    cwd              : multiRepo,
+                    headSha          : mHead,
+                    reviews          : [review('APPROVED', mApp, {login: 'reviewer'})]
+                });
+                assert.equal(headMultiVerdict.code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA',
+                    `${orderLabel}: head with two merge-bases MUST fail closed as unverifiable`);
+                assert.equal(headMultiVerdict.outcome, 'stale');
+                assert.equal(headMultiVerdict.conclusion, 'neutral');
+                assert.ok(headMultiVerdict.detail.includes('2 merge-bases'),
+                    `${orderLabel}: detail explains ambiguous head merge-bases`);
+
+                // Symmetric guard: approved commit with two merge-bases against base also fails closed as unverifiable
+                const mRebasedHead = mg(['commit-tree', tTip, '-p', mBase, '-m', 'PR: rebased onto base tip'], {day: 7}),
+                      appMultiVerdict = judgeApprovalFreshness({
+                          authorAssociation: 'MEMBER',
+                          authorLogin      : 'neo-gemini-maryam',
+                          baseSha          : mBase,
+                          cwd              : multiRepo,
+                          headSha          : mRebasedHead,
+                          reviews          : [review('APPROVED', mHead, {login: 'reviewer'})]
+                      });
+                assert.equal(appMultiVerdict.code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA',
+                    `${orderLabel}: approved commit with two merge-bases MUST fail closed as unverifiable`);
+                assert.ok(appMultiVerdict.detail.includes('2 merge-bases'),
+                    `${orderLabel}: detail explains ambiguous approved merge-bases`);
+                arms += 2
+            }
+
             arms += 9
         }
 
