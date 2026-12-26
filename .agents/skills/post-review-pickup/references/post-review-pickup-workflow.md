@@ -153,7 +153,7 @@ one line:
 ```text
 lane-state: next-lane (picking up ticket #NNNN)
 lane-state: next-lane (claiming #NNNN as primary reviewer)
-lane-state: next-lane (PR #NNNN at human merge gate; advancing the next acceptance step of the same outcome)
+lane-state: next-lane (PR #NNNN handed off under pull-request §6.1.2, advancing the same outcome)
 ```
 
 **Emit the fenced machine block only when `stopHook.laneContinuation` is on.**

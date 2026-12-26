@@ -116,7 +116,7 @@ To proceed with merging, please address the following:
 
 **For zero-issue follow-ups:**
 
-No required actions — eligible for human merge.
+No required actions.
 
 ---
 

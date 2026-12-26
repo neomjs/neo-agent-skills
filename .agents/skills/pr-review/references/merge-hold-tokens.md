@@ -18,6 +18,6 @@ A mechanical base update of a maintainer's PR needs neither (pull-request `ci-gr
 `validateMergeReady` reads them and blocks readiness, naming you as holder:
 
 - **Only a NEWER submitted review from you clears your hold.** Follow-up comments do not; a hold is not a round, so clearing uses the full template.
-- **No other peer can clear it.**
+- **No other peer can clear it in the validator.** For execution also apply `pull-request-workflow.md` §6.1.2. A validator pass alone cannot release a stop.
 
 Matching is structural: the token must open a line (mid-sentence mentions or unknown tokens do not hold).

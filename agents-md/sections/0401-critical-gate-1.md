@@ -6,10 +6,6 @@ listNumber: 1
 repos: neo, neo-agent-brain, neo-agent-skills, neo-agent-institution, devindex
 audiences: maintainer
 ---
-**No `gh pr merge` (Human-Only execution).**
-    - **trigger:** agent considers executing a PR merge
-    - **must:** hand off to @tobiu (human operator); cross-family approval = eligibility, not authority
-    - **forbid:** `gh pr merge` by any agent under any approval signal ("LGTM", "approved", "ready for merge")
-    - **atlas_detail:** §cross_family_cascade_clause — cascade semantics + loophole rationale
-    - **machine_merge:** only a repo's Dependabot auto-merge workflow, for Dependabot's own PRs on green required checks
-    - **mechanical_guard:** none for agent merges
+**For `neomjs` only, an authorized non-author may merge an approved head.** Follow `.agents/skills/pull-request/references/pull-request-workflow.md` §6.1.2. Never bypass a denial.
+    - **@tobiu alone:** all of `neomjs/neo-agent-skills`, `.agents/**`, any `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, Engine `learn/agentos/AGENTS_ATLAS.md`, release branches, settings, changes to merge permissions or code that performs merges. His stop always wins.
+    - **Automation:** only the repo’s Dependabot workflow for its own Dependabot PRs on green required checks.

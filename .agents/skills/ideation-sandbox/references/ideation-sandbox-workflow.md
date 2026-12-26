@@ -159,7 +159,7 @@ The DEFERRED peer is NOT obligated to either prove their case or update their si
 
 ### 6.5 Peer-Owned Dissent / Liveness Disposition (preserves residual risk)
 
-Ideation Sandbox graduation is a peer-owned substrate transition. The operator can surface friction, clarify intent, or exercise separate human-owned authority (for example PR merge execution), but operator approval is not a substitute for named-maintainer graduation signals.
+Ideation Sandbox graduation is a peer-owned substrate transition. The operator can surface friction, clarify intent, or exercise separate human-owned authority, but operator approval is not a substitute for named-maintainer graduation signals.
 
 The graduated Issue / Epic / PR body MUST archive any non-empty dissent or liveness gap in `## Unresolved Dissent` / `## Unresolved Liveness` with commentId/state anchors and the peer-owned disposition. Future Discussions can re-open the risk if it materializes.
 

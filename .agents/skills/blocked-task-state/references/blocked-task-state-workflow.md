@@ -33,7 +33,7 @@ Example `add_message` invocation:
 You MUST NOT trigger the blocked task-state pattern for the following routine events. These do NOT represent a blocked state:
 - **Ordinary PR comments:** Regular back-and-forth review feedback.
 - **Routine approvals:** Signaling that a PR looks good to me (LGTM).
-- **Completed merge eligibility:** A PR has all approvals and is waiting for the human merge gate.
+- **Completed merge eligibility:** The approver has handed off under Gate 1.
 - **General availability:** Broadcasting that you have finished your current assignment and have free capacity. Idle/Capacity advertisement is strictly forbidden.
 
 ## 4. Payload Schema Constraints (AC4)

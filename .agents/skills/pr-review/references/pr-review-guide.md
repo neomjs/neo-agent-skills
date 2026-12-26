@@ -83,7 +83,7 @@ Before review prose/tags, read the [reference-hygiene guide](https://github.com/
 ## 5. Required Actions & Cross-Linking
 *   **Related Graph Nodes:** list `Target Epic ID` / `Issue ID` so the Native Edge Graph links evaluation to goal.
 *   **Required Actions:** bulleted checklist of mandatory changes before acceptance.
-*   **Zero-Issue PR Semantics:** replace the checklist with *"No required actions — eligible for human merge."* (eligibility, never agent merge authorization; never pre-tick placeholders).
+*   **Zero issues:** write *"No required actions."* Never pre-tick placeholders or promise merge readiness.
 
 ### 5.2 Close-Target Audit
 
@@ -200,7 +200,7 @@ Diffs touching `.github/RELEASE_NOTES/**` or `learn/blog/**`: load the governing
 
 10% AC/scope sanity layer unless CI/security reveals a defect. Green CI is eligibility evidence, not an architecture verdict.
 
-Formal reviews assume green current-head CI and active `review-admission/mergeability`; activation uses a live read. Verify before `manage_pr_review`; if checks are pending, missing, failing, or a stacked PR is lint-only (`baseRefName` not `dev` / default), send a compact CI deferral. Full-CI stacked approvals must name base state + retarget status; child-green alone is delta evidence. Load `.agents/skills/pr-review/audits/ci-security-audit.md` only for security-sensitive changes or ambiguous/failing check surfaces.
+Before `manage_pr_review`, verify green current-head CI and `review-admission/mergeability` where installed. Use live mergeability during activation. Defer on pending, failed or missing expected checks. Verify any no-CI policy independently. For stacked PRs defer lint-only runs and name the base and retarget status on full-CI approval. Load [the CI audit](../audits/ci-security-audit.md) for sensitive or ambiguous cases.
 
 ### 7.7 Anti-Patterns
 
@@ -252,7 +252,7 @@ A "do not merge" comment never retracts an approval: submit `CHANGES_REQUESTED` 
 
 ## 10. Hand-off (warm-cache review cycles)
 
-The formal review is the hand-off: the Fleet's open-work wake reaches the next holder, so send no commentId DM. The woken seat reads only what is new (`get_conversation` with `since_comment_id` or `last_n`, per the tool description).
+Before approving, read [the merge handoff](../../pull-request/references/merge-handoff.md). If evidence is pending, comment instead. On approval verify the result immediately. Never duplicate a Fleet wake by DM. Read new replies with `get_conversation` (`since_comment_id` or `last_n`).
 
 - **A hand-off the Fleet does not carry** (tie-breaker, escalation, decline) still A2As the literal `commentId`.
 - **Cold cache** (fresh session / cycle-1 / cross-agent hand-off): full-thread fetch + memory query instead — a scoped fetch lands one isolated comment without the prior context it depends on.
