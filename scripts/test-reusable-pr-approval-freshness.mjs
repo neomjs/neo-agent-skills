@@ -15,10 +15,12 @@
  */
 
 import assert                                             from 'node:assert/strict';
+import {execFileSync, spawnSync}                          from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir}                                           from 'node:os';
 import {dirname, join}                                    from 'node:path';
 import {fileURLToPath}                                    from 'node:url';
+import {judgeApprovalFreshness}                           from './check-approval-freshness.mjs';
 
 const
     here         = dirname(fileURLToPath(import.meta.url)),
@@ -87,13 +89,17 @@ export function validateReusablePrApprovalFreshness(text) {
             ['version reads package.json over API', /gh api -H 'Accept: application\/vnd\.github\.raw\+json' "repos\/\$\{WORKFLOW_REPO\}\/contents\/package\.json\?ref=\$\{WORKFLOW_SHA\}" \| jq -r \.version/, versionStep],
             ['release tag enforced', /WORKFLOW_REF: \$\{\{ job\.workflow_ref \}\}[\s\S]*!= \*"@refs\/tags\/v\$\{SKILLS_VERSION\}"/, refStep],
             ['immutable guard install', /SKILLS_ROOT: \$\{\{ runner\.temp \}\}\/neo-agent-skills-approval-freshness\n[\s\S]*?npm install --prefix "\$\{SKILLS_ROOT\}" --ignore-scripts --package-lock=false --no-save\n\s+"neo-agent-skills@\$\{SKILLS_VERSION\}"/, installStep],
+            ['header documents live base-tip resolution', /refs\/heads\/<base\.ref>[\s\S]*STALE_APPROVAL_UNVERIFIABLE_DELTA/],
             ['live PR read', /github\.rest\.pulls\.get\(/, readStep],
+            ['live base ref output', /pr\.base\?\.ref[\s\S]*core\.setOutput\('base_ref', baseRef\)/, readStep],
             ['live reviews read', /github\.rest\.pulls\.listReviews\(/, readStep],
             ['eligible reviewer filter for fetched SHAs', /new Set\(\['OWNER', 'MEMBER', 'COLLABORATOR'\]\)[\s\S]*APPROVED_SHAS_FILE/, readStep],
             ['roster cloned to runner.temp', /ROSTER_DIR: \$\{\{ runner\.temp \}\}\/team-roster/, rosterStep],
+            ['fetch step id and live base ref input', /^        id: fetch\n[\s\S]*BASE_REF: \$\{\{ steps\.pr\.outputs\.base_ref \}\}/m, fetchStep],
             ['bare git init in runner.temp', /PR_GIT_DIR: \$\{\{ runner\.temp \}\}\/pr-git[\s\S]*git init --bare --quiet "\$\{PR_GIT_DIR\}"/, fetchStep],
-            ['bare fetch of base, PR head, and every eligible approved SHA', /fetch --no-tags origin "\$\{BASE_SHA\}"[\s\S]*fetch --no-tags origin "refs\/pull\/\$\{PR_NUMBER\}\/head"[\s\S]*while IFS= read -r sha[\s\S]*fetch --no-tags origin "\$\{sha\}"[\s\S]*done < "\$\{APPROVED_SHAS_FILE\}"/, fetchStep],
-            ['packaged guard runs against bare repo', /--cwd "\$\{PR_GIT_DIR\}"[\s\S]*"\$\{SKILLS_ROOT\}\/node_modules\/\.bin\/neo-agent-skills-approval-freshness" "\$\{args\[@\]\}"/, evalStep],
+            ['live base tip null-OID fail-closed sentinel', /base_tip_sha="0000000000000000000000000000000000000000"/, fetchStep],
+            ['bare fetch of live base tip, PR head, and every eligible approved SHA', /check-ref-format "refs\/heads\/\$\{BASE_REF\}"[\s\S]*fetch --no-tags origin "refs\/heads\/\$\{BASE_REF\}"[\s\S]*rev-parse --verify "FETCH_HEAD\^\{commit\}"[\s\S]*fetch --no-tags origin "refs\/pull\/\$\{PR_NUMBER\}\/head"[\s\S]*while IFS= read -r sha[\s\S]*fetch --no-tags origin "\$\{sha\}"[\s\S]*done < "\$\{APPROVED_SHAS_FILE\}"[\s\S]*ls-remote --refs origin "refs\/heads\/\$\{BASE_REF\}"[\s\S]*echo "base_sha=\$\{base_tip_sha\}" >> "\$GITHUB_OUTPUT"/, fetchStep],
+            ['packaged guard receives live base tip from fetch step', /BASE_SHA: \$\{\{ steps\.fetch\.outputs\.base_sha \}\}[\s\S]*--cwd "\$\{PR_GIT_DIR\}"[\s\S]*"\$\{SKILLS_ROOT\}\/node_modules\/\.bin\/neo-agent-skills-approval-freshness" "\$\{args\[@\]\}"/, evalStep],
             ['Check Run publish with neutral/success', /conclusion = verdict\.outcome === 'stale' \? 'neutral' : 'success'[\s\S]*github\.rest\.checks\.create\([\s\S]*name\s*:\s*'Approval freshness'/, publishStep],
             ['HTTP 403 summary fallback', /status !== 403[\s\S]*resource not accessible by integration[\s\S]*core\.summary[\s\S]*\.write\(\)[\s\S]*core\.notice\(/, publishStep]
         ];
@@ -109,6 +115,7 @@ export function validateReusablePrApprovalFreshness(text) {
     if (/actions\/checkout@/.test(code)) failures.push('working-tree checkout present under pull_request_target');
     if (/\bnpm (?:ci|run|exec)\b|\bnpx\b|uses: \.\//.test(code)) failures.push('runs pull-request code');
     if (/listCommits|COMMITS_FILE|--commits-file/.test(code)) failures.push('fetches PR commits unnecessarily');
+    if (/pr\.base\?\.sha|pull_request\.base\.sha|steps\.pr\.outputs\.base_sha/.test(code)) failures.push('uses stale pull_request.base.sha instead of live base tip');
     if (/CHANGES_REQUESTED|DISMISSED|latestByReviewer/.test(code)) failures.push('duplicates review-state resolution in workflow');
     if (/github\.event\.pull_request|github\.head_ref|github\.sha/.test(rosterStep)) failures.push('roster read from PR');
     if (/context\.payload\.(?:pull_request|review)\.body/.test(code)) failures.push('reads untrusted body from event payload');
@@ -141,7 +148,11 @@ assert.deepEqual(validateReusablePrApprovalFreshness(source), [], 'canonical reu
     ['install allows lifecycle scripts', s => s.replace('--ignore-scripts ', ''), 'immutable guard install'],
     ['working-tree checkout added', s => s.replace('      - uses: actions/setup-node@v7\n', '      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n'), 'working-tree checkout present under pull_request_target'],
     ['non-bare git init', s => s.replace('git init --bare --quiet "${PR_GIT_DIR}"', 'git init --quiet "${PR_GIT_DIR}"'), 'bare git init in runner.temp'],
-    ['guard omits bare repo --cwd', s => s.replace('            --cwd "${PR_GIT_DIR}"\n', ''), 'packaged guard runs against bare repo'],
+    ['guard omits bare repo --cwd', s => s.replace('            --cwd "${PR_GIT_DIR}"\n', ''), 'packaged guard receives live base tip from fetch step'],
+    ['read step falls back to stale pr.base.sha', s => s.replace("baseRef = String(pr.base?.ref || '').trim(),", "baseRef = String(pr.base?.sha || '').trim(),"), 'uses stale pull_request.base.sha instead of live base tip'],
+    ['fetch step drops live refs/heads fetch', s => s.replace('fetch --no-tags origin "refs/heads/${BASE_REF}"', 'fetch --no-tags origin "${BASE_REF}"'), 'bare fetch of live base tip, PR head, and every eligible approved SHA'],
+    ['fetch step drops null-OID fail-closed sentinel', s => s.replace('base_tip_sha="0000000000000000000000000000000000000000"', 'base_tip_sha=""'), 'live base tip null-OID fail-closed sentinel'],
+    ['eval step reads stale pr base_sha output', s => s.replace('BASE_SHA: ${{ steps.fetch.outputs.base_sha }}', 'BASE_SHA: ${{ steps.pr.outputs.base_sha }}'), 'uses stale pull_request.base.sha instead of live base tip'],
     ['commits fetch reintroduced', s => s.replace('fs.writeFileSync(process.env.REVIEWS_FILE', 'await github.rest.pulls.listCommits({});\n            fs.writeFileSync(process.env.REVIEWS_FILE'), 'fetches PR commits unnecessarily'],
     ['workflow duplicates newest-approval state machine', s => s.replace('const reviews      = [],', 'const latestByReviewer = new Map();\n            const reviews      = [],'), 'duplicates review-state resolution in workflow'],
     ['version literal inserted', s => s.replace('SKILLS_VERSION: ${{ steps.version.outputs.version }}', "SKILLS_VERSION: '2.34.0'"), 'version literal present'],
@@ -185,7 +196,7 @@ try {
             github : {
                 rest: {
                     pulls: {
-                        get        : async () => ({data: {author_association: 'FIRST_TIME_CONTRIBUTOR', base: {sha: baseSha}, head: {sha: headSha}, merged: false, user: {login: 'outside-dev'}}}),
+                        get        : async () => ({data: {author_association: 'FIRST_TIME_CONTRIBUTOR', base: {ref: 'dev', sha: baseSha}, head: {sha: headSha}, merged: false, user: {login: 'outside-dev'}}}),
                         listCommits: async () => { throw new Error('listCommits must not be called') },
                         listReviews: async () => ({data: [
                             {author_association: 'MEMBER', commit_id: approvedSha1, id: 1, state: 'APPROVED', submitted_at: '2026-12-20T10:00:00Z', user: {login: 'neo-opus-vega'}},
@@ -206,7 +217,8 @@ try {
 
         assert.equal(outputs.merged, 'false');
         assert.equal(outputs.head_sha, headSha);
-        assert.equal(outputs.base_sha, baseSha);
+        assert.equal(outputs.base_ref, 'dev');
+        assert.equal(outputs.base_sha, undefined, 'read step must output live base_ref, never stale pr.base.sha');
         assert.equal(JSON.parse(readFileSync(reviewsFile, 'utf8')).truncated, false);
         assert.deepEqual(
             readFileSync(approvedShasFile, 'utf8').split('\n').filter(Boolean),
@@ -331,7 +343,109 @@ try {
         )
     }
 
-    console.log(`reusable-pr-approval-freshness: canonical contract + ${mutationCount} negative mutations + script arms passed`);
+    // 4. Execute extracted `Fetch bare pull-request history` shell block against a real bare origin remote
+    {
+        const fetchStep = stepSource(job, 'Fetch bare pull-request history'),
+              runScript = blockBody(fetchStep, 'run'),
+              workDir   = mkdtempSync(join(tmpdir(), 'freshness-wf-fetch-')),
+              originDir = join(workDir, 'origin.git'),
+              env       = {
+                  ...process.env,
+                  GIT_AUTHOR_EMAIL   : 't@t.t',
+                  GIT_AUTHOR_NAME    : 't',
+                  GIT_COMMITTER_EMAIL: 't@t.t',
+                  GIT_COMMITTER_NAME : 't'
+              },
+              g         = (args, input) => execFileSync('git', ['-C', originDir, ...args], {
+                  encoding: 'utf8',
+                  env,
+                  input,
+                  stdio   : [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe']
+              }).trim();
+        scratch.push(workDir);
+
+        execFileSync('git', ['init', '-q', '--bare', originDir], {stdio: 'ignore'});
+        const blob     = text => g(['hash-object', '-w', '--stdin'], `${text}\n`),
+              safe     = blob('safe'),
+              vuln     = blob('vulnerable'),
+              feat     = blob('feature'),
+              tSafe    = g(['mktree'], `100644 blob ${safe}\tf\n`),
+              tVuln    = g(['mktree'], `100644 blob ${vuln}\tf\n`),
+              tPr      = g(['mktree'], `100644 blob ${vuln}\tf\n100644 blob ${feat}\tg\n`),
+              c0       = g(['commit-tree', tSafe, '-m', 'base: f is safe']),
+              c1       = g(['commit-tree', tVuln, '-p', c0, '-m', 'base: vuln']),
+              baseTip  = g(['commit-tree', tSafe, '-p', c1, '-m', 'base: revert']),
+              approved = g(['commit-tree', tPr, '-p', c1, '-m', 'PR approved on C1']),
+              rewHead  = g(['commit-tree', tPr, '-p', c0, '-m', 'PR rewritten on C0']);
+
+        g(['update-ref', 'refs/heads/dev', baseTip]);
+        g(['update-ref', 'refs/pull/76/head', rewHead]);
+        g(['update-ref', 'refs/heads/approved-keep', approved]);
+
+        const runFetch = ({approvedShas, baseRef}) => {
+            const prGitDir   = join(workDir, `pr-git-${Math.random().toString(16).slice(2)}`),
+                  shasFile   = join(workDir, `shas-${Math.random().toString(16).slice(2)}.txt`),
+                  outputFile = join(workDir, `out-${Math.random().toString(16).slice(2)}.txt`);
+
+            writeFileSync(shasFile, approvedShas.map(s => `${s}\n`).join(''));
+            writeFileSync(outputFile, '');
+
+            const res = spawnSync('bash', ['-eo', 'pipefail', '-c', runScript], {
+                encoding: 'utf8',
+                env     : {
+                    ...process.env,
+                    APPROVED_SHAS_FILE: shasFile,
+                    BASE_REF          : baseRef,
+                    GITHUB_OUTPUT     : outputFile,
+                    GITHUB_TOKEN      : 'fixture-token',
+                    HEAD_SHA          : rewHead,
+                    PR_GIT_DIR        : prGitDir,
+                    PR_NUMBER         : '76',
+                    REPO_URL          : originDir,
+                    SERVER_URL        : 'https://github.com'
+                }
+            });
+
+            assert.equal(res.status, 0, `Fetch bare pull-request history exited ${res.status}: ${res.stderr}`);
+            const match = readFileSync(outputFile, 'utf8').match(/^base_sha=([0-9a-f]{40,64})$/m);
+            assert.ok(match, `expected base_sha output in GITHUB_OUTPUT, got: ${readFileSync(outputFile, 'utf8')}`);
+
+            return {baseSha: match[1], prGitDir}
+        };
+
+        // 4a. Live base tip resolved from refs/heads/dev -> catches backward fork point
+        const live = runFetch({approvedShas: [approved], baseRef: 'dev'});
+        assert.equal(live.baseSha, baseTip, 'bare fetch resolves --base to live refs/heads/dev tip');
+        const staleVerdict = judgeApprovalFreshness({
+            authorAssociation: 'NONE',
+            authorLogin      : 'outside-dev',
+            baseSha          : live.baseSha,
+            cwd              : live.prGitDir,
+            headSha          : rewHead,
+            reviews          : [{author_association: 'MEMBER', commit_id: approved, id: 1, state: 'APPROVED', submitted_at: '2026-01-01T00:00:00Z', user: {login: 'reviewer'}}]
+        });
+        assert.equal(staleVerdict.code, 'STALE_APPROVAL_CONTENT_CHANGED');
+        assert.ok(staleVerdict.detail.includes(c0.slice(0, 7)) && staleVerdict.detail.includes(c1.slice(0, 7)));
+
+        // 4b. Fetch failure (missing base ref) -> fails closed via null OID -> STALE_APPROVAL_UNVERIFIABLE_DELTA
+        const failed = runFetch({approvedShas: [approved], baseRef: 'deleted-branch'});
+        assert.equal(failed.baseSha, '0'.repeat(40), 'failed live-tip fetch outputs null-OID sentinel');
+        const unvVerdict = judgeApprovalFreshness({
+            authorAssociation: 'NONE',
+            authorLogin      : 'outside-dev',
+            baseSha          : failed.baseSha,
+            cwd              : failed.prGitDir,
+            headSha          : rewHead,
+            reviews          : [{author_association: 'MEMBER', commit_id: approved, id: 1, state: 'APPROVED', submitted_at: '2026-01-01T00:00:00Z', user: {login: 'reviewer'}}]
+        });
+        assert.equal(unvVerdict.code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'failed live-tip fetch fails closed as unverifiable');
+
+        // 4c. Empty APPROVED_SHAS_FILE resolves live base tip via ls-remote
+        const empty = runFetch({approvedShas: [], baseRef: 'dev'});
+        assert.equal(empty.baseSha, baseTip, 'empty approved-SHAs path still resolves live refs/heads/dev tip via ls-remote')
+    }
+
+    console.log(`reusable-pr-approval-freshness: canonical contract + ${mutationCount} negative mutations + script & bare-fetch arms passed`);
 } finally {
     scratch.forEach(dir => rmSync(dir, {force: true, recursive: true}))
 }

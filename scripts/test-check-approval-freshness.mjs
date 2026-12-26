@@ -780,6 +780,189 @@ try {
             reviews          : [review('APPROVED', approvedSha)]
         }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'bare repo catches smuggled merge edit without any working tree');
 
+        // ── Adversarial Case 4: backward / diverged fork point (same tree, older base) ──────────
+        {
+            const forkRepo = tempDir('approval-fork-point-'),
+                  env      = {
+                      ...process.env,
+                      GIT_AUTHOR_EMAIL   : 't@t.t',
+                      GIT_AUTHOR_NAME    : 't',
+                      GIT_COMMITTER_EMAIL: 't@t.t',
+                      GIT_COMMITTER_NAME : 't'
+                  },
+                  g        = (args, input) => execFileSync('git', ['-C', forkRepo, ...args], {
+                      encoding: 'utf8',
+                      env,
+                      input,
+                      stdio   : [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe']
+                  }).trim();
+
+            g(['init', '-q', '--bare']);
+
+            const blob     = text => g(['hash-object', '-w', '--stdin'], `${text}\n`),
+                  safe     = blob('safe'),
+                  vuln     = blob('vulnerable'),
+                  feat     = blob('feature'),
+                  tSafe    = g(['mktree'], `100644 blob ${safe}\tf\n`),
+                  tVuln    = g(['mktree'], `100644 blob ${vuln}\tf\n`),
+                  tPr      = g(['mktree'], `100644 blob ${vuln}\tf\n100644 blob ${feat}\tg\n`),
+                  tRebased = g(['mktree'], `100644 blob ${safe}\tf\n100644 blob ${feat}\tg\n`),
+                  c0       = g(['commit-tree', tSafe, '-m', 'base: f is safe']),
+                  c1       = g(['commit-tree', tVuln, '-p', c0, '-m', 'base: a change to f']),
+                  baseTip  = g(['commit-tree', tSafe, '-p', c1, '-m', 'base: the change is reverted (base tip)']),
+                  approved = g(['commit-tree', tPr, '-p', c1, '-m', 'PR: add g, forked while the change was on the base']),
+                  rewrittenHead = g(['commit-tree', tPr, '-p', c0, '-m', 'PR rewritten: the same tree, forked before the change']),
+                  amendedSameFork = g(['commit-tree', tPr, '-p', c1, '-m', 'PR amended: same tree on same fork point']),
+                  rebasedForward  = g(['commit-tree', tRebased, '-p', baseTip, '-m', 'PR rebased forward onto base tip']);
+
+            // Confirm the fixture exhibits the exact silent revert-restoration merge hazard
+            const approvedMergeTree = g(['merge-tree', '--write-tree', baseTip, approved]),
+                  headMergeTree     = g(['merge-tree', '--write-tree', baseTip, rewrittenHead]);
+            assert.equal(g(['show', `${approvedMergeTree}:f`]), 'safe', 'merging approved commit preserves reverted safe f');
+            assert.equal(g(['show', `${headMergeTree}:f`]), 'vulnerable', 'merging backward-forked head silently restores vulnerable f');
+
+            // Outside author (NONE) and team author (MEMBER) MUST both fail closed as STALE_APPROVAL_CONTENT_CHANGED
+            for (const [label, authorAssociation, authorLogin] of [
+                ['outside author', 'NONE', 'outside-dev'],
+                ['team author', 'MEMBER', 'neo-gemini-maryam']
+            ]) {
+                const verdict = judgeApprovalFreshness({
+                    authorAssociation,
+                    authorLogin,
+                    baseSha: baseTip,
+                    cwd    : forkRepo,
+                    headSha: rewrittenHead,
+                    reviews: [review('APPROVED', approved, {login: 'reviewer'})]
+                });
+
+                assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', `backward fork point MUST be stale for ${label}`);
+                assert.equal(verdict.outcome, 'stale');
+                assert.equal(verdict.conclusion, 'neutral');
+                assert.ok(verdict.detail.includes(c0.slice(0, 7)), `${label}: detail names head fork point ${c0.slice(0, 7)}`);
+                assert.ok(verdict.detail.includes(c1.slice(0, 7)), `${label}: detail names approved fork point ${c1.slice(0, 7)}`);
+                arms++
+            }
+
+            // CLI strict mode reproduces non-zero exit and surfaces both fork points on stderr
+            const cliReviewsFile = join(forkRepo, 'reviews.json');
+            writeFileSync(cliReviewsFile, JSON.stringify([review('APPROVED', approved, {login: 'reviewer'})]));
+            const cliErr = [];
+            const cliStatus = await run([
+                '--cwd', forkRepo, '--head', rewrittenHead, '--base', baseTip,
+                '--author-association', 'NONE', '--reviews-file', cliReviewsFile
+            ], {error: line => cliErr.push(line), out: () => {}});
+            assert.equal(cliStatus, 1, 'CLI strict mode exits 1 on backward fork point');
+            assert.ok(cliErr.join('\n').includes('STALE_APPROVAL_CONTENT_CHANGED'));
+            assert.ok(cliErr.join('\n').includes(c0.slice(0, 7)) && cliErr.join('\n').includes(c1.slice(0, 7)),
+                'CLI stderr surfaces both fork points');
+
+            // Controls: exact match stays APPROVED_CURRENT; same-fork amend and forward rebase stay mechanical
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'NONE',
+                authorLogin      : 'outside-dev',
+                baseSha          : baseTip,
+                cwd              : forkRepo,
+                headSha          : approved,
+                reviews          : [review('APPROVED', approved, {login: 'reviewer'})]
+            }).code, 'APPROVED_CURRENT', 'exact head match remains APPROVED_CURRENT');
+
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'NONE',
+                authorLogin      : 'outside-dev',
+                baseSha          : baseTip,
+                cwd              : forkRepo,
+                headSha          : amendedSameFork,
+                reviews          : [review('APPROVED', approved, {login: 'reviewer'})]
+            }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'same-fork-point amend stays mechanical');
+
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'NONE',
+                authorLogin      : 'outside-dev',
+                baseSha          : baseTip,
+                cwd              : forkRepo,
+                headSha          : rebasedForward,
+                reviews          : [review('APPROVED', approved, {login: 'reviewer'})]
+            }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'forward rebase onto live base tip stays mechanical');
+
+            // Diverged fork points on a merged base branch MUST also fail closed as STALE_APPROVAL_CONTENT_CHANGED
+            const sideA     = g(['commit-tree', tVuln, '-p', c0, '-m', 'base side A']),
+                  sideB     = g(['commit-tree', tSafe, '-p', c0, '-m', 'base side B']),
+                  baseMerge = g(['commit-tree', tSafe, '-p', sideA, '-p', sideB, '-m', 'base merge']),
+                  appSideA  = g(['commit-tree', tPr, '-p', sideA, '-m', 'PR on side A']),
+                  headSideB = g(['commit-tree', tPr, '-p', sideB, '-m', 'PR rewritten onto side B']),
+                  divVerdict = judgeApprovalFreshness({
+                      authorAssociation: 'MEMBER',
+                      authorLogin      : 'neo-gemini-maryam',
+                      baseSha          : baseMerge,
+                      cwd              : forkRepo,
+                      headSha          : headSideB,
+                      reviews          : [review('APPROVED', appSideA, {login: 'reviewer'})]
+                  });
+            assert.equal(divVerdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'diverged fork points MUST be stale');
+            assert.ok(divVerdict.detail.includes(sideA.slice(0, 7)) && divVerdict.detail.includes(sideB.slice(0, 7)),
+                'diverged fork-point detail names both fork points');
+
+            // Undecidable fork-point ancestry arms MUST fail closed as STALE_APPROVAL_UNVERIFIABLE_DELTA
+            const orphanApproved = g(['commit-tree', tPr, '-m', 'orphan approved commit']);
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : baseTip,
+                cwd              : forkRepo,
+                headSha          : rebasedForward,
+                reviews          : [review('APPROVED', orphanApproved, {login: 'reviewer'})]
+            }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'orphan approved commit with no merge-base against base fails closed as unverifiable');
+
+            // Unfetchable live base sentinel (null OID) fails closed as unverifiable on moved head, passes on exact match
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : '0'.repeat(40),
+                cwd              : forkRepo,
+                headSha          : rebasedForward,
+                reviews          : [review('APPROVED', approved, {login: 'reviewer'})]
+            }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'null-OID base sentinel fails closed as unverifiable on moved head');
+
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : '0'.repeat(40),
+                cwd              : forkRepo,
+                headSha          : approved,
+                reviews          : [review('APPROVED', approved, {login: 'reviewer'})]
+            }).code, 'APPROVED_CURRENT', 'null-OID base sentinel still admits exact head match');
+
+            // Missing intermediate commit object makes ancestry undecidable -> STALE_APPROVAL_UNVERIFIABLE_DELTA
+            const corruptRepo = tempDir('approval-corrupt-ancestry-'),
+                  cg          = (args, input) => execFileSync('git', ['-C', corruptRepo, ...args], {
+                      encoding: 'utf8',
+                      env,
+                      input,
+                      stdio   : [input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe']
+                  }).trim();
+            cg(['init', '-q', '--bare']);
+            const cb       = cg(['hash-object', '-w', '--stdin'], 'a\n'),
+                  ct       = cg(['mktree'], `100644 blob ${cb}\tf\n`),
+                  cc0      = cg(['commit-tree', ct, '-m', 'c0']),
+                  cx1      = cg(['commit-tree', ct, '-p', cc0, '-m', 'x1']),
+                  cy1      = cg(['commit-tree', ct, '-p', cc0, '-m', 'y1']),
+                  cBase    = cg(['commit-tree', ct, '-p', cx1, '-p', cy1, '-m', 'base']),
+                  cApp     = cg(['commit-tree', ct, '-p', cx1, '-m', 'approved']),
+                  cHead    = cg(['commit-tree', ct, '-p', cy1, '-m', 'head']);
+            rmSync(join(corruptRepo, 'objects', cc0.slice(0, 2), cc0.slice(2)), {force: true});
+
+            assert.equal(judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : cBase,
+                cwd              : corruptRepo,
+                headSha          : cHead,
+                reviews          : [review('APPROVED', cApp, {login: 'reviewer'})]
+            }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'missing intermediate commit object fails closed as unverifiable');
+
+            arms += 9
+        }
+
         // CLI checks: strict vs --advisory, --summary-file, --roster, exit code 2, symlink entrypoint
         const ioDir       = tempDir('approval-cli-'),
               reviewsFile = join(ioDir, 'reviews.json'),

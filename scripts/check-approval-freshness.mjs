@@ -8,10 +8,12 @@
  * active eligible approval covers the current PR head:
  *
  * - **Exact head match (`APPROVED_CURRENT`):** any active eligible approval matches `--head` directly.
- * - **Mechanical base update (`APPROVED_MECHANICAL_BASE_UPDATE`):** `git merge-tree --write-tree` of
- *   `merge-base(base, head)` and the approved commit produces a tree whose `git diff --name-only` against
- *   `--head` is empty (covering rebase, base merge, squash, binary files, and merge-commit edits regardless
- *   of who pushed). Declared `--generated-paths` exemptions apply to team authors only.
+ * - **Mechanical base update (`APPROVED_MECHANICAL_BASE_UPDATE`):** `merge-base(base, approved)` is an
+ *   ancestor of, or equal to, `merge-base(base, head)` (`git merge-base --is-ancestor`), and
+ *   `git merge-tree --write-tree` of `merge-base(base, head)` and the approved commit produces a tree whose
+ *   `git diff --name-only` against `--head` is empty (covering rebase, base merge, squash, binary files,
+ *   and merge-commit edits regardless of who pushed). Declared `--generated-paths` exemptions apply to team
+ *   authors only.
  * - **Stale approval (`STALE_APPROVAL_*`):** no active eligible approval matches `--head` or merges cleanly
  *   to it; any unreviewed code/docs/binary edit, moved line, merge conflict, outsider lockfile edit, or
  *   unreachable commit fails closed as stale.
@@ -381,12 +383,16 @@ function commitExists(sha, cwd) {
 }
 
 /**
- * @summary Checks whether `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
- * Zero differing files means mechanical equivalence (rebase, base merge, squash, binary equality, and
- * clean merges). Any differing or conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
+ * @summary Checks that `headSha` forks at or after `approvedSha`'s fork point on `baseSha`, then verifies
+ * `headSha` matches Git's 3-way merge of `baseHead` and `approvedSha`.
+ * Moving the fork point backward (or diverging across base history) fails closed as `content-changed`; an
+ * undecidable merge-base or ancestry error fails closed as `unverifiable`. Zero differing files means
+ * mechanical equivalence (rebase, base merge, squash, binary equality, and clean merges). Any differing or
+ * conflicted file must match `allowedGeneratedPaths` (empty for outsiders).
  * @param {Object} params
  * @param {String} params.approvedSha
  * @param {String} params.baseHead Merge-base of PR base and PR head.
+ * @param {String} params.baseSha Pull-request base commit SHA (live base branch tip).
  * @param {String} params.cwd Git checkout or bare repository path.
  * @param {String[]} params.allowedGeneratedPaths POSIX globs exempt from drift (empty for non-team authors).
  * @param {String[]} params.declaredGeneratedPaths Caller-configured generated-path globs for diagnostics.
@@ -394,10 +400,38 @@ function commitExists(sha, cwd) {
  * @param {String} params.headSha
  * @returns {{status: 'mechanical'|'content-changed'|'unverifiable', detail: String}}
  */
-function verifyMechanicalUpdate({allowedGeneratedPaths, approvedSha, authorIsTeam, baseHead, cwd, declaredGeneratedPaths, headSha}) {
+function verifyMechanicalUpdate({allowedGeneratedPaths, approvedSha, authorIsTeam, baseHead, baseSha, cwd, declaredGeneratedPaths, headSha}) {
     if (!commitExists(approvedSha, cwd)) {
         return {
             detail: `Cannot verify delta from ${shortSha(approvedSha)} to ${shortSha(headSha)}: approved commit is unreachable in local git history.`,
+            status: 'unverifiable'
+        }
+    }
+
+    const baseApprovedRes = runGit(['merge-base', baseSha, approvedSha], cwd),
+          baseApproved    = baseApprovedRes.ok && FULL_SHA_RE.test(baseApprovedRes.stdout.trim())
+              ? baseApprovedRes.stdout.trim().toLowerCase()
+              : null;
+
+    if (!baseApproved) {
+        return {
+            detail: `Could not compute merge-base for approved commit ${shortSha(approvedSha)} against ${shortSha(baseSha)}${baseApprovedRes.stderr ? `: ${baseApprovedRes.stderr}` : ''}.`,
+            status: 'unverifiable'
+        }
+    }
+
+    const ancestorRes = runGit(['merge-base', '--is-ancestor', baseApproved, baseHead], cwd);
+
+    if (ancestorRes.status === 1) {
+        return {
+            detail: `Head ${shortSha(headSha)} forks from ${shortSha(baseHead)}, which does not contain approved commit ${shortSha(approvedSha)}'s fork point ${shortSha(baseApproved)}.`,
+            status: 'content-changed'
+        }
+    }
+
+    if (!ancestorRes.ok) {
+        return {
+            detail: `Could not verify fork-point ancestry between ${shortSha(baseApproved)} and ${shortSha(baseHead)}${ancestorRes.stderr ? `: ${ancestorRes.stderr}` : ''}.`,
             status: 'unverifiable'
         }
     }
@@ -616,6 +650,7 @@ export function judgeApprovalFreshness({
                 approvedSha           : approval.commitId,
                 authorIsTeam,
                 baseHead,
+                baseSha               : base,
                 cwd,
                 declaredGeneratedPaths: patterns,
                 headSha               : head
@@ -821,6 +856,7 @@ export async function run(argv = process.argv.slice(2), {cwd = process.cwd(), er
         out(`✅ ${verdict.code}: ${verdict.statusDescription}`)
     } else if (verdict.outcome === 'stale') {
         error(`⚠️ ${verdict.code}: ${verdict.statusDescription}`);
+        error(`   ${verdict.detail}`);
         error(`   ${WITHDRAWAL_REMINDER}.`)
     } else {
         error(`❌ ${verdict.code}: ${verdict.statusDescription}`)
