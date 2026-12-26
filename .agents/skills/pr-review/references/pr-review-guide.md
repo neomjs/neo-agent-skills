@@ -115,9 +115,7 @@ The PR cannot be approved if the implemented contract and the ticket's Contract 
 
 ## 6. Review Template Selection
 
-Before drafting, classify the round. Round 1 is the comprehensive review and carries the full structure. Round 2 is a disposition over what Round 1 already said.
-
-Template fidelity is mandatory in both cycle shapes: copy selected-template headings, icons, order, and null-state wording; compact follow-up means delta content, not lower quality.
+Classify the round first: Round 1 carries full structure; Round 2 dispositions Round 1. Keep selected-template headings, icons, order, and null-state wording intact.
 
 > **Symmetry Note:** authors are mandated to reject structurally non-adherent reviews (`pull-request-workflow.md §6.4`) — substantive content without template structure is not merge-eligible.
 
@@ -129,9 +127,7 @@ Use `.agents/skills/pr-review/assets/pr-review-template.md` on Cycle 1, fresh-se
 
 Ordinary Round 2 uses `.agents/skills/pr-review/assets/pr-review-round-2-template.md`: a verbatim table over the Round-1 required actions (`ADDRESSED` / `DEFENDED` / `STILL_OPEN`), plus `### 📊 Final Evaluation Metrics` on `Approved` / `Approve+Follow-Up` (§3.3).
 
-It carries no fresh premise snapshot, no new Depth Floor, and no audit reruns — a round that hunts new findings is not terminal. **Fresh findings at Round 2 are accepted risk**, traded against an unbounded loop.
-
-Round 2 consumes the PR body, the exact delta, and the Round-1 action packet. Not the comment thread.
+No fresh premise snapshot, Depth Floor, or audit reruns — **fresh findings at Round 2 are accepted risk**. Consume only the PR body, exact delta, and Round-1 action packet (not the comment thread).
 
 Two cases keep full structure, and only two: a validated **Drop+Supersede**, and a guarded **repair-minted re-entry** whose four-field receipt was accepted. Both use `pr-review-followup-template.md`.
 
@@ -151,7 +147,7 @@ Structural compliance ≠ rigor. This floor is for **concept-bearing** changes; 
 
 ### 7.1 Minimum-One-Challenge for Peer Reviews
 
-Name at least one: a **weakness** (even non-blocking), an **unverified assumption**, an uncovered **edge case**, or a **follow-up concern**. If none exists, document the search — *"I actively looked for [thing 1], [thing 2], [thing 3] and found no concerns."* The documentation is the reviewer proving they looked; a peer-review with neither fails the Depth Floor regardless of structural compliance. Settle architectural disputes with an isolation test — the author strips the pattern and reruns — not debate. Self-reviews meet the floor through §1's known gaps; Discussion reviews inherit it (`ideation-sandbox-workflow.md §4`).
+Name at least one: a **weakness** (even non-blocking), an **unverified assumption**, an uncovered **edge case**, or a **follow-up concern**. If none exists, document the search (*"I actively looked for [1], [2], [3] and found no concerns."*) — a peer-review with neither fails the Depth Floor. Settle architectural disputes with an isolation test — the author strips the pattern and reruns — not debate. Self-reviews meet the floor through §1's known gaps; Discussion reviews inherit it (`ideation-sandbox-workflow.md §4`).
 
 ### 7.2 Cross-Model Asymmetry Context
 
@@ -238,7 +234,7 @@ The RC2 `COMMENTED` closure packet is retired; the managed path refuses it.
 
 **D+S completeness:** source-coordinate falsifiers; salvage map; disposition-shaped successor landing pad; successor citation to the map. `Disposition`: `implementation-off` (refile implementation) | `ticket-prescription-off` (amend ticket) | `ticket-premise-dead` (close ticket). One validated terminal D+S may exceed the ordinary budget.
 
-This is architectural judgment after defects are identified; it is not another defect audit.
+Architectural judgment after defect audit, not another audit.
 
 ### 9.0 Cycle-1 Premise Pre-Flight (Decisiveness-Before-Iteration)
 
@@ -252,8 +248,7 @@ After `[REJECTED_WITH_RATIONALE]` (`review-response-protocol.md §4`), re-escala
 
 ### 9.2 Withdrawing an approval
 
-A "do not merge" comment does not retract an approval: use `CHANGES_REQUESTED` if a round is
-justified, else a hold token ([`merge-hold-tokens.md`](./merge-hold-tokens.md)).
+A "do not merge" comment never retracts an approval: submit `CHANGES_REQUESTED` if a round is justified, else open a comment line with `[MERGE_HOLD]` or `[RE_REVIEW_HOLD]` ([`merge-hold-tokens.md`](./merge-hold-tokens.md)).
 
 ## 10. Hand-off (warm-cache review cycles)
 

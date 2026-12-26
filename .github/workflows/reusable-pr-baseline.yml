@@ -419,6 +419,114 @@ jobs:
           --body-file "${BODY_FILE}"
           --rendered-paths "${RENDERED_SURFACE_PATHS}"
 
+      # Live pull-request reviews are fetched in JavaScript and written to workflow-owned files under
+      # runner.temp so untrusted review text never enters a shell. Paginated with a bounded cap; exceeding
+      # it sets `truncated: true` so the freshness guard fails closed. Every unique eligible (`OWNER`,
+      # `MEMBER`, `COLLABORATOR`) approved commit SHA is written separately for read-only git fetching.
+      - name: Read live pull-request reviews
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v9
+        env:
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
+          REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
+        with:
+          script: |
+            const fs            = require('node:fs'),
+                  {owner, repo} = context.repo,
+                  pull_number   = context.payload.pull_request.number,
+                  teamAssocs    = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']),
+                  fullShaRe     = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i,
+                  maxPages      = 20;
+
+            const reviews      = [],
+                  approvedShas = new Set();
+            let truncated = false;
+
+            for (let page = 1; page <= maxPages + 1; page++) {
+                const {data} = await github.rest.pulls.listReviews({owner, repo, pull_number, per_page: 100, page});
+
+                if (page > maxPages) {
+                    if (data.length > 0) truncated = true;
+                    break
+                }
+
+                for (const review of data) {
+                    const assoc = String(review.author_association ?? '').trim().toUpperCase(),
+                          state = String(review.state ?? '').trim().toUpperCase(),
+                          sha   = typeof review.commit_id === 'string' ? review.commit_id.trim().toLowerCase() : '';
+
+                    reviews.push({
+                        author_association: review.author_association ?? '',
+                        commit_id         : review.commit_id ?? null,
+                        id                : review.id,
+                        state             : review.state,
+                        submitted_at      : review.submitted_at ?? '',
+                        user              : {login: review.user?.login ?? 'ghost'}
+                    });
+
+                    if (state === 'APPROVED' && teamAssocs.has(assoc) && fullShaRe.test(sha)) {
+                        approvedShas.add(sha)
+                    }
+                }
+
+                if (data.length < 100) break
+            }
+
+            fs.writeFileSync(process.env.REVIEWS_FILE, JSON.stringify({reviews, truncated}));
+            fs.writeFileSync(process.env.APPROVED_SHAS_FILE, [...approvedShas].map(sha => `${sha}\n`).join(''))
+
+      # Advisory Layer 1 freshness visibility inside `PR baseline`: keeps `PR baseline` green on a stale
+      # approval (avoiding a circular deadlock where a reviewer cannot re-review a red baseline) while
+      # surfacing a workflow warning and step summary with withdrawal guidance. Truncated or malformed
+      # review observations still fail closed (exit 2).
+      - name: Approval freshness
+        if: ${{ !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        env:
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
+          ROSTER: ${{ inputs.team_roster_repository != '' && format('{0}/team-roster/{1}', runner.temp, inputs.team_roster_path) || '' }}
+          SKILLS_ROOT: ${{ runner.temp }}/neo-agent-skills-guards
+          SUMMARY_FILE: ${{ runner.temp }}/approval-freshness-summary.md
+        run: |
+          if [ -s "${APPROVED_SHAS_FILE}" ]; then
+            while IFS= read -r sha || [ -n "${sha}" ]; do
+              if [[ "${sha}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && [ "${sha}" != "${HEAD_SHA}" ]; then
+                if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+                  git fetch --no-tags origin "${sha}" || true
+                fi
+              fi
+            done < "${APPROVED_SHAS_FILE}"
+          fi
+
+          args=(
+            --head "${HEAD_SHA}"
+            --base "${BASE_SHA}"
+            --reviews-file "${REVIEWS_FILE}"
+            --author-login "${AUTHOR_LOGIN}"
+            --author-association "${AUTHOR_ASSOCIATION}"
+            --advisory
+            --json
+            --summary-file "${SUMMARY_FILE}"
+          )
+          [ -n "${ROSTER}" ] && args+=(--roster "${ROSTER}")
+
+          verdict="$("${SKILLS_ROOT}/node_modules/.bin/neo-agent-skills-approval-freshness" "${args[@]}")"
+          echo "${verdict}"
+
+          outcome="$(jq -r '.outcome // ""' <<< "${verdict}")"
+          if [ "${outcome}" = "stale" ]; then
+            desc="$(jq -r '(.statusDescription // "Approval is stale for the current head.") | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A")' <<< "${verdict}")"
+            echo "::warning title=Approval freshness::${desc}"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "${SUMMARY_FILE}" ]; then
+              cat "${SUMMARY_FILE}" >> "${GITHUB_STEP_SUMMARY}"
+            fi
+          fi
+
   skills-materialized:
     name: Skills materialized
     if: ${{ github.event.pull_request.merged != true }}
