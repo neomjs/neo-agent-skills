@@ -28,10 +28,11 @@ when the condition is satisfied. Do not rely on prose inside an approval to stop
    all required checks green and none red. Stop for any change request,
    outstanding reviewer or open ticket blocker. Absent checks require a
    verified no-CI policy.
-3. Read the current body and comments including edits. Respect anyone’s
-   `[MERGE_HOLD]`, even the author’s. A body hold must be gone. A comment
-   hold needs release naming it from its issuer or @tobiu. Honor remaining
-   [validator blocks](../../pr-review/references/merge-hold-tokens.md).
+3. Read the complete current body, comments and reviews, including edits.
+   Stop on incomplete coverage or any [hold token](../../pr-review/references/merge-hold-tokens.md),
+   even before the writer’s first approval. Only the writer or @tobiu may
+   remove the token from that same item. No later review or comment releases it.
+   Current text alone cannot verify who edited it. Recheck all other stops and blockers.
 4. Stop on uncertainty. Recheck base and head immediately before execution.
    Bind the merge to the approved SHA. Where managed approval executes the
    merge, inspect its receipt. Otherwise use only an already permitted path.

@@ -1,23 +1,16 @@
-<!-- trigger: you approved a PR and now want to stop or suspend its merge -> read this before commenting -->
+<!-- trigger: you need to stop a merge or withdraw approval -> read this before posting -->
 
-# Withdrawing an approval
+# Stopping a merge
 
-An approval stays `APPROVED` on GitHub until you submit a newer review. **A "do not merge" comment does not retract it**: the PR stays merge-ready.
+If evidence is pending, comment instead of approving. If you have Required Actions and an unspent family round, submit `CHANGES_REQUESTED` (guide §6.3). That spends the round. A stop does not.
 
-**Withdraw with a review** when you have Required Actions and an unspent family round: submit `CHANGES_REQUESTED`. It replaces your approval in `reviewDecision`, spends your family's round (guide §6.3), and clears via Round 2.
+To stop a merge, put one token at the start of its own paragraph, outside code. Anyone can do this, including the author and a reviewer who has yet to approve.
 
-**Hold token when no round is justified** (round spent, or head moved before re-read): open a comment line with one token (`` ## `[MERGE_HOLD]` `` also matches):
-
-| Token | Means |
+| Token | Meaning |
 |---|---|
-| `[MERGE_HOLD]` | Do not merge at this head. A prior approval is not a current authorization. |
-| `[RE_REVIEW_HOLD]` | The approval stands but the head moved; re-review before merging. |
+| `[MERGE_HOLD]` | Wait even if already approved. |
+| `[RE_REVIEW_HOLD]` | The head moved and needs another review. |
 
-A mechanical base update of a maintainer's PR needs neither (pull-request `ci-green-review-routing.md` §4); on an outside contributor's PR, any author push after approval does.
+The author’s [base-update rule](../../pull-request/references/ci-green-review-routing.md#4-re-review-requests) still applies.
 
-`validateMergeReady` reads them and blocks readiness, naming you as holder:
-
-- **Only a NEWER submitted review from you clears your hold.** Follow-up comments do not; a hold is not a round, so clearing uses the full template.
-- **No other peer can clear it in the validator.** For execution also apply `pull-request-workflow.md` §6.1.2. A validator pass alone cannot release a stop.
-
-Matching is structural: the token must open a line (mid-sentence mentions or unknown tokens do not hold).
+Use [the merge handoff](../../pull-request/references/merge-handoff.md) to release a stop. The older `validateMergeReady` check can miss holds before an approval or clear its own blocker on a newer review. Its pass cannot release a token still present. Its remaining blockers still count.

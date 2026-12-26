@@ -626,13 +626,19 @@ describe('packed artifact consumer flow', () => {
             const read     = path => readFileSync(join(consumer, surface, path), 'utf8'),
                   guide    = read('pr-review/references/pr-review-guide.md'),
                   workflow = read('pull-request/references/pull-request-workflow.md'),
-                  handoff  = read('pull-request/references/merge-handoff.md');
+                  handoff  = read('pull-request/references/merge-handoff.md'),
+                  holds    = read('pr-review/references/merge-hold-tokens.md');
 
             assert.ok(guide.includes('../../pull-request/references/merge-handoff.md'));
             assert.ok(workflow.includes('./merge-handoff.md'));
             assert.equal(handoff, readFileSync(join(root, '.agents/skills/pull-request/references/merge-handoff.md'), 'utf8'));
             assert.match(handoff, /cross-family approval on this SHA/);
             assert.match(handoff, /Never merge your own PR/);
+            assert.match(handoff, /body, comments and reviews/);
+            assert.match(handoff, /remove the token from that same item/);
+            assert.match(handoff, /No later review or comment releases it/);
+            assert.ok(holds.includes('../../pull-request/references/merge-handoff.md'));
+            assert.doesNotMatch(holds, /newer submitted review from you clears your hold/i);
             assert.match(workflow, /^### 6\.1\.2 After approval$/m);
             assert.doesNotMatch(workflow, /handoff ends at `APPROVED`/);
 
