@@ -483,7 +483,11 @@ describe('plain COMMENT reviews', () => {
     expectReview('a fenced example packet', `${note}\n\`\`\`\n### Required Actions\n- [ ] example\n\`\`\``, {state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY');
     expectReview('a quoted carried action', `${note}\n### Required Actions\n> - [ ] carried from round one`, {state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY');
     expectReview('unchecked options outside the section', `${note}\n### Verdict\n- [ ] **APPROVED**`, {state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY');
-    expectReview('a checked box is no demand', `${note}\n### Required Actions\n- [x] done`, {state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY')
+    expectReview('a checked box is no demand', `${note}\n### Required Actions\n- [x] done`, {state: 'COMMENTED'}, 'COMMENT_SUPPLEMENTARY');
+    it('COMMENT_ACTION_PACKET remedy surfaces hold tokens for withdrawing a prior approval', () => {
+        assert.ok(REMEDIES.COMMENT_ACTION_PACKET.includes('[MERGE_HOLD]') && REMEDIES.COMMENT_ACTION_PACKET.includes('[RE_REVIEW_HOLD]'),
+            'COMMENT_ACTION_PACKET remedy surfaces hold tokens for withdrawing a prior approval')
+    })
 });
 
 describe('Drop+Supersede contract', () => {

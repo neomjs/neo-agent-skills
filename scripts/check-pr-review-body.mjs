@@ -156,7 +156,7 @@ export const REMEDIES = Object.freeze({
     BUDGET_COHORT_UNKNOWN       : 'The pull request has no valid creation time, so its review-budget cohort is unknown.',
     BUDGET_OVERRIDE_UNMANAGED   : '`[review-budget-override]` is valid only on a review the managed path submitted.',
     BUDGET_PROVENANCE_MISSING   : 'A Request Changes after the review-budget activation goes through `manage_pr_review`, or discloses the bypass on a `[review-budget-bypass] reason: …` line.',
-    COMMENT_ACTION_PACKET       : 'A COMMENT dispositions existing actions and raises no new ones. A first demand round is a Request Changes.',
+    COMMENT_ACTION_PACKET       : 'A COMMENT dispositions existing actions and raises no new ones. A first demand round is a Request Changes; to withdraw a prior approval without opening a round, open a PR comment line with `[MERGE_HOLD]` or `[RE_REVIEW_HOLD]`.',
     COMMENTED_CLOSURE_STATE     : 'A COMMENTED CLOSURE is submitted as a COMMENT; it cannot be another Request Changes.',
     DROP_SUPERSEDE_INCOMPLETE   : 'A Drop+Supersede carries its Status and Decision lines, a disposition and every contract field of pr-review §9, on the full or follow-up template.',
     DROP_SUPERSEDE_STATE        : 'A terminal Drop+Supersede is submitted as a Request Changes.',

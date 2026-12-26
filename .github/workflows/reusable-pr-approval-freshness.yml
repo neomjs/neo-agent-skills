@@ -1,0 +1,328 @@
+# Self-clearing PR Check Run for pull-request approval freshness, for repositories consuming neo-agent-skills.
+#
+# Publishes a Check Run named `Approval freshness` on the live PR head commit:
+# - `conclusion: 'success'` when no eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) active approval exists,
+#   any active eligible approval matches the current head, or the head matches `git merge-tree --write-tree`
+#   of `merge-base(base, head)` and an active eligible approved commit.
+# - `conclusion: 'neutral'` when no active eligible approval covers the current head (never deadlocking merge
+#   controls or blocking re-review on red CI, while visibly flagging both SHAs, the approver, and the
+#   `[MERGE_HOLD]` / `[RE_REVIEW_HOLD]` withdrawal reminder).
+#
+# Calling this workflow on both `pull_request_target` (or `pull_request`) and `pull_request_review` makes
+# the Check Run self-clearing: pushing an invalidating commit marks the new head `neutral`, and submitting
+# a fresh review on that head replaces the Check Run with `success` without any additional push.
+#
+# SAFE UNDER `pull_request_target`: this workflow NEVER checks out a working tree (`actions/checkout` is
+# absent by contract) and executes zero pull-request code. It reads git history solely inside an isolated
+# bare repository under `runner.temp` and installs the pinned `neo-agent-skills@vX.Y.Z` guard in `runner.temp`.
+#
+# REQUIRED CALLER TRIGGER:
+#
+#   on:
+#     pull_request_target:
+#       types: [opened, synchronize, reopened, ready_for_review]
+#     pull_request_review:
+#       types: [submitted, dismissed]
+#   permissions:
+#     contents: read
+#     pull-requests: read
+#     checks: write
+#   jobs:
+#     approval-freshness:
+#       uses: neomjs/neo-agent-skills/.github/workflows/reusable-pr-approval-freshness.yml@vX.Y.Z
+
+name: Reusable PR Approval Freshness
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      node_version:
+        description: Node.js version that runs the guard.
+        required: false
+        type: string
+        default: '24'
+      team_roster_repository:
+        description: >-
+          Repository holding the caller team's roster module, exporting registryAgentLogins() and
+          rosterEmailForLogin(login). Empty means no roster beyond GitHub author_association.
+        required: false
+        type: string
+        default: ''
+      team_roster_ref:
+        description: Ref the roster is read at. A branch of the roster repository, never the pull request under review.
+        required: false
+        type: string
+        default: dev
+      team_roster_path:
+        description: Path of the roster module inside the roster repository.
+        required: false
+        type: string
+        default: ''
+      generated_paths:
+        description: >-
+          JSON array of POSIX path globs permitted to differ during a team author's mechanical rebase.
+          Empty by default.
+        required: false
+        type: string
+        default: '[]'
+
+jobs:
+  approval-freshness:
+    name: Approval freshness
+    if: ${{ github.event.pull_request.merged != true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      - name: Reject an unsupported caller event
+        if: ${{ github.event_name != 'pull_request_target' && github.event_name != 'pull_request' && github.event_name != 'pull_request_review' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          echo "This workflow requires pull_request_target, pull_request, or pull_request_review, not '${EVENT_NAME}'."
+          exit 1
+
+      # Read package.json at this workflow's commit over the API: zero workspace checkout.
+      - name: Skills version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REPO: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          version="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/${WORKFLOW_REPO}/contents/package.json?ref=${WORKFLOW_SHA}" | jq -r .version)"
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json at ${WORKFLOW_SHA::7} names no release version ('${version}')."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Release ref
+        env:
+          WORKFLOW_REF: ${{ job.workflow_ref }}
+          SKILLS_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "${WORKFLOW_REF}" != *"@refs/tags/v${SKILLS_VERSION}" ]]; then
+            echo "Call neomjs/neo-agent-skills at @v${SKILLS_VERSION}, the release this workflow installs, not '${WORKFLOW_REF##*@}'."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Install immutable guard
+        env:
+          SKILLS_ROOT: ${{ runner.temp }}/neo-agent-skills-approval-freshness
+          SKILLS_VERSION: ${{ steps.version.outputs.version }}
+        run: >-
+          npm install --prefix "${SKILLS_ROOT}" --ignore-scripts --package-lock=false --no-save
+          "neo-agent-skills@${SKILLS_VERSION}"
+
+      # Fetch LIVE PR metadata and reviews. Untrusted text stays in workflow-owned files under runner.temp
+      # and never enters a shell. Every unique eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) approved commit
+      # SHA distinct from head is recorded so the bare git step fetches them all.
+      - name: Read live pull-request state and reviews
+        id: pr
+        uses: actions/github-script@v9
+        env:
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
+          REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
+        with:
+          script: |
+            const fs            = require('node:fs'),
+                  {owner, repo} = context.repo,
+                  pull_number   = context.payload.pull_request.number,
+                  teamAssocs    = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']),
+                  fullShaRe     = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i,
+                  maxPages      = 20;
+
+            const {data: pr} = await github.rest.pulls.get({owner, repo, pull_number});
+
+            core.setOutput('merged', String(Boolean(pr.merged)));
+            core.setOutput('pr_number', String(pull_number));
+
+            if (pr.merged) return;
+
+            const headSha = String(pr.head?.sha || '').toLowerCase(),
+                  baseSha = String(pr.base?.sha || '').toLowerCase(),
+                  assoc   = String(pr.author_association || '').trim().toUpperCase(),
+                  author  = String(pr.user?.login || '');
+
+            if (!fullShaRe.test(headSha) || !fullShaRe.test(baseSha)) {
+                throw new Error('Live pull request did not report valid head and base commit SHAs.')
+            }
+
+            const reviews      = [],
+                  approvedShas = new Set();
+            let truncated = false;
+
+            for (let page = 1; page <= maxPages + 1; page++) {
+                const {data} = await github.rest.pulls.listReviews({owner, repo, pull_number, per_page: 100, page});
+
+                if (page > maxPages) {
+                    if (data.length > 0) truncated = true;
+                    break
+                }
+
+                for (const review of data) {
+                    const reviewAssoc = String(review.author_association ?? '').trim().toUpperCase(),
+                          state       = String(review.state ?? '').trim().toUpperCase(),
+                          sha         = typeof review.commit_id === 'string' ? review.commit_id.trim().toLowerCase() : '';
+
+                    reviews.push({
+                        author_association: review.author_association ?? '',
+                        commit_id         : review.commit_id ?? null,
+                        id                : review.id,
+                        state             : review.state,
+                        submitted_at      : review.submitted_at ?? '',
+                        user              : {login: review.user?.login ?? 'ghost'}
+                    });
+
+                    if (state === 'APPROVED' && teamAssocs.has(reviewAssoc) && fullShaRe.test(sha) && sha !== headSha) {
+                        approvedShas.add(sha)
+                    }
+                }
+
+                if (data.length < 100) break
+            }
+
+            fs.writeFileSync(process.env.REVIEWS_FILE, JSON.stringify({reviews, truncated}));
+            fs.writeFileSync(process.env.APPROVED_SHAS_FILE, [...approvedShas].map(sha => `${sha}\n`).join(''));
+
+            core.setOutput('head_sha', headSha);
+            core.setOutput('base_sha', baseSha);
+            core.setOutput('author_login', author);
+            core.setOutput('author_association', assoc)
+
+      - name: Read the team roster
+        if: ${{ steps.pr.outputs.merged != 'true' && inputs.team_roster_repository != '' }}
+        env:
+          ROSTER_DIR: ${{ runner.temp }}/team-roster
+          ROSTER_REF: ${{ inputs.team_roster_ref }}
+          ROSTER_REPO: ${{ inputs.team_roster_repository }}
+        run: git clone --quiet --depth 1 --branch "${ROSTER_REF}" "https://github.com/${ROSTER_REPO}.git" "${ROSTER_DIR}"
+
+      # Bare git object store only: never materializes a working tree, so untrusted PR files never land on disk.
+      - name: Fetch bare pull-request history
+        if: ${{ steps.pr.outputs.merged != 'true' }}
+        env:
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_GIT_DIR: ${{ runner.temp }}/pr-git
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          rm -rf "${PR_GIT_DIR}"
+          git init --bare --quiet "${PR_GIT_DIR}"
+          git -C "${PR_GIT_DIR}" remote add origin "${REPO_URL}"
+
+          if [ -s "${APPROVED_SHAS_FILE}" ]; then
+            auth_b64="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+            auth_hdr="http.${SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth_b64}"
+
+            git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${BASE_SHA}" || true
+            git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "refs/pull/${PR_NUMBER}/head" || true
+
+            if ! git -C "${PR_GIT_DIR}" cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+              git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${HEAD_SHA}" || true
+            fi
+
+            while IFS= read -r sha || [ -n "${sha}" ]; do
+              if [[ "${sha}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && ! git -C "${PR_GIT_DIR}" cat-file -e "${sha}^{commit}" 2>/dev/null; then
+                git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${sha}" || true
+              fi
+            done < "${APPROVED_SHAS_FILE}"
+          fi
+
+      - name: Evaluate approval freshness
+        if: ${{ steps.pr.outputs.merged != 'true' }}
+        env:
+          AUTHOR_ASSOCIATION: ${{ steps.pr.outputs.author_association }}
+          AUTHOR_LOGIN: ${{ steps.pr.outputs.author_login }}
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          GENERATED_PATHS: ${{ inputs.generated_paths }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_GIT_DIR: ${{ runner.temp }}/pr-git
+          REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
+          ROSTER: ${{ inputs.team_roster_repository != '' && format('{0}/team-roster/{1}', runner.temp, inputs.team_roster_path) || '' }}
+          SKILLS_ROOT: ${{ runner.temp }}/neo-agent-skills-approval-freshness
+          SUMMARY_FILE: ${{ runner.temp }}/approval-freshness-summary.md
+          VERDICT_FILE: ${{ runner.temp }}/approval-freshness-verdict.json
+        run: |
+          args=(
+            --cwd "${PR_GIT_DIR}"
+            --head "${HEAD_SHA}"
+            --base "${BASE_SHA}"
+            --reviews-file "${REVIEWS_FILE}"
+            --author-login "${AUTHOR_LOGIN}"
+            --author-association "${AUTHOR_ASSOCIATION}"
+            --generated-paths "${GENERATED_PATHS}"
+            --advisory
+            --json
+            --summary-file "${SUMMARY_FILE}"
+          )
+          [ -n "${ROSTER}" ] && args+=(--roster "${ROSTER}")
+
+          "${SKILLS_ROOT}/node_modules/.bin/neo-agent-skills-approval-freshness" "${args[@]}" > "${VERDICT_FILE}"
+          cat "${VERDICT_FILE}"
+
+      - name: Publish approval-freshness Check Run
+        if: ${{ steps.pr.outputs.merged != 'true' }}
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          SUMMARY_FILE: ${{ runner.temp }}/approval-freshness-summary.md
+          VERDICT_FILE: ${{ runner.temp }}/approval-freshness-verdict.json
+        with:
+          script: |
+            const fs            = require('node:fs'),
+                  {owner, repo} = context.repo,
+                  verdict       = JSON.parse(fs.readFileSync(process.env.VERDICT_FILE, 'utf8')),
+                  summary       = fs.existsSync(process.env.SUMMARY_FILE)
+                      ? fs.readFileSync(process.env.SUMMARY_FILE, 'utf8')
+                      : verdict.statusDescription,
+                  prNumber      = process.env.PR_NUMBER;
+
+            if (verdict.outcome !== 'pass' && verdict.outcome !== 'stale') {
+                throw new Error(`Approval freshness evaluation errored (${verdict.code}): ${verdict.statusDescription}`)
+            }
+
+            const conclusion = verdict.outcome === 'stale' ? 'neutral' : 'success';
+
+            try {
+                await github.rest.checks.create({
+                    conclusion,
+                    head_sha: verdict.headSha,
+                    name    : 'Approval freshness',
+                    output  : {
+                        summary,
+                        title: verdict.statusDescription
+                    },
+                    owner,
+                    repo,
+                    status  : 'completed'
+                })
+            } catch (error) {
+                const status  = error?.status ?? error?.response?.status,
+                      message = error?.response?.data?.message ?? error?.message ?? '';
+
+                if (status !== 403 || !/resource not accessible by integration/i.test(message)) {
+                    throw error
+                }
+
+                const note = `Skipped publishing Check Run 'Approval freshness' on #${prNumber}: GitHub Actions withheld \`checks: write\` (\`HTTP 403\`) on this read-only event.`;
+
+                await core.summary
+                    .addRaw(`${summary}\n\n> ${note}\n`)
+                    .write();
+                core.notice(`${note} See this job's run summary for the verdict.`)
+            }

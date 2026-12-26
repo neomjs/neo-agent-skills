@@ -21,3 +21,5 @@ One terminal Drop+Supersede may pass the budget when the follow-up body carries 
 The **repair-minted re-entry** is the other exception, and it is terminal per family. Its receipt names `old-head`, `new-head`, `prior-fact`, and `repair-coordinate` — and `old-head` must match a head some prior review was actually submitted against, so an invented history fails however well phrased. "Noticed later" does not qualify: the defect must not have existed, or not have been discoverable, at the head Round 1 reviewed.
 
 Every managed Request Changes body receives `[review-budget-managed]`; body-only updates cannot erase it or downgrade a terminal D+S audit. Direct `gh`/UI bypasses must disclose `[review-budget-bypass] reason: ...`; workflow lint can only report malformed bodies after submission.
+
+When your family's `CHANGES_REQUESTED` round is spent and an earlier approval must not stand, open a PR comment line with `[MERGE_HOLD]` or `[RE_REVIEW_HOLD]` (`../references/merge-hold-tokens.md`); only a newer formal review from you clears it.

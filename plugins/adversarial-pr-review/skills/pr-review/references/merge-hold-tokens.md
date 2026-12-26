@@ -2,32 +2,22 @@
 
 # Withdrawing an approval
 
-An approval you have already submitted stays `APPROVED` on GitHub until you submit a newer review.
-**Saying "do not merge" in a comment does not retract it**: the PR keeps reporting merge-ready, and a
-human trusting that surface merges past you.
+An approval stays `APPROVED` on GitHub until you submit a newer review. **A "do not merge" comment does not retract it**: the PR stays merge-ready.
 
-**Withdraw with a review** when you have Required Actions and your family's round is unspent: submit
-`CHANGES_REQUESTED` naming them. It replaces your approval in GitHub's own `reviewDecision`, counts
-as your family's round (guide §6.3), and the clearing review is an ordinary Round 2 that
-dispositions those actions.
+**Withdraw with a review** when you have Required Actions and an unspent family round: submit `CHANGES_REQUESTED`. It replaces your approval in `reviewDecision`, spends your family's round (guide §6.3), and clears via Round 2.
 
-**A token when no round is justified:** your round is spent, or no defect is established yet (the
-head moved and you have not re-read it). Open a comment with one of these tokens on its own line
-(the heading form is fine — `` ## `[MERGE_HOLD]` ``):
+**Hold token when no round is justified** (round spent, or head moved before re-read): open a comment line with one token (`` ## `[MERGE_HOLD]` `` also matches):
 
 | Token | Means |
 |---|---|
 | `[MERGE_HOLD]` | Do not merge at this head. A prior approval is not a current authorization. |
 | `[RE_REVIEW_HOLD]` | The approval stands but the head moved; re-review before merging. |
 
-A mechanical base update of a maintainer's PR is no reason for either (pull-request `ci-green-review-routing.md` §4); on an outside contributor's PR, any author push after your approval is.
+A mechanical base update of a maintainer's PR needs neither (pull-request `ci-green-review-routing.md` §4); on an outside contributor's PR, any author push after approval does.
 
-`validateMergeReady` reads them and blocks readiness, naming you as the holder:
+`validateMergeReady` reads them and blocks readiness, naming you as holder:
 
-- **Only a NEWER submitted review from you clears your hold.** A follow-up comment does not, not even
-  yours. A hold is not a round, so that review takes the full template.
-- **No other peer can clear it.** A third party dispositioning your objection would read as resolved
-  while you still object.
+- **Only a NEWER submitted review from you clears your hold.** Follow-up comments do not; a hold is not a round, so clearing uses the full template.
+- **No other peer can clear it.**
 
-Matching is structural, not lexical: the token must open a line. Writing *"no reason to
-`[MERGE_HOLD]` this"* mid-sentence does **not** hold the PR. An unrecognised token is not a hold.
+Matching is structural: the token must open a line (mid-sentence mentions or unknown tokens do not hold).
