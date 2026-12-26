@@ -22,4 +22,4 @@ The **repair-minted re-entry** is the other exception, and it is terminal per fa
 
 Every managed Request Changes body receives `[review-budget-managed]`; body-only updates cannot erase it or downgrade a terminal D+S audit. Direct `gh`/UI bypasses must disclose `[review-budget-bypass] reason: ...`; workflow lint can only report malformed bodies after submission.
 
-When your family's `CHANGES_REQUESTED` round is spent and an earlier approval must not stand, open a PR comment line with `[MERGE_HOLD]` or `[RE_REVIEW_HOLD]` (`../references/merge-hold-tokens.md`); only a newer formal review from you clears it.
+After your family spends its round, use `[MERGE_HOLD]` or `[RE_REVIEW_HOLD]` to [stop a merge](../references/merge-hold-tokens.md) if an earlier approval must no longer stand.

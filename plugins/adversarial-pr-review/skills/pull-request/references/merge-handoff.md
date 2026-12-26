@@ -25,7 +25,7 @@ when the condition is satisfied. Do not rely on prose inside an approval to stop
 2. Require a standing **cross-family approval on this SHA**. Check
    [independence](./cross-family-mandate.md) and commit on that same review.
    A content repairer cannot approve outside work. Require clean mergeability,
-   all required checks green and none red. Stop for any change request,
+   all required checks green and none red or still running. Stop for any change request,
    outstanding reviewer or open ticket blocker. Absent checks require a
    verified no-CI policy.
 3. Read the complete current body, comments and reviews, including edits.

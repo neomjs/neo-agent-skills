@@ -4,7 +4,7 @@
 
 If evidence is pending, comment instead of approving. If you have Required Actions and an unspent family round, submit `CHANGES_REQUESTED` (guide §6.3). That spends the round. A stop does not.
 
-To stop a merge, put one token at the start of its own paragraph, outside code. Anyone can do this, including the author and a reviewer who has yet to approve.
+Anyone can stop a merge, even before approval. Start a paragraph with one token outside a code block in the description, a PR comment or the review body. Line comments do not count. Inline backticks do not hide a token.
 
 | Token | Meaning |
 |---|---|
@@ -13,4 +13,6 @@ To stop a merge, put one token at the start of its own paragraph, outside code. 
 
 The author’s [base-update rule](../../pull-request/references/ci-green-review-routing.md#4-re-review-requests) still applies.
 
-Use [the merge handoff](../../pull-request/references/merge-handoff.md) to release a stop. The older `validateMergeReady` check can miss holds before an approval or clear its own blocker on a newer review. Its pass cannot release a token still present. Its remaining blockers still count.
+Follow [the merge handoff](../../pull-request/references/merge-handoff.md) to release a stop. Keep the token out of the announcement. Opening with `[MERGE_HOLD] lifted` creates a new stop.
+
+The older `validateMergeReady` check can miss an early stop or clear its own blocker after a review. A live token still holds. Other blockers still count.
