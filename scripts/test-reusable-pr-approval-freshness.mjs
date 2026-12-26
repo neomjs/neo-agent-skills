@@ -7,18 +7,18 @@
  * - least-privilege permissions (`contents: read` top-level; `contents: read`, `pull-requests: read`, `checks: write` on job);
  * - release-tag pinning (`@refs/tags/v${SKILLS_VERSION}`), API-read `package.json`, no version literals, immutable `runner.temp` install;
  * - ZERO working-tree checkout (`actions/checkout` absent) — bare git repo in `runner.temp` only, safe under `pull_request_target`;
+ * - fetches every unique eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) approved commit SHA without duplicating review-state logic or fetching PR commits;
  * - no `${{ ... }}` interpolation inside shell or script bodies, and no raw PR/review body reads;
- * - live script execution against mocked GitHub APIs covering Check Run `neutral`/`success` mapping, truncation/error handling,
- *   outside-author commit pagination, merged-PR skip, and HTTP 403 summary fallback.
+ * - live script execution against mocked GitHub APIs covering eligible-SHA collection, merged-PR skip, Check Run `neutral`/`success` mapping, error handling, and HTTP 403 summary fallback.
  *
  * Run: `node scripts/test-reusable-pr-approval-freshness.mjs`
  */
 
-import assert                                    from 'node:assert/strict';
+import assert                                             from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir}                                  from 'node:os';
-import {dirname, join}                           from 'node:path';
-import {fileURLToPath}                           from 'node:url';
+import {tmpdir}                                           from 'node:os';
+import {dirname, join}                                    from 'node:path';
+import {fileURLToPath}                                    from 'node:url';
 
 const
     here         = dirname(fileURLToPath(import.meta.url)),
@@ -89,10 +89,10 @@ export function validateReusablePrApprovalFreshness(text) {
             ['immutable guard install', /SKILLS_ROOT: \$\{\{ runner\.temp \}\}\/neo-agent-skills-approval-freshness\n[\s\S]*?npm install --prefix "\$\{SKILLS_ROOT\}" --ignore-scripts --package-lock=false --no-save\n\s+"neo-agent-skills@\$\{SKILLS_VERSION\}"/, installStep],
             ['live PR read', /github\.rest\.pulls\.get\(/, readStep],
             ['live reviews read', /github\.rest\.pulls\.listReviews\(/, readStep],
-            ['outside commits read', /github\.rest\.pulls\.listCommits\(/, readStep],
+            ['eligible reviewer filter for fetched SHAs', /new Set\(\['OWNER', 'MEMBER', 'COLLABORATOR'\]\)[\s\S]*APPROVED_SHAS_FILE/, readStep],
             ['roster cloned to runner.temp', /ROSTER_DIR: \$\{\{ runner\.temp \}\}\/team-roster/, rosterStep],
             ['bare git init in runner.temp', /PR_GIT_DIR: \$\{\{ runner\.temp \}\}\/pr-git[\s\S]*git init --bare --quiet "\$\{PR_GIT_DIR\}"/, fetchStep],
-            ['bare fetch of base, PR head, and approved SHA', /fetch --no-tags origin "\$\{BASE_SHA\}"[\s\S]*fetch --no-tags origin "refs\/pull\/\$\{PR_NUMBER\}\/head"[\s\S]*fetch --no-tags origin "\$\{APPROVED_SHA\}"/, fetchStep],
+            ['bare fetch of base, PR head, and every eligible approved SHA', /fetch --no-tags origin "\$\{BASE_SHA\}"[\s\S]*fetch --no-tags origin "refs\/pull\/\$\{PR_NUMBER\}\/head"[\s\S]*while IFS= read -r sha[\s\S]*fetch --no-tags origin "\$\{sha\}"[\s\S]*done < "\$\{APPROVED_SHAS_FILE\}"/, fetchStep],
             ['packaged guard runs against bare repo', /--cwd "\$\{PR_GIT_DIR\}"[\s\S]*"\$\{SKILLS_ROOT\}\/node_modules\/\.bin\/neo-agent-skills-approval-freshness" "\$\{args\[@\]\}"/, evalStep],
             ['Check Run publish with neutral/success', /conclusion = verdict\.outcome === 'stale' \? 'neutral' : 'success'[\s\S]*github\.rest\.checks\.create\([\s\S]*name\s*:\s*'Approval freshness'/, publishStep],
             ['HTTP 403 summary fallback', /status !== 403[\s\S]*resource not accessible by integration[\s\S]*core\.summary[\s\S]*\.write\(\)[\s\S]*core\.notice\(/, publishStep]
@@ -105,9 +105,11 @@ export function validateReusablePrApprovalFreshness(text) {
         failures.push('direct event trigger present')
     }
 
-    // pull_request_target safety: ZERO working-tree checkouts and ZERO PR-code execution anywhere.
+    // pull_request_target safety and single source of truth invariants.
     if (/actions\/checkout@/.test(code)) failures.push('working-tree checkout present under pull_request_target');
     if (/\bnpm (?:ci|run|exec)\b|\bnpx\b|uses: \.\//.test(code)) failures.push('runs pull-request code');
+    if (/listCommits|COMMITS_FILE|--commits-file/.test(code)) failures.push('fetches PR commits unnecessarily');
+    if (/CHANGES_REQUESTED|DISMISSED|latestByReviewer/.test(code)) failures.push('duplicates review-state resolution in workflow');
     if (/github\.event\.pull_request|github\.head_ref|github\.sha/.test(rosterStep)) failures.push('roster read from PR');
     if (/context\.payload\.(?:pull_request|review)\.body/.test(code)) failures.push('reads untrusted body from event payload');
     if (/\d+\.\d+\.\d+/.test(text)) failures.push('version literal present');
@@ -140,6 +142,8 @@ assert.deepEqual(validateReusablePrApprovalFreshness(source), [], 'canonical reu
     ['working-tree checkout added', s => s.replace('      - uses: actions/setup-node@v7\n', '      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n'), 'working-tree checkout present under pull_request_target'],
     ['non-bare git init', s => s.replace('git init --bare --quiet "${PR_GIT_DIR}"', 'git init --quiet "${PR_GIT_DIR}"'), 'bare git init in runner.temp'],
     ['guard omits bare repo --cwd', s => s.replace('            --cwd "${PR_GIT_DIR}"\n', ''), 'packaged guard runs against bare repo'],
+    ['commits fetch reintroduced', s => s.replace('fs.writeFileSync(process.env.REVIEWS_FILE', 'await github.rest.pulls.listCommits({});\n            fs.writeFileSync(process.env.REVIEWS_FILE'), 'fetches PR commits unnecessarily'],
+    ['workflow duplicates newest-approval state machine', s => s.replace('const reviews      = [],', 'const latestByReviewer = new Map();\n            const reviews      = [],'), 'duplicates review-state resolution in workflow'],
     ['version literal inserted', s => s.replace('SKILLS_VERSION: ${{ steps.version.outputs.version }}', "SKILLS_VERSION: '2.34.0'"), 'version literal present'],
     ['expression interpolated in run', s => s.replace('echo "This workflow requires', 'echo "${{ github.actor }} requires'), 'expression inside a script or run body'],
     ['roster read from PR ref', s => s.replace('ROSTER_REF: ${{ inputs.team_roster_ref }}', 'ROSTER_REF: ${{ github.event.pull_request.head.sha }}'), 'roster read from PR'],
@@ -158,19 +162,21 @@ function runGithubScript(step, globals) {
 
 try {
     const
-        job         = jobSource(source, 'approval-freshness'),
-        readStep    = stepSource(job, 'Read live pull-request state and reviews'),
-        publishStep = stepSource(job, 'Publish approval-freshness Check Run'),
-        headSha     = 'a'.repeat(40),
-        baseSha     = 'b'.repeat(40),
-        approvedSha = 'c'.repeat(40);
+        job          = jobSource(source, 'approval-freshness'),
+        readStep     = stepSource(job, 'Read live pull-request state and reviews'),
+        publishStep  = stepSource(job, 'Publish approval-freshness Check Run'),
+        headSha      = 'a'.repeat(40),
+        baseSha      = 'b'.repeat(40),
+        approvedSha1 = 'c'.repeat(40),
+        approvedSha2 = 'd'.repeat(40),
+        strangerSha  = 'e'.repeat(40);
 
-    // 1. Read live PR state and reviews — outside author fetches commits + resolves newest approved SHA
+    // 1. Read live PR state and reviews — collects every unique eligible non-head approved SHA, ignores strangers, skips listCommits
     {
-        const dir         = mkdtempSync(join(tmpdir(), 'freshness-wf-read-')),
-              reviewsFile = join(dir, 'reviews.json'),
-              commitsFile = join(dir, 'commits.json'),
-              outputs     = {};
+        const dir              = mkdtempSync(join(tmpdir(), 'freshness-wf-read-')),
+              reviewsFile      = join(dir, 'reviews.json'),
+              approvedShasFile = join(dir, 'approved-shas.txt'),
+              outputs          = {};
         scratch.push(dir);
 
         await runGithubScript(readStep, {
@@ -180,15 +186,18 @@ try {
                 rest: {
                     pulls: {
                         get        : async () => ({data: {author_association: 'FIRST_TIME_CONTRIBUTOR', base: {sha: baseSha}, head: {sha: headSha}, merged: false, user: {login: 'outside-dev'}}}),
-                        listCommits: async () => ({data: [{author: {login: 'tobiu'}, committer: {login: 'web-flow'}, sha: headSha}]}),
+                        listCommits: async () => { throw new Error('listCommits must not be called') },
                         listReviews: async () => ({data: [
-                            {author_association: 'COLLABORATOR', commit_id: approvedSha, id: 1, state: 'APPROVED', submitted_at: '2026-12-20T10:00:00Z', user: {login: 'neo-opus-vega'}},
-                            {author_association: 'COLLABORATOR', commit_id: headSha, id: 2, state: 'COMMENTED', submitted_at: '2026-12-20T11:00:00Z', user: {login: 'neo-opus-vega'}}
+                            {author_association: 'MEMBER', commit_id: approvedSha1, id: 1, state: 'APPROVED', submitted_at: '2026-12-20T10:00:00Z', user: {login: 'neo-opus-vega'}},
+                            {author_association: 'COLLABORATOR', commit_id: approvedSha2, id: 2, state: 'APPROVED', submitted_at: '2026-12-20T10:05:00Z', user: {login: 'neo-opus-ada'}},
+                            {author_association: 'OWNER', commit_id: headSha, id: 3, state: 'APPROVED', submitted_at: '2026-12-20T10:10:00Z', user: {login: 'tobiu'}},
+                            {author_association: 'NONE', commit_id: strangerSha, id: 4, state: 'APPROVED', submitted_at: '2026-12-20T10:15:00Z', user: {login: 'stranger'}},
+                            {author_association: 'MEMBER', commit_id: approvedSha1, id: 5, state: 'APPROVED', submitted_at: '2026-12-20T10:20:00Z', user: {login: 'neo-gpt-euclid'}}
                         ]})
                     }
                 }
             },
-            process: {env: {COMMITS_FILE: commitsFile, REVIEWS_FILE: reviewsFile}},
+            process: {env: {APPROVED_SHAS_FILE: approvedShasFile, REVIEWS_FILE: reviewsFile}},
             require: name => {
                 assert.equal(name, 'node:fs');
                 return {writeFileSync}
@@ -198,13 +207,15 @@ try {
         assert.equal(outputs.merged, 'false');
         assert.equal(outputs.head_sha, headSha);
         assert.equal(outputs.base_sha, baseSha);
-        assert.equal(outputs.approved_sha, approvedSha);
-        assert.equal(outputs.has_active_approval, 'true');
         assert.equal(JSON.parse(readFileSync(reviewsFile, 'utf8')).truncated, false);
-        assert.equal(JSON.parse(readFileSync(commitsFile, 'utf8')).commits.length, 1)
+        assert.deepEqual(
+            readFileSync(approvedShasFile, 'utf8').split('\n').filter(Boolean),
+            [approvedSha1, approvedSha2],
+            'approved-shas.txt lists every unique eligible non-head approved SHA only'
+        )
     }
 
-    // 2. Merged PR short-circuits cleanly without fetching reviews or commits
+    // 2. Merged PR short-circuits cleanly without fetching reviews
     {
         const outputs = {};
         let reviewCalls = 0;
@@ -220,7 +231,7 @@ try {
                     }
                 }
             },
-            process: {env: {COMMITS_FILE: '', REVIEWS_FILE: ''}},
+            process: {env: {APPROVED_SHAS_FILE: '', REVIEWS_FILE: ''}},
             require: () => ({writeFileSync})
         });
 
@@ -276,7 +287,7 @@ try {
             code             : 'STALE_APPROVAL_CONTENT_CHANGED',
             headSha,
             outcome          : 'stale',
-            statusDescription: `Stale approval: @neo-opus-vega approved ${approvedSha.slice(0, 7)}, head moved to ${headSha.slice(0, 7)} with content changes`
+            statusDescription: `Stale approval: @neo-opus-vega approved ${approvedSha1.slice(0, 7)}, head moved to ${headSha.slice(0, 7)} with content changes`
         });
         assert.equal(staleRes.created.length, 1);
         assert.equal(staleRes.created[0].name, 'Approval freshness');
@@ -298,10 +309,10 @@ try {
             status  : 403
         });
         const fallback = await runPublish({
-            code             : 'STALE_APPROVAL_OUTSIDE_PUSH',
+            code             : 'STALE_APPROVAL_CONTENT_CHANGED',
             headSha,
             outcome          : 'stale',
-            statusDescription: `Stale approval: @neo-opus-vega approved ${approvedSha.slice(0, 7)}, outside push moved head to ${headSha.slice(0, 7)}`
+            statusDescription: `Stale approval: @neo-opus-vega approved ${approvedSha1.slice(0, 7)}, head moved to ${headSha.slice(0, 7)} with content changes`
         }, {createError: err403});
         assert.equal(fallback.created.length, 0);
         assert.equal(fallback.notices.length, 1);

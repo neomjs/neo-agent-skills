@@ -2,25 +2,23 @@
 /**
  * @summary Contract tests, real-Git replays, and packed-CLI verification for `scripts/check-approval-freshness.mjs`.
  *
- * Exercises pure unit classifiers (`isTeamActor`, `resolveActiveApprovals`, `classifyRangeDiff`,
- * `classifyRemergeDiff`, `formatStatusDescription`), real temporary Git repositories (working-tree and bare),
- * historical incident replays, team/outside rebase and merge boundaries, active-moment hold-token surfacing,
- * CLI exit codes, and the packed npm tarball binary/subpath export.
+ * Exercises pure helpers (`isTeamActor`, `resolveActiveApprovals`, `formatStatusDescription`), real temporary
+ * Git repositories (working-tree and bare), moved-line and multi-reviewer adversarial cases, rebase/merge/squash
+ * equivalence, team-only `--generated-paths`, active-moment hold-token surfacing, CLI exit codes, and the packed
+ * npm tarball binary/subpath export.
  *
  * Run: `node scripts/test-check-approval-freshness.mjs`
  */
 
 import assert                                                                   from 'node:assert/strict';
 import {execFileSync, spawnSync}                                                from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync}          from 'node:fs';
+import {chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir}                                                                 from 'node:os';
 import {dirname, join}                                                          from 'node:path';
 import {fileURLToPath}                                                          from 'node:url';
 import {REMEDIES}                                                               from './check-pr-review-body.mjs';
 import {
     WITHDRAWAL_REMINDER,
-    classifyRangeDiff,
-    classifyRemergeDiff,
     formatStatusDescription,
     isTeamActor,
     judgeApprovalFreshness,
@@ -61,6 +59,21 @@ function initRepo() {
     writeFileSync(join(dir, 'README.md'), '# Fixture\n\nInitial docs.\n', 'utf8');
     writeFileSync(join(dir, 'package-lock.json'), '{"version":"1.0.0"}\n', 'utf8');
     writeFileSync(join(dir, 'asset.bin'), Buffer.from([0, 1, 2, 3, 4, 5]));
+    writeFileSync(join(dir, 'tool.sh'), '#!/bin/sh\necho ok\n', 'utf8');
+    writeFileSync(join(dir, 'auth.mjs'), [
+        'export function open(user, item) {',
+        '    validate(item);',
+        '    logAccess(user, item);',
+        '    return item.id;',
+        '}',
+        '',
+        'export function remove(user, item) {',
+        '    validate(item);',
+        '    logAccess(user, item);',
+        '    return item.id;',
+        '}',
+        ''
+    ].join('\n'), 'utf8');
     git(dir, 'add', '.');
     git(dir, 'commit', '-qm', 'chore: initial base');
 
@@ -68,7 +81,7 @@ function initRepo() {
 }
 
 /** @summary Builds a GitHub REST-shaped review fixture. */
-function review(state, commitId, {association = 'COLLABORATOR', id = 1, login = 'neo-opus-vega', submittedAt = '2026-12-20T10:00:00Z'} = {}) {
+function review(state, commitId, {association = 'MEMBER', id = 1, login = 'neo-opus-vega', submittedAt = '2026-12-20T10:00:00Z'} = {}) {
     return {
         author_association: association,
         commit_id         : commitId,
@@ -95,7 +108,7 @@ try {
     assert.equal(isTeamActor({authorAssociation: 'NONE', login: 'tobiu', teamLogins: new Set(['tobiu'])}), true, 'verified teamLogins marks team actor');
     arms += 4;
 
-    // ── 2. resolveActiveApprovals ────────────────────────────────────────────────────────────────
+    // ── 2. resolveActiveApprovals (eligible associations + formal state machine) ─────────────────
     {
         const shaA = 'a'.repeat(40),
               shaB = 'b'.repeat(40);
@@ -103,15 +116,32 @@ try {
         assert.deepEqual(resolveActiveApprovals([]).activeApprovals, [], 'empty reviews yields no active approval');
         assert.equal(resolveActiveApprovals({reviews: [review('APPROVED', shaA)], truncated: true}).truncated, true, 'truncated reviews flag preserved');
 
-        // COMMENTED never supersedes APPROVED
+        // Eligible associations: OWNER, MEMBER, COLLABORATOR
+        for (const assoc of ['OWNER', 'MEMBER', 'COLLABORATOR', ' member ']) {
+            const res = resolveActiveApprovals([review('APPROVED', shaA, {association: assoc})]);
+            assert.equal(res.activeApprovals.length, 1, `${assoc} reviewer is eligible`);
+            arms++
+        }
+
+        // Ineligible associations MUST NOT count (including null and omitted field)
+        for (const assoc of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'FIRST_TIMER', 'MANNEQUIN', '', null]) {
+            const res = resolveActiveApprovals([review('APPROVED', shaA, {association: assoc, login: 'stranger'})]);
+            assert.equal(res.activeApprovals.length, 0, `${String(assoc)} reviewer approval is ignored`);
+            arms++
+        }
+        assert.equal(resolveActiveApprovals([{commit_id: shaA, id: 1, state: 'APPROVED', submitted_at: '2026-12-20T10:00:00Z', user: {login: 'stranger'}}]).activeApprovals.length, 0, 'missing author_association reviewer approval is ignored');
+        arms++;
+
+        // COMMENTED and PENDING never supersede APPROVED
         const withComment = resolveActiveApprovals([
             review('APPROVED', shaA, {id: 1, submittedAt: '2026-12-20T10:00:00Z'}),
-            review('COMMENTED', shaB, {id: 2, submittedAt: '2026-12-20T11:00:00Z'})
+            review('COMMENTED', shaB, {id: 2, submittedAt: '2026-12-20T11:00:00Z'}),
+            review('PENDING', shaB, {id: 3, submittedAt: '2026-12-20T12:00:00Z'})
         ]);
         assert.equal(withComment.activeApprovals.length, 1);
         assert.equal(withComment.newestApproval.commitId, shaA);
 
-        // CHANGES_REQUESTED and DISMISSED supersede APPROVED
+        // CHANGES_REQUESTED and DISMISSED revoke that reviewer's earlier APPROVED
         assert.equal(resolveActiveApprovals([
             review('APPROVED', shaA, {id: 1, submittedAt: '2026-12-20T10:00:00Z'}),
             review('CHANGES_REQUESTED', shaB, {id: 2, submittedAt: '2026-12-20T11:00:00Z'})
@@ -119,17 +149,18 @@ try {
 
         assert.equal(resolveActiveApprovals([
             review('APPROVED', shaA, {id: 1, submittedAt: '2026-12-20T10:00:00Z'}),
-            review('DISMISSED', shaA, {id: 2, submittedAt: '2026-12-20T11:00:00Z'})
-        ]).activeApprovals.length, 0, 'DISMISSED supersedes APPROVED');
+            review('DISMISSED', shaA, {association: 'NONE', id: 2, submittedAt: '2026-12-20T11:00:00Z'})
+        ]).activeApprovals.length, 0, 'DISMISSED supersedes APPROVED even if reviewer association changed');
 
-        // Out-of-order + same-timestamp id tie-break + case-insensitive login
+        // Out-of-order + same-timestamp id tie-break + case-insensitive login + stranger excluded
         const ordered = resolveActiveApprovals([
-            review('APPROVED', shaB, {id: 20, login: 'Neo-Opus-Vega', submittedAt: '2026-12-20T12:00:00Z'}),
-            review('CHANGES_REQUESTED', shaA, {id: 10, login: 'neo-opus-vega', submittedAt: '2026-12-20T12:00:00Z'}),
-            review('APPROVED', shaA, {id: 5, login: 'neo-gpt-euclid', submittedAt: '2026-12-20T09:00:00Z'})
+            review('APPROVED', shaB, {association: 'NONE', id: 99, login: 'stranger', submittedAt: '2026-12-20T15:00:00Z'}),
+            review('APPROVED', shaB, {association: 'OWNER', id: 20, login: 'Neo-Opus-Vega', submittedAt: '2026-12-20T12:00:00Z'}),
+            review('CHANGES_REQUESTED', shaA, {association: 'OWNER', id: 10, login: 'neo-opus-vega', submittedAt: '2026-12-20T12:00:00Z'}),
+            review('APPROVED', shaA, {association: 'COLLABORATOR', id: 5, login: 'neo-gpt-euclid', submittedAt: '2026-12-20T09:00:00Z'})
         ]);
-        assert.equal(ordered.activeApprovals.length, 2);
-        assert.equal(ordered.newestApproval.commitId, shaB, 'newest approval picks highest (submitted_at, id)');
+        assert.equal(ordered.activeApprovals.length, 2, 'only eligible active approvals retained');
+        assert.equal(ordered.newestApproval.commitId, shaB, 'newest approval picks highest eligible (submitted_at, id)');
         assert.equal(ordered.newestApproval.reviewer, 'Neo-Opus-Vega');
 
         assert.throws(() => resolveActiveApprovals('bad'), TypeError);
@@ -137,143 +168,7 @@ try {
         arms += 8
     }
 
-    // ── 3. classifyRangeDiff ─────────────────────────────────────────────────────────────────────
-    {
-        assert.equal(classifyRangeDiff('').clean, true, 'empty range-diff is clean');
-        assert.equal(classifyRangeDiff('1:  1111111 = 1:  2222222 feat: same\n').clean, true, 'equal commit is clean');
-        assert.equal(classifyRangeDiff('-:  ------- > 1:  2222222 feat: added\n').clean, false, 'added commit fails');
-        assert.equal(classifyRangeDiff('1:  1111111 < -:  ------- feat: dropped\n').clean, false, 'dropped commit fails');
-
-        // Shifted @@ + outer context lines (both 4-space git output and 3-space synthetic form)
-        const shifted4 = [
-            '1:  1111111 ! 1:  2222222 feat: shift',
-            '    @@ Commit message',
-            '      ## src.txt ##',
-            '    -@@ src.txt: line-10',
-            '    +@@ src.txt: line-15',
-            '    - old context',
-            '    + new context',
-            '     -removed',
-            '     +added'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(shifted4).clean, true, '4-space shifted @@ and outer context are clean');
-
-        const shifted3 = [
-            '1:  1111111 ! 1:  2222222 feat: shift',
-            '   @@ src.txt: line-10',
-            '   -@@ -10,3 +10,3 @@',
-            '   +@@ -14,3 +14,3 @@',
-            '   - old context',
-            '   + new context'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(shifted3).clean, true, '3-space shifted @@ and outer context are clean');
-
-        // Content mutations (++, +-, -+, --) must fail
-        for (const mutatedLine of ['    ++smuggled', '    +-removed', '    -+replaced', '    --deleted', '   ++smuggled3']) {
-            const bad = [
-                '1:  1111111 ! 1:  2222222 feat: edit',
-                '    @@ src.txt: line-10',
-                mutatedLine
-            ].join('\n');
-            assert.equal(classifyRangeDiff(bad).clean, false, `content mutation ${mutatedLine.trim()} fails`);
-            arms++
-        }
-
-        // Commit message, file header, rename, binary diffs must fail
-        const msgDiff = [
-            '1:  1111111 ! 1:  2222222 feat: reword',
-            '    @@ Metadata',
-            '      ## Commit message ##',
-            '    -    old message',
-            '    +    new message'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(msgDiff).clean, false, 'commit message diff fails');
-
-        const renameDiff = [
-            '1:  1111111 ! 1:  2222222 feat: rename',
-            '    @@ src.txt: line-10',
-            '    +',
-            '    + ## a.txt => b.txt ##'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(renameDiff).clean, false, 'rename diff fails');
-
-        const binDiff = [
-            '1:  1111111 ! 1:  2222222 feat: binary',
-            '    @@ src.txt: line-10',
-            '     ',
-            '    + ## img.bin (new) ##',
-            '    + Binary files /dev/null and img.bin differ'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(binDiff).clean, false, 'binary diff fails');
-
-        // Generated-paths allowlist
-        const genDiff = [
-            '1:  1111111 ! 1:  2222222 feat: regen',
-            '    @@ src.txt: line-10',
-            '      ## package-lock.json ##',
-            '     @@',
-            '    -+"version": "1.0.0"',
-            '    ++"version": "1.0.1"'
-        ].join('\n');
-        assert.equal(classifyRangeDiff(genDiff).clean, false, 'lockfile diff fails without --generated-paths');
-        assert.equal(classifyRangeDiff(genDiff, {generatedPaths: ['package-lock.json']}).clean, true, 'lockfile diff passes with --generated-paths');
-        arms += 11
-    }
-
-    // ── 4. classifyRemergeDiff ───────────────────────────────────────────────────────────────────
-    {
-        assert.equal(classifyRemergeDiff('').clean, true, 'empty remerge-diff is clean');
-        assert.equal(classifyRemergeDiff('commit:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n').clean, true, 'clean merge commit is clean');
-
-        const markersOnly = [
-            'commit:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-            'diff --git a/src.txt b/src.txt',
-            'remerge CONFLICT (content): Merge conflict in src.txt',
-            'index 1111111..2222222 100644',
-            '--- a/src.txt',
-            '+++ b/src.txt',
-            '@@ -1,7 +1,4 @@',
-            ' line-1',
-            '-<<<<<<< HEAD',
-            ' feat-line',
-            '-=======',
-            ' base-line',
-            '->>>>>>> dev',
-            ' line-2'
-        ].join('\n');
-        assert.equal(classifyRemergeDiff(markersOnly).clean, true, 'conflict-markers-only removal is clean');
-
-        const smuggled = [
-            'commit:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-            'diff --git a/b.txt b/b.txt',
-            'index 1111111..2222222 100644',
-            '--- a/b.txt',
-            '+++ b/b.txt',
-            '@@ -1,3 +1,3 @@',
-            ' b1',
-            '-b2',
-            '+b2-smuggled',
-            ' b3'
-        ].join('\n');
-        assert.equal(classifyRemergeDiff(smuggled).clean, false, 'smuggled merge edit fails');
-
-        const droppedSide = markersOnly.replace(' base-line\n', '-base-line\n');
-        assert.equal(classifyRemergeDiff(droppedSide).clean, false, 'dropping non-marker line in merge fails');
-
-        const addedFile = [
-            'commit:cccccccccccccccccccccccccccccccccccccccc',
-            'diff --git a/sneaky.mjs b/sneaky.mjs',
-            'new file mode 100644',
-            '--- /dev/null',
-            '+++ b/sneaky.mjs',
-            '@@ -0,0 +1 @@',
-            '+export const x = 1;'
-        ].join('\n');
-        assert.equal(classifyRemergeDiff(addedFile).clean, false, 'new file in merge fails');
-        arms += 6
-    }
-
-    // ── 5. formatStatusDescription ───────────────────────────────────────────────────────────────
+    // ── 3. formatStatusDescription ───────────────────────────────────────────────────────────────
     {
         const head     = 'd05679b' + '1'.repeat(33),
               approved = 'bd92fdf' + '2'.repeat(33),
@@ -283,10 +178,7 @@ try {
             'NO_ACTIVE_APPROVAL',
             'APPROVED_CURRENT',
             'APPROVED_MECHANICAL_BASE_UPDATE',
-            'APPROVED_MECHANICAL_MERGE',
-            'STALE_APPROVAL_OUTSIDE_PUSH',
             'STALE_APPROVAL_CONTENT_CHANGED',
-            'STALE_APPROVAL_MERGE_EDIT',
             'STALE_APPROVAL_UNVERIFIABLE_DELTA',
             'REVIEWS_TRUNCATED'
         ]) {
@@ -305,7 +197,7 @@ try {
         }
     }
 
-    // ── 6. Real Git repository tests: AC-1 replays + AC-2 + AC-3 + bare repo ─────────────────────
+    // ── 4. Real Git repository tests: adversarial cases, merge-tree equivalence, bare repo ───────
     {
         const {base0, dir, lines} = initRepo();
 
@@ -318,7 +210,63 @@ try {
         git(dir, 'commit', '-qam', 'feat: core implementation');
         const approvedSha = git(dir, 'rev-parse', 'HEAD');
 
-        // AC-1 & AC-3 replay: same-head body edit stays current (627a14b === 627a14b)
+        // ── Adversarial Case 1: moved line on same base (identical surrounding context) ──────────
+        {
+            git(dir, 'checkout', '-qb', 'moved-line-approved', base0);
+            writeFileSync(join(dir, 'auth.mjs'), [
+                'export function open(user, item) {',
+                '    validate(item);',
+                '    logAccess(user, item);',
+                '    return item.id;',
+                '}',
+                '',
+                'export function remove(user, item) {',
+                '    validate(item);',
+                '    if (!user.isAdmin) return;',
+                '    logAccess(user, item);',
+                '    return item.id;',
+                '}',
+                ''
+            ].join('\n'), 'utf8');
+            git(dir, 'commit', '-qam', 'feat: guard remove for admins');
+            const authApprovedSha = git(dir, 'rev-parse', 'HEAD');
+
+            git(dir, 'checkout', '-qb', 'moved-line-amended', authApprovedSha);
+            writeFileSync(join(dir, 'auth.mjs'), [
+                'export function open(user, item) {',
+                '    validate(item);',
+                '    if (!user.isAdmin) return;',
+                '    logAccess(user, item);',
+                '    return item.id;',
+                '}',
+                '',
+                'export function remove(user, item) {',
+                '    validate(item);',
+                '    logAccess(user, item);',
+                '    return item.id;',
+                '}',
+                ''
+            ].join('\n'), 'utf8');
+            git(dir, 'commit', '--amend', '-qam', 'feat: guard remove for admins');
+            const authMovedSha = git(dir, 'rev-parse', 'HEAD');
+
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : base0,
+                cwd              : dir,
+                headSha          : authMovedSha,
+                reviews          : [review('APPROVED', authApprovedSha, {login: 'neo-opus-vega'})]
+            });
+
+            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'moved line from remove() into open() on same base MUST be stale');
+            assert.equal(verdict.outcome, 'stale');
+            assert.equal(verdict.conclusion, 'neutral');
+            assert.ok(verdict.detail.includes('auth.mjs'));
+            arms++
+        }
+
+        // Same-head PR body edit stays current
         {
             const verdict = judgeApprovalFreshness({
                 authorAssociation: 'MEMBER',
@@ -329,15 +277,15 @@ try {
                 reviews          : [review('APPROVED', approvedSha, {login: 'neo-opus-vega'})]
             });
 
-            assert.equal(verdict.code, 'APPROVED_CURRENT', 'AC-1/AC-3 replay (#18738): same-head body edit stays APPROVED_CURRENT');
+            assert.equal(verdict.code, 'APPROVED_CURRENT', 'same-head body edit stays APPROVED_CURRENT');
             assert.equal(verdict.outcome, 'pass');
             assert.equal(verdict.conclusion, 'success');
             assert.ok(verdict.statusDescription.includes(approvedSha.slice(0, 7)));
             arms++
         }
 
-        // AC-1 & AC-3 replay: post-approval docs-only commit push invalidates approval (bd92fdf -> d05679b)
-        git(dir, 'checkout', '-qb', 'replay-72-docs', approvedSha);
+        // Post-approval docs-only commit push invalidates approval
+        git(dir, 'checkout', '-qb', 'docs-push', approvedSha);
         writeFileSync(join(dir, 'README.md'), '# Fixture\n\nPost-approval docs edit.\n', 'utf8');
         git(dir, 'commit', '-qam', 'docs: update README after approval');
         const docsPushSha = git(dir, 'rev-parse', 'HEAD');
@@ -351,7 +299,7 @@ try {
                 reviews          : [review('APPROVED', approvedSha, {login: 'neo-opus-ada'})]
             });
 
-            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-1/AC-3 replay (#72): docs-only commit push invalidates approval');
+            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'docs-only commit push invalidates approval');
             assert.equal(verdict.outcome, 'stale');
             assert.equal(verdict.conclusion, 'neutral');
             assert.ok(verdict.statusDescription.includes(approvedSha.slice(0, 7)));
@@ -360,19 +308,76 @@ try {
             arms++
         }
 
-        // AC-1 replay: multi-commit substantive push after approval invalidates approval (3cb4f24 -> a58ca22 -> d7e04ed)
-        git(dir, 'checkout', '-qb', 'replay-18743', approvedSha);
+        // ── Adversarial Case 2: stranger approves new head after content drift ───────────────────
+        for (const strangerAssoc of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', '']) {
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : base0,
+                cwd              : dir,
+                headSha          : docsPushSha,
+                reviews          : [
+                    review('APPROVED', approvedSha, {association: 'MEMBER', id: 1, login: 'neo-opus-vega', submittedAt: '2026-12-20T10:00:00Z'}),
+                    review('APPROVED', docsPushSha, {association: strangerAssoc, id: 2, login: 'driveby-user', submittedAt: '2026-12-20T11:00:00Z'})
+                ]
+            });
+
+            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', `stranger (${strangerAssoc || 'empty'}) approval on head MUST NOT clear stale maintainer approval`);
+            assert.equal(verdict.outcome, 'stale');
+            assert.equal(verdict.approver, 'neo-opus-vega');
+            assert.equal(verdict.approvedSha, approvedSha);
+            arms++
+        }
+
+        // Only a stranger approves -> NO_ACTIVE_APPROVAL (no eligible approval)
+        {
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : base0,
+                cwd              : dir,
+                headSha          : docsPushSha,
+                reviews          : [review('APPROVED', docsPushSha, {association: 'NONE', id: 1, login: 'driveby-user'})]
+            });
+
+            assert.equal(verdict.code, 'NO_ACTIVE_APPROVAL', 'stranger-only approval yields NO_ACTIVE_APPROVAL');
+            assert.equal(verdict.activeApprovals.length, 0);
+            arms++
+        }
+
+        // ── Adversarial Case 3: second maintainer approves older commit after fresh approval ─────
+        {
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : base0,
+                cwd              : dir,
+                headSha          : docsPushSha,
+                reviews          : [
+                    review('APPROVED', docsPushSha, {association: 'MEMBER', id: 10, login: 'neo-opus-ada', submittedAt: '2026-12-20T10:00:00Z'}),
+                    review('APPROVED', approvedSha, {association: 'MEMBER', id: 11, login: 'neo-opus-vega', submittedAt: '2026-12-20T10:05:00Z'})
+                ]
+            });
+
+            assert.equal(verdict.code, 'APPROVED_CURRENT', 'later approval on older commit MUST NOT shadow fresh eligible approval on head');
+            assert.equal(verdict.outcome, 'pass');
+            assert.equal(verdict.conclusion, 'success');
+            assert.equal(verdict.approver, 'neo-opus-ada');
+            assert.equal(verdict.approvedSha, docsPushSha);
+            arms++
+        }
+
+        // Multi-commit substantive push after approval invalidates approval
+        git(dir, 'checkout', '-qb', 'multi-push', approvedSha);
         const push2Lines = [...featLines];
-        push2Lines[20] = 'feat-line-21-followup-a58ca22';
+        push2Lines[20] = 'feat-line-21-followup';
         writeFileSync(join(dir, 'src.txt'), `${push2Lines.join('\n')}\n`, 'utf8');
         git(dir, 'commit', '-qam', 'fix: first post-approval push');
-        const midPushSha = git(dir, 'rev-parse', 'HEAD');
-        push2Lines[21] = 'feat-line-22-followup-d7e04ed';
+        push2Lines[21] = 'feat-line-22-followup';
         writeFileSync(join(dir, 'src.txt'), `${push2Lines.join('\n')}\n`, 'utf8');
         git(dir, 'commit', '-qam', 'fix: second post-approval push');
         const finalPushSha = git(dir, 'rev-parse', 'HEAD');
         {
-            assert.notEqual(midPushSha, finalPushSha);
             const verdict = judgeApprovalFreshness({
                 authorAssociation: 'COLLABORATOR',
                 authorLogin      : 'neo-gpt-euclid',
@@ -382,16 +387,30 @@ try {
                 reviews          : [review('APPROVED', approvedSha, {login: 'neo-opus-grace'})]
             });
 
-            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-1 replay (#18743): multi-commit push after approval is stale');
+            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', 'multi-commit push after approval is stale');
             assert.equal(verdict.outcome, 'stale');
-            assert.equal(verdict.conclusion, 'neutral');
             assert.ok(verdict.statusDescription.includes(approvedSha.slice(0, 7)));
             assert.ok(verdict.statusDescription.includes(finalPushSha.slice(0, 7)));
             assert.ok(verdict.statusDescription.includes('@neo-opus-grace'));
             arms++
         }
 
-        // Advance dev cleanly without touching context -> clean '=' rebase
+        // File mode change on same base MUST invalidate
+        git(dir, 'checkout', '-qb', 'mode-change', approvedSha);
+        chmodSync(join(dir, 'tool.sh'), 0o755);
+        git(dir, 'commit', '-qam', 'chore: chmod +x tool.sh');
+        const modeChangeSha = git(dir, 'rev-parse', 'HEAD');
+        assert.equal(judgeApprovalFreshness({
+            authorAssociation: 'MEMBER',
+            authorLogin      : 'neo-gemini-maryam',
+            baseSha          : base0,
+            cwd              : dir,
+            headSha          : modeChangeSha,
+            reviews          : [review('APPROVED', approvedSha)]
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'file mode change invalidates approval');
+        arms++;
+
+        // Advance dev cleanly without touching feature lines -> clean rebase (team AND outsider pass)
         git(dir, 'checkout', '-q', 'dev');
         writeFileSync(join(dir, 'unrelated.txt'), 'dev update\n', 'utf8');
         git(dir, 'add', 'unrelated.txt');
@@ -409,9 +428,8 @@ try {
             cwd              : dir,
             headSha          : cleanRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: clean team rebase stays fresh');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'clean team rebase stays fresh');
 
-        // Outside author doing the exact same clean rebase MUST invalidate
         assert.equal(judgeApprovalFreshness({
             authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
             authorLogin      : 'outside-dev',
@@ -419,19 +437,57 @@ try {
             cwd              : dir,
             headSha          : cleanRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_OUTSIDE_PUSH', 'AC-2: outside-author rebase invalidates approval');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'clean outside-author rebase with zero differing files stays fresh');
 
-        // Missing authorAssociation fails closed to outside
+        // Any eligible approval covering via mechanical rebase passes even when a newer review was on an older commit
+        {
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: 'MEMBER',
+                authorLogin      : 'neo-gemini-maryam',
+                baseSha          : baseClean,
+                cwd              : dir,
+                headSha          : cleanRebaseSha,
+                reviews          : [
+                    review('APPROVED', approvedSha, {association: 'MEMBER', id: 1, login: 'neo-opus-ada', submittedAt: '2026-12-20T10:00:00Z'}),
+                    review('APPROVED', docsPushSha, {association: 'MEMBER', id: 2, login: 'neo-opus-vega', submittedAt: '2026-12-20T11:00:00Z'})
+                ]
+            });
+
+            assert.equal(verdict.code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'any eligible approval covering head via merge-tree passes');
+            assert.equal(verdict.approver, 'neo-opus-ada');
+            assert.equal(verdict.approvedSha, approvedSha);
+            arms++
+        }
+        arms += 2;
+
+        // Clean squash: 2 approved commits squashed into 1 commit on updated base -> mechanical
+        git(dir, 'checkout', '-qb', 'multi-approved', base0);
+        writeFileSync(join(dir, 'part1.txt'), 'one\n', 'utf8');
+        git(dir, 'add', 'part1.txt');
+        git(dir, 'commit', '-qm', 'feat: part 1');
+        writeFileSync(join(dir, 'part2.txt'), 'two\n', 'utf8');
+        git(dir, 'add', 'part2.txt');
+        git(dir, 'commit', '-qm', 'feat: part 2');
+        const twoCommitApproved = git(dir, 'rev-parse', 'HEAD');
+
+        git(dir, 'checkout', '-qb', 'squashed-on-base', baseClean);
+        writeFileSync(join(dir, 'part1.txt'), 'one\n', 'utf8');
+        writeFileSync(join(dir, 'part2.txt'), 'two\n', 'utf8');
+        git(dir, 'add', 'part1.txt', 'part2.txt');
+        git(dir, 'commit', '-qm', 'feat: squashed parts 1 and 2');
+        const squashedSha = git(dir, 'rev-parse', 'HEAD');
+
         assert.equal(judgeApprovalFreshness({
-            authorLogin: 'unknown-dev',
-            baseSha    : baseClean,
-            cwd        : dir,
-            headSha    : cleanRebaseSha,
-            reviews    : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_OUTSIDE_PUSH', 'AC-2: missing authorAssociation fails closed to outside');
-        arms += 3;
+            authorAssociation: 'NONE',
+            authorLogin      : 'outside-dev',
+            baseSha          : baseClean,
+            cwd              : dir,
+            headSha          : squashedSha,
+            reviews          : [review('APPROVED', twoCommitApproved)]
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'clean squash onto updated base stays fresh regardless of author');
+        arms++;
 
-        // Advance dev modifying top lines + adjacent context line (line 18) -> '!' context-shift rebase
+        // Advance dev modifying top lines + adjacent context line -> context-shift rebase
         git(dir, 'checkout', '-q', 'dev');
         const devCtxLines = ['top-1', 'top-2', 'top-3', ...lines];
         devCtxLines[3 + 15] = 'function shiftedHeader() {';
@@ -451,9 +507,9 @@ try {
             cwd              : dir,
             headSha          : ctxRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: team rebase with shifted @@ and context lines stays fresh');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'rebase with shifted context lines stays fresh');
 
-        // Generated-file change during rebase: allowed only when declared in --generated-paths
+        // Generated-file change during rebase: team-only with --generated-paths; outsider lockfile MUST be stale
         git(dir, 'checkout', '-qb', 'rebase-gen', ctxRebaseSha);
         writeFileSync(join(dir, 'package-lock.json'), '{"version":"1.2.0"}\n', 'utf8');
         git(dir, 'commit', '--amend', '-qam', 'feat: core implementation');
@@ -466,7 +522,7 @@ try {
             cwd              : dir,
             headSha          : genRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-2: lockfile change during rebase fails without generatedPaths');
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'lockfile change during rebase fails without generatedPaths');
 
         assert.equal(judgeApprovalFreshness({
             authorAssociation: 'MEMBER',
@@ -476,7 +532,23 @@ try {
             generatedPaths   : ['package-lock.json'],
             headSha          : genRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: lockfile change during rebase passes with generatedPaths');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'team lockfile change during rebase passes with generatedPaths');
+
+        for (const outsiderAssoc of ['FIRST_TIME_CONTRIBUTOR', 'CONTRIBUTOR', 'NONE', '']) {
+            const verdict = judgeApprovalFreshness({
+                authorAssociation: outsiderAssoc,
+                authorLogin      : 'outside-dev',
+                baseSha          : baseCtx,
+                cwd              : dir,
+                generatedPaths   : ['package-lock.json'],
+                headSha          : genRebaseSha,
+                reviews          : [review('APPROVED', approvedSha)]
+            });
+
+            assert.equal(verdict.code, 'STALE_APPROVAL_CONTENT_CHANGED', `outsider (${outsiderAssoc || 'missing'}) lockfile change MUST be stale even with generatedPaths`);
+            assert.match(verdict.detail, /team authors only/i);
+            arms++
+        }
 
         // Content edit during rebase MUST invalidate
         git(dir, 'checkout', '-qb', 'rebase-content-edit', ctxRebaseSha);
@@ -492,25 +564,12 @@ try {
             authorLogin      : 'neo-gemini-maryam',
             baseSha          : baseCtx,
             cwd              : dir,
+            generatedPaths   : ['package-lock.json'],
             headSha          : contentEditRebaseSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-2: content edit during rebase invalidates approval');
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'content edit during rebase invalidates approval');
 
-        // Commit-message edit during rebase MUST invalidate
-        git(dir, 'checkout', '-qb', 'rebase-msg-edit', ctxRebaseSha);
-        git(dir, 'commit', '--amend', '-qm', 'feat: core implementation (reworded)');
-        const msgEditSha = git(dir, 'rev-parse', 'HEAD');
-
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'MEMBER',
-            authorLogin      : 'neo-gemini-maryam',
-            baseSha          : baseCtx,
-            cwd              : dir,
-            headSha          : msgEditSha,
-            reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-2: commit message edit during rebase invalidates approval');
-
-        // Binary edit blind spot: editing an already-changed binary file during rebase MUST invalidate
+        // Binary asset unchanged vs edited during rebase
         git(dir, 'checkout', '-qb', 'feat-bin', base0);
         writeFileSync(join(dir, 'asset.bin'), Buffer.from([0, 1, 2, 3, 4, 99]));
         git(dir, 'commit', '-qam', 'feat: update binary asset');
@@ -529,7 +588,7 @@ try {
             cwd              : dir,
             headSha          : cleanBinRebaseSha,
             reviews          : [review('APPROVED', approvedBinSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: unchanged binary asset across rebase stays fresh');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'unchanged binary asset across rebase stays fresh');
 
         assert.equal(judgeApprovalFreshness({
             authorAssociation: 'MEMBER',
@@ -538,10 +597,23 @@ try {
             cwd              : dir,
             headSha          : smuggledBinRebaseSha,
             reviews          : [review('APPROVED', approvedBinSha)]
-        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'AC-2: modified binary blob during rebase invalidates despite range-diff =');
-        arms += 7;
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'modified binary blob during rebase invalidates approval');
+        arms += 6;
 
-        // Clean base merge into approved branch
+        // Clean base merge into approved branch (team AND outsider pass; intermediate base ancestor works too)
+        git(dir, 'checkout', '-qb', 'merge-clean-mid', approvedSha);
+        git(dir, 'merge', '--no-edit', baseClean);
+        const midMergeSha = git(dir, 'rev-parse', 'HEAD');
+
+        assert.equal(judgeApprovalFreshness({
+            authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
+            authorLogin      : 'outside-dev',
+            baseSha          : baseCtx,
+            cwd              : dir,
+            headSha          : midMergeSha,
+            reviews          : [review('APPROVED', approvedSha)]
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'clean merge of intermediate base ancestor stays fresh via merge-base(base, head)');
+
         git(dir, 'checkout', '-qb', 'merge-clean', approvedSha);
         git(dir, 'merge', '--no-edit', baseCtx);
         const cleanMergeSha = git(dir, 'rev-parse', 'HEAD');
@@ -553,65 +625,9 @@ try {
             cwd              : dir,
             headSha          : cleanMergeSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: clean team base merge stays fresh');
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'clean base merge stays fresh');
 
-        // Outside-author PR with team-authored clean 2-parent base merge (including web-flow committer)
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
-            authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            commits          : [{author: {login: 'tobiu'}, committer: {login: 'web-flow'}, sha: cleanMergeSha}],
-            cwd              : dir,
-            headSha          : cleanMergeSha,
-            reviews          : [review('APPROVED', approvedSha, {association: 'OWNER', login: 'tobiu'})]
-        }).code, 'APPROVED_MECHANICAL_MERGE', 'AC-2: maintainer-authored clean base merge on outside PR stays fresh');
-
-        // Outside-author PR with team-authored merge proven via roster
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'NONE',
-            authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            commits          : [{author: {login: 'neo-gemini-maryam'}, committer: {login: 'neo-gemini-maryam'}, sha: cleanMergeSha}],
-            cwd              : dir,
-            headSha          : cleanMergeSha,
-            reviews          : [review('APPROVED', approvedSha, {association: 'COLLABORATOR', login: 'neo-opus-vega'})],
-            team             : new Set(['neo-gemini-maryam'])
-        }).code, 'APPROVED_MECHANICAL_MERGE', 'AC-2: roster-authored clean base merge on outside PR stays fresh');
-
-        // Outside-author PR with outside-authored clean base merge -> stale
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
-            authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            commits          : [{author: {login: 'outside-dev'}, committer: {login: 'outside-dev'}, sha: cleanMergeSha}],
-            cwd              : dir,
-            headSha          : cleanMergeSha,
-            reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_OUTSIDE_PUSH', 'AC-2: outside-authored merge invalidates approval');
-
-        // Outside-author PR with spoofed author + non-team committer -> stale
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
-            authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            commits          : [{author: {login: 'tobiu'}, committer: {login: 'outside-dev'}, sha: cleanMergeSha}],
-            cwd              : dir,
-            headSha          : cleanMergeSha,
-            reviews          : [review('APPROVED', approvedSha, {association: 'OWNER', login: 'tobiu'})]
-        }).code, 'STALE_APPROVAL_OUTSIDE_PUSH', 'AC-2: spoofed author with non-team committer fails closed');
-
-        // Outside-author PR with missing commits metadata -> stale
-        assert.equal(judgeApprovalFreshness({
-            authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
-            authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            cwd              : dir,
-            headSha          : cleanMergeSha,
-            reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_OUTSIDE_PUSH', 'AC-2: outside merge without commit metadata fails closed');
-        arms += 6;
-
-        // Smuggled edit inside merge commit (Euclid merge-edit control)
+        // Evil merge: smuggled edit inside merge commit MUST invalidate
         git(dir, 'checkout', '-qb', 'merge-smuggled', approvedSha);
         git(dir, 'merge', '--no-commit', baseCtx);
         writeFileSync(join(dir, 'README.md'), '# Fixture\n\nSmuggled inside merge commit.\n', 'utf8');
@@ -626,19 +642,43 @@ try {
             cwd              : dir,
             headSha          : smuggledMergeSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_MERGE_EDIT', 'AC-2: smuggled edit inside team merge commit caught by remerge-diff');
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'evil merge edit inside merge commit invalidates approval');
+
+        // Merge conflict on generated path only: passes for team with generatedPaths, fails for outsider
+        git(dir, 'checkout', '-q', 'dev');
+        writeFileSync(join(dir, 'package-lock.json'), '{"version":"1.0.9"}\n', 'utf8');
+        git(dir, 'commit', '-qam', 'chore: dev updates lockfile');
+        const baseGenConflict = git(dir, 'rev-parse', 'HEAD');
+
+        git(dir, 'checkout', '-qb', 'merge-gen-conflict', approvedSha);
+        const genConflictMerge = spawnSync('git', ['merge', '--no-edit', baseGenConflict], {cwd: dir, encoding: 'utf8'});
+        assert.notEqual(genConflictMerge.status, 0, 'fixture must produce a real lockfile merge conflict');
+        writeFileSync(join(dir, 'package-lock.json'), '{"version":"1.2.9"}\n', 'utf8');
+        git(dir, 'add', 'package-lock.json');
+        git(dir, 'commit', '--no-edit');
+        const genConflictResolvedSha = git(dir, 'rev-parse', 'HEAD');
+
+        assert.equal(judgeApprovalFreshness({
+            authorAssociation: 'MEMBER',
+            authorLogin      : 'neo-gemini-maryam',
+            baseSha          : baseGenConflict,
+            cwd              : dir,
+            generatedPaths   : ['package-lock.json'],
+            headSha          : genConflictResolvedSha,
+            reviews          : [review('APPROVED', approvedSha)]
+        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'team lockfile conflict resolved within generatedPaths passes');
 
         assert.equal(judgeApprovalFreshness({
             authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
             authorLogin      : 'outside-dev',
-            baseSha          : baseCtx,
-            commits          : [{author: {login: 'tobiu'}, committer: {login: 'tobiu'}, sha: smuggledMergeSha}],
+            baseSha          : baseGenConflict,
             cwd              : dir,
-            headSha          : smuggledMergeSha,
-            reviews          : [review('APPROVED', approvedSha, {association: 'OWNER', login: 'tobiu'})]
-        }).code, 'STALE_APPROVAL_MERGE_EDIT', 'AC-2: smuggled edit inside maintainer merge on outside PR caught by remerge-diff');
+            generatedPaths   : ['package-lock.json'],
+            headSha          : genConflictResolvedSha,
+            reviews          : [review('APPROVED', approvedSha)]
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'outsider lockfile conflict fails closed even with generatedPaths');
 
-        // Conflict-marker-only merge resolution vs dropping a line in conflict resolution
+        // Merge conflict on non-generated file MUST fail closed as stale (even when conflict markers are stripped)
         git(dir, 'checkout', '-q', 'dev');
         const conflictBaseLines = [...devCtxLines];
         conflictBaseLines[3 + 19] = 'dev-conflict-line-20';
@@ -646,24 +686,43 @@ try {
         git(dir, 'commit', '-qam', 'chore: dev touches line 20');
         const baseConflict = git(dir, 'rev-parse', 'HEAD');
 
-        git(dir, 'checkout', '-qb', 'merge-markers-only', approvedSha);
+        git(dir, 'checkout', '-qb', 'merge-src-conflict', approvedSha);
         const conflictMerge = spawnSync('git', ['merge', '--no-edit', baseConflict], {cwd: dir, encoding: 'utf8'});
-        assert.notEqual(conflictMerge.status, 0, 'fixture must produce a real merge conflict');
-        const conflictedText = readFileSync(join(dir, 'src.txt'), 'utf8'),
+        assert.notEqual(conflictMerge.status, 0, 'fixture must produce a real src.txt merge conflict');
+        const conflictedText  = readFileSync(join(dir, 'src.txt'), 'utf8'),
               markersStripped = conflictedText.split('\n').filter(line => !/^(?:<{7}|={7}|>{7})/.test(line)).join('\n');
         writeFileSync(join(dir, 'src.txt'), markersStripped, 'utf8');
-        git(dir, 'add', 'src.txt');
+        writeFileSync(join(dir, 'package-lock.json'), '{"version":"1.2.9"}\n', 'utf8');
+        git(dir, 'add', 'src.txt', 'package-lock.json');
         git(dir, 'commit', '--no-edit');
-        const markersOnlySha = git(dir, 'rev-parse', 'HEAD');
+        const srcConflictResolvedSha = git(dir, 'rev-parse', 'HEAD');
 
         assert.equal(judgeApprovalFreshness({
             authorAssociation: 'MEMBER',
             authorLogin      : 'neo-gemini-maryam',
             baseSha          : baseConflict,
             cwd              : dir,
-            headSha          : markersOnlySha,
+            generatedPaths   : ['package-lock.json'],
+            headSha          : srcConflictResolvedSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'APPROVED_MECHANICAL_BASE_UPDATE', 'AC-2: conflict-markers-only merge resolution stays fresh');
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'merge conflict on non-generated file fails closed as stale');
+
+        // Unrelated histories fail closed as unverifiable
+        git(dir, 'checkout', '--orphan', 'orphan-branch');
+        git(dir, 'rm', '-rfq', '.');
+        writeFileSync(join(dir, 'orphan.txt'), 'orphan\n', 'utf8');
+        git(dir, 'add', 'orphan.txt');
+        git(dir, 'commit', '-qm', 'chore: orphan commit');
+        const orphanSha = git(dir, 'rev-parse', 'HEAD');
+
+        assert.equal(judgeApprovalFreshness({
+            authorAssociation: 'MEMBER',
+            authorLogin      : 'neo-gemini-maryam',
+            baseSha          : baseClean,
+            cwd              : dir,
+            headSha          : orphanSha,
+            reviews          : [review('APPROVED', approvedSha)]
+        }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'unrelated head history fails closed as unverifiable');
 
         // Unreachable approved SHA -> STALE_APPROVAL_UNVERIFIABLE_DELTA
         assert.equal(judgeApprovalFreshness({
@@ -673,7 +732,7 @@ try {
             cwd              : dir,
             headSha          : cleanRebaseSha,
             reviews          : [review('APPROVED', 'deadbeef'.repeat(5))]
-        }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'AC-2: unreachable approved SHA fails closed');
+        }).code, 'STALE_APPROVAL_UNVERIFIABLE_DELTA', 'unreachable approved SHA fails closed');
 
         // Superseded approval -> NO_ACTIVE_APPROVAL
         assert.equal(judgeApprovalFreshness({
@@ -686,7 +745,7 @@ try {
                 review('APPROVED', approvedSha, {id: 1, submittedAt: '2026-12-20T10:00:00Z'}),
                 review('CHANGES_REQUESTED', docsPushSha, {id: 2, submittedAt: '2026-12-20T11:00:00Z'})
             ]
-        }).code, 'NO_ACTIVE_APPROVAL', 'AC-2: superseded approval yields NO_ACTIVE_APPROVAL');
+        }).code, 'NO_ACTIVE_APPROVAL', 'superseded approval yields NO_ACTIVE_APPROVAL');
 
         // Truncated reviews -> REVIEWS_TRUNCATED
         assert.equal(judgeApprovalFreshness({
@@ -696,9 +755,10 @@ try {
             cwd              : dir,
             headSha          : approvedSha,
             reviews          : {reviews: [review('APPROVED', approvedSha)], truncated: true}
-        }).code, 'REVIEWS_TRUNCATED', 'AC-2: truncated reviews fails closed');
+        }).code, 'REVIEWS_TRUNCATED', 'truncated reviews fails closed');
+        arms += 10;
 
-        // Bare git repository check (Layer 2 pull_request_target runtime model)
+        // Bare git repository check (zero working tree)
         const bareDir = tempDir('approval-bare-');
         git(bareDir, 'clone', '--bare', '--quiet', dir, bareDir);
 
@@ -718,7 +778,7 @@ try {
             cwd              : bareDir,
             headSha          : smuggledMergeSha,
             reviews          : [review('APPROVED', approvedSha)]
-        }).code, 'STALE_APPROVAL_MERGE_EDIT', 'bare repo catches smuggled merge edit without any working tree');
+        }).code, 'STALE_APPROVAL_CONTENT_CHANGED', 'bare repo catches smuggled merge edit without any working tree');
 
         // CLI checks: strict vs --advisory, --summary-file, --roster, exit code 2, symlink entrypoint
         const ioDir       = tempDir('approval-cli-'),
@@ -742,7 +802,7 @@ try {
         assert.equal(JSON.parse(strictOut.join('')).code, 'STALE_APPROVAL_CONTENT_CHANGED');
 
         const summaryText = readFileSync(summaryFile, 'utf8');
-        assert.ok(summaryText.includes(WITHDRAWAL_REMINDER), 'AC-5: stale summary carries withdrawal reminder with hold tokens');
+        assert.ok(summaryText.includes(WITHDRAWAL_REMINDER), 'stale summary carries withdrawal reminder with hold tokens');
         assert.ok(summaryText.includes('[MERGE_HOLD]') && summaryText.includes('[RE_REVIEW_HOLD]'));
 
         const advisoryCode = await run([
@@ -753,11 +813,11 @@ try {
         assert.equal(advisoryCode, 0, 'CLI exits 0 on stale approval under --advisory');
 
         const rosterCode = await run([
-            '--cwd', dir, '--head', cleanRebaseSha, '--base', baseClean, '--reviews-file', reviewsFile,
+            '--cwd', dir, '--head', genRebaseSha, '--base', baseCtx, '--reviews-file', reviewsFile,
             '--author-login', 'neo-gemini-maryam', '--author-association', 'NONE',
-            '--roster', rosterFile, '--json'
+            '--roster', rosterFile, '--generated-paths', '["package-lock.json"]', '--json'
         ], {error: () => {}, out: () => {}});
-        assert.equal(rosterCode, 0, 'CLI admits roster-member mechanical rebase');
+        assert.equal(rosterCode, 0, 'CLI admits roster-member generated-path rebase');
 
         const truncAdvisoryCode = await run([
             '--cwd', dir, '--head', approvedSha, '--base', base0, '--reviews-file', truncFile,
@@ -765,6 +825,7 @@ try {
         ], {error: () => {}, out: () => {}});
         assert.equal(truncAdvisoryCode, 2, 'CLI exits 2 on truncated reviews even with --advisory');
 
+        assert.equal(await run(['--commits-file', reviewsFile, '--head', approvedSha, '--base', base0, '--reviews-file', reviewsFile], {error: () => {}, out: () => {}}), 2, 'removed --commits-file flag rejected with exit 2');
         assert.equal(await run(['--bogus'], {error: () => {}, out: () => {}}), 2, 'unknown flag exits 2');
         assert.equal(await run(['--head', 'not-a-sha', '--base', base0, '--reviews-file', reviewsFile], {error: () => {}, out: () => {}}), 2, 'invalid SHA exits 2');
         assert.equal(await run(['--head', approvedSha, '--base', base0, '--reviews-file', join(ioDir, 'missing.json')], {error: () => {}, out: () => {}}), 2, 'missing reviews file exits 2');
@@ -774,10 +835,10 @@ try {
         symlinkSync(GUARD, link);
         const symRes = spawnSync(process.execPath, [link, '--cwd', dir, '--head', docsPushSha, '--base', base0, '--reviews-file', reviewsFile, '--author-association', 'MEMBER'], {encoding: 'utf8'});
         assert.equal(symRes.status, 1, 'CLI runs properly through a symlinked bin entrypoint');
-        arms += 17
+        arms += 14
     }
 
-    // ── 7. AC-5 literal hold-token surfacing across active-moment surfaces ───────────────────────
+    // ── 5. Literal hold-token surfacing across active-moment surfaces ────────────────────────────
     {
         const
             skillMd        = readFileSync(join(root, '.agents/skills/pr-review/SKILL.md'), 'utf8'),
@@ -792,12 +853,12 @@ try {
             ['check-pr-review-body REMEDIES.COMMENT_ACTION_PACKET', REMEDIES.COMMENT_ACTION_PACKET]
         ]) {
             assert.ok(text.includes('[MERGE_HOLD]') && text.includes('[RE_REVIEW_HOLD]'),
-                `AC-5: ${label} must surface literal [MERGE_HOLD] and [RE_REVIEW_HOLD] tokens`);
+                `${label} must surface literal [MERGE_HOLD] and [RE_REVIEW_HOLD] tokens`);
             arms++
         }
     }
 
-    // ── 8. Packed tarball CLI and subpath export smoke test ──────────────────────────────────────
+    // ── 6. Packed tarball CLI and subpath export smoke test ──────────────────────────────────────
     {
         const listing = spawnSync('npm', ['pack', '--dry-run', '--json'], {cwd: root, encoding: 'utf8'});
         assert.equal(listing.status, 0, `npm pack --dry-run failed: ${listing.stderr}`);
@@ -829,10 +890,10 @@ try {
 
         const exportCheck = spawnSync(process.execPath, [
             '--input-type=module', '-e',
-            "import * as m from 'neo-agent-skills/approval-freshness'; const fns = ['judgeApprovalFreshness','resolveActiveApprovals','classifyRangeDiff','classifyRemergeDiff','isTeamActor','formatStatusDescription','run']; if (!fns.every(k => typeof m[k] === 'function')) process.exit(1); process.stdout.write(String(fns.length));"
+            "import * as m from 'neo-agent-skills/approval-freshness'; const fns = ['judgeApprovalFreshness','resolveActiveApprovals','isTeamActor','formatStatusDescription','run']; if (!fns.every(k => typeof m[k] === 'function')) process.exit(1); process.stdout.write(String(fns.length));"
         ], {cwd: installDir, encoding: 'utf8'});
         assert.equal(exportCheck.status, 0, `subpath export failed: ${exportCheck.stderr}`);
-        assert.equal(exportCheck.stdout, '7', 'subpath export exposes all 7 required functions');
+        assert.equal(exportCheck.stdout, '5', 'subpath export exposes all 5 required functions');
         arms += 5
     }
 

@@ -268,13 +268,14 @@ export function validateReusablePrBaseline(source) {
               ['PR-body anchors rendered_surface_paths through env', /^\s*RENDERED_SURFACE_PATHS: \$\{\{ inputs\.rendered_surface_paths \}\}\s*$/m, anchorsStep],
               ['PR-body anchors pass rendered-paths', /--rendered-paths "\$\{RENDERED_SURFACE_PATHS\}"/, anchorsStep],
               ['approval-freshness live reviews fetch', /github\.rest\.pulls\.listReviews/, readReviewsStep],
-              ['approval-freshness outside commits fetch', /github\.rest\.pulls\.listCommits/, readReviewsStep],
               ['approval-freshness reviews file in runner.temp', /^\s*REVIEWS_FILE: \$\{\{ runner\.temp \}\}\/pr-reviews\.json\s*$/m, readReviewsStep],
+              ['approval-freshness eligible approved SHAs file in runner.temp', /^\s*APPROVED_SHAS_FILE: \$\{\{ runner\.temp \}\}\/pr-approved-shas\.txt\s*$/m, readReviewsStep],
+              ['approval-freshness filters fetched SHAs to eligible associations', /new Set\(\['OWNER', 'MEMBER', 'COLLABORATOR'\]\)/, readReviewsStep],
               ['approval-freshness isolated absolute bin', bin('neo-agent-skills-approval-freshness'), freshnessStep],
               ['approval-freshness isolated runner root', GUARD_ROOT, freshnessStep],
               ['approval-freshness checked in the caller workspace', WORKSPACE, freshnessStep],
               ['approval-freshness runs in advisory mode', /--advisory/, freshnessStep],
-              ['approval-freshness fetches missing approved SHA read-only', /git fetch --no-tags origin "\$\{approved_sha\}" \|\| true/, freshnessStep],
+              ['approval-freshness fetches every missing eligible approved SHA read-only', /while IFS= read -r sha[\s\S]*git fetch --no-tags origin "\$\{sha\}" \|\| true[\s\S]*done < "\$\{APPROVED_SHAS_FILE\}"/, freshnessStep],
               ['approval-freshness emits warning and summary on stale', /::warning title=Approval freshness::[\s\S]*GITHUB_STEP_SUMMARY/, freshnessStep],
               ['guards input default', /^      guards:\n(?:        .*\n)*?        default: '\[\]'\n/m],
               ['guards job id', /^  guards:\n/m],
@@ -378,6 +379,8 @@ export function validateReusablePrBaseline(source) {
     if (/\$\{\{/.test(runScripts(code(guidesStep)))) failures.push('guides skip list interpolated into run:');
     if (/\$\{\{/.test(runScripts(code(anchorsStep)))) failures.push('PR-body anchors interpolate expressions into run:');
     if (/\$\{\{/.test(runScripts(code(freshnessStep)))) failures.push('approval-freshness interpolates expressions into run:');
+    if (/listCommits|COMMITS_FILE|--commits-file/.test(code(readReviewsStep + freshnessStep))) failures.push('approval-freshness fetches PR commits unnecessarily');
+    if (/CHANGES_REQUESTED|DISMISSED|group_by/.test(code(readReviewsStep + freshnessStep))) failures.push('approval-freshness duplicates review-state resolution in workflow');
 
     // ── The PR-body steps' own invariants ──────────────────────────────────────────────────────────
     //
@@ -1385,8 +1388,14 @@ describe('reusable PR baseline contract', () => {
             inStep('Approval freshness', 'neo-agent-skills-guards', 'neo-agent-skills-guards-shadow'),
             'missing approval-freshness isolated runner root');
         expectMutationFailure('approval-freshness skips read-only approved SHA fetch', source,
-            inStep('Approval freshness', 'git fetch --no-tags origin "${approved_sha}" || true', 'true'),
-            'missing approval-freshness fetches missing approved SHA read-only');
+            inStep('Approval freshness', 'git fetch --no-tags origin "${sha}" || true', 'true'),
+            'missing approval-freshness fetches every missing eligible approved SHA read-only');
+        expectMutationFailure('approval-freshness reintroduces PR commits fetch', source,
+            inStep('Read live pull-request reviews', 'fs.writeFileSync(process.env.REVIEWS_FILE', 'await github.rest.pulls.listCommits({});\n            fs.writeFileSync(process.env.REVIEWS_FILE'),
+            'approval-freshness fetches PR commits unnecessarily');
+        expectMutationFailure('approval-freshness duplicates review-state resolution in jq', source,
+            inStep('Approval freshness', 'if [ -s "${APPROVED_SHAS_FILE}" ]; then', '# group_by\n          jq -r "group_by(.id)" "${REVIEWS_FILE}" >/dev/null\n          if [ -s "${APPROVED_SHAS_FILE}" ]; then'),
+            'approval-freshness duplicates review-state resolution in workflow');
         expectMutationFailure('approval-freshness drops warning annotation', source,
             inStep('Approval freshness', 'echo "::warning title=Approval freshness::${desc}"', 'echo "${desc}"'),
             'missing approval-freshness emits warning and summary on stale');

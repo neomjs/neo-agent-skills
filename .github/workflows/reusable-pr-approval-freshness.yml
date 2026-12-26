@@ -1,9 +1,10 @@
 # Self-clearing PR Check Run for pull-request approval freshness, for repositories consuming neo-agent-skills.
 #
 # Publishes a Check Run named `Approval freshness` on the live PR head commit:
-# - `conclusion: 'success'` when no active approval exists, the newest active approval matches the current
-#   head, or the head moved via a verified mechanical base update / team-authored base merge.
-# - `conclusion: 'neutral'` when an earlier approval is stale for the current head (never deadlocking merge
+# - `conclusion: 'success'` when no eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) active approval exists,
+#   any active eligible approval matches the current head, or the head matches `git merge-tree --write-tree`
+#   of `merge-base(base, head)` and an active eligible approved commit.
+# - `conclusion: 'neutral'` when no active eligible approval covers the current head (never deadlocking merge
 #   controls or blocking re-review on red CI, while visibly flagging both SHAs, the approver, and the
 #   `[MERGE_HOLD]` / `[RE_REVIEW_HOLD]` withdrawal reminder).
 #
@@ -123,13 +124,14 @@ jobs:
           npm install --prefix "${SKILLS_ROOT}" --ignore-scripts --package-lock=false --no-save
           "neo-agent-skills@${SKILLS_VERSION}"
 
-      # Fetch LIVE PR metadata, reviews, and (for outside authors) commits. Untrusted text stays in
-      # workflow-owned JSON files under runner.temp and never enters a shell.
+      # Fetch LIVE PR metadata and reviews. Untrusted text stays in workflow-owned files under runner.temp
+      # and never enters a shell. Every unique eligible (`OWNER`, `MEMBER`, `COLLABORATOR`) approved commit
+      # SHA distinct from head is recorded so the bare git step fetches them all.
       - name: Read live pull-request state and reviews
         id: pr
         uses: actions/github-script@v9
         env:
-          COMMITS_FILE: ${{ runner.temp }}/pr-commits.json
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
           REVIEWS_FILE: ${{ runner.temp }}/pr-reviews.json
         with:
           script: |
@@ -137,7 +139,6 @@ jobs:
                   {owner, repo} = context.repo,
                   pull_number   = context.payload.pull_request.number,
                   teamAssocs    = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']),
-                  formalStates  = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']),
                   fullShaRe     = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i,
                   maxPages      = 20;
 
@@ -157,7 +158,8 @@ jobs:
                 throw new Error('Live pull request did not report valid head and base commit SHAs.')
             }
 
-            const reviews = [];
+            const reviews      = [],
+                  approvedShas = new Set();
             let truncated = false;
 
             for (let page = 1; page <= maxPages + 1; page++) {
@@ -169,6 +171,10 @@ jobs:
                 }
 
                 for (const review of data) {
+                    const reviewAssoc = String(review.author_association ?? '').trim().toUpperCase(),
+                          state       = String(review.state ?? '').trim().toUpperCase(),
+                          sha         = typeof review.commit_id === 'string' ? review.commit_id.trim().toLowerCase() : '';
+
                     reviews.push({
                         author_association: review.author_association ?? '',
                         commit_id         : review.commit_id ?? null,
@@ -176,76 +182,23 @@ jobs:
                         state             : review.state,
                         submitted_at      : review.submitted_at ?? '',
                         user              : {login: review.user?.login ?? 'ghost'}
-                    })
+                    });
+
+                    if (state === 'APPROVED' && teamAssocs.has(reviewAssoc) && fullShaRe.test(sha) && sha !== headSha) {
+                        approvedShas.add(sha)
+                    }
                 }
 
                 if (data.length < 100) break
             }
 
             fs.writeFileSync(process.env.REVIEWS_FILE, JSON.stringify({reviews, truncated}));
-
-            if (!teamAssocs.has(assoc)) {
-                const commits = [];
-                let commitsTruncated = false;
-
-                for (let page = 1; page <= maxPages + 1; page++) {
-                    const {data} = await github.rest.pulls.listCommits({owner, repo, pull_number, per_page: 100, page});
-
-                    if (page > maxPages) {
-                        if (data.length > 0) commitsTruncated = true;
-                        break
-                    }
-
-                    for (const commit of data) {
-                        commits.push({
-                            author   : {login: commit.author?.login ?? ''},
-                            committer: {login: commit.committer?.login ?? ''},
-                            sha      : commit.sha
-                        })
-                    }
-
-                    if (data.length < 100) break
-                }
-
-                fs.writeFileSync(process.env.COMMITS_FILE, JSON.stringify({commits, truncated: commitsTruncated}))
-            }
-
-            const formal = reviews
-                .filter(review => formalStates.has(String(review.state || '').toUpperCase()))
-                .sort((a, b) => {
-                    const aMs = Date.parse(a.submitted_at || '') || 0,
-                          bMs = Date.parse(b.submitted_at || '') || 0;
-
-                    if (aMs !== bMs) return aMs - bMs;
-                    return Number(a.id || 0) - Number(b.id || 0)
-                });
-
-            const latestByReviewer = new Map();
-
-            for (const review of formal) {
-                latestByReviewer.set(String(review.user?.login || 'ghost').toLowerCase(), review)
-            }
-
-            const active = [...latestByReviewer.values()]
-                .filter(review => String(review.state || '').toUpperCase() === 'APPROVED')
-                .sort((a, b) => {
-                    const aMs = Date.parse(a.submitted_at || '') || 0,
-                          bMs = Date.parse(b.submitted_at || '') || 0;
-
-                    if (aMs !== bMs) return bMs - aMs;
-                    return Number(b.id || 0) - Number(a.id || 0)
-                });
-
-            const newestApproved = active[0]?.commit_id && fullShaRe.test(active[0].commit_id)
-                ? active[0].commit_id.toLowerCase()
-                : '';
+            fs.writeFileSync(process.env.APPROVED_SHAS_FILE, [...approvedShas].map(sha => `${sha}\n`).join(''));
 
             core.setOutput('head_sha', headSha);
             core.setOutput('base_sha', baseSha);
             core.setOutput('author_login', author);
-            core.setOutput('author_association', assoc);
-            core.setOutput('approved_sha', newestApproved);
-            core.setOutput('has_active_approval', String(active.length > 0))
+            core.setOutput('author_association', assoc)
 
       - name: Read the team roster
         if: ${{ steps.pr.outputs.merged != 'true' && inputs.team_roster_repository != '' }}
@@ -259,10 +212,9 @@ jobs:
       - name: Fetch bare pull-request history
         if: ${{ steps.pr.outputs.merged != 'true' }}
         env:
-          APPROVED_SHA: ${{ steps.pr.outputs.approved_sha }}
+          APPROVED_SHAS_FILE: ${{ runner.temp }}/pr-approved-shas.txt
           BASE_SHA: ${{ steps.pr.outputs.base_sha }}
           GITHUB_TOKEN: ${{ github.token }}
-          HAS_ACTIVE_APPROVAL: ${{ steps.pr.outputs.has_active_approval }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_GIT_DIR: ${{ runner.temp }}/pr-git
           PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
@@ -273,7 +225,7 @@ jobs:
           git init --bare --quiet "${PR_GIT_DIR}"
           git -C "${PR_GIT_DIR}" remote add origin "${REPO_URL}"
 
-          if [ "${HAS_ACTIVE_APPROVAL}" = "true" ] && [ "${APPROVED_SHA}" != "${HEAD_SHA}" ]; then
+          if [ -s "${APPROVED_SHAS_FILE}" ]; then
             auth_b64="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
             auth_hdr="http.${SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth_b64}"
 
@@ -284,9 +236,11 @@ jobs:
               git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${HEAD_SHA}" || true
             fi
 
-            if [[ "${APPROVED_SHA}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && ! git -C "${PR_GIT_DIR}" cat-file -e "${APPROVED_SHA}^{commit}" 2>/dev/null; then
-              git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${APPROVED_SHA}" || true
-            fi
+            while IFS= read -r sha || [ -n "${sha}" ]; do
+              if [[ "${sha}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] && ! git -C "${PR_GIT_DIR}" cat-file -e "${sha}^{commit}" 2>/dev/null; then
+                git -C "${PR_GIT_DIR}" -c "${auth_hdr}" fetch --no-tags origin "${sha}" || true
+              fi
+            done < "${APPROVED_SHAS_FILE}"
           fi
 
       - name: Evaluate approval freshness
@@ -295,7 +249,6 @@ jobs:
           AUTHOR_ASSOCIATION: ${{ steps.pr.outputs.author_association }}
           AUTHOR_LOGIN: ${{ steps.pr.outputs.author_login }}
           BASE_SHA: ${{ steps.pr.outputs.base_sha }}
-          COMMITS_FILE: ${{ runner.temp }}/pr-commits.json
           GENERATED_PATHS: ${{ inputs.generated_paths }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_GIT_DIR: ${{ runner.temp }}/pr-git
@@ -318,7 +271,6 @@ jobs:
             --summary-file "${SUMMARY_FILE}"
           )
           [ -n "${ROSTER}" ] && args+=(--roster "${ROSTER}")
-          [ -f "${COMMITS_FILE}" ] && args+=(--commits-file "${COMMITS_FILE}")
 
           "${SKILLS_ROOT}/node_modules/.bin/neo-agent-skills-approval-freshness" "${args[@]}" > "${VERDICT_FILE}"
           cat "${VERDICT_FILE}"

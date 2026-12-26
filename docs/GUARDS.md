@@ -193,7 +193,7 @@ For these explicit routes the read-only job checks up to 20 distinct issues in t
 npx --no-install neo-agent-skills-approval-freshness \
   --head <head-sha> --base <base-sha> --reviews-file reviews.json \
   --author-login <login> --author-association <assoc> [--roster roster.mjs] \
-  [--commits-file commits.json] [--generated-paths '[]'] [--cwd <dir>] \
+  [--generated-paths '[]'] [--cwd <dir>] \
   [--json] [--advisory] [--summary-file summary.md]
 ```
 
@@ -201,25 +201,22 @@ npx --no-install neo-agent-skills-approval-freshness \
 import {judgeApprovalFreshness} from 'neo-agent-skills/approval-freshness';
 ```
 
-GitHub keeps an earlier `APPROVED` review green after subsequent pushes invalidate it. This guard resolves formal reviews (`APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`; `COMMENTED` never supersedes) per reviewer by `(submitted_at, id)` and judges the newest active approval against `--head`:
+GitHub keeps an earlier `APPROVED` review green after subsequent pushes invalidate it. This guard resolves formal reviews (`APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`; `COMMENTED` never supersedes) per reviewer by `(submitted_at, id)`, counts only approvals from eligible repository-team reviewers (`OWNER`, `MEMBER`, `COLLABORATOR`), and passes when **any** active eligible approval covers `--head`:
 
 | code | outcome / Check Run | meaning |
 |---|---|---|
-| `NO_ACTIVE_APPROVAL` | `pass` / `success` | no reviewer currently holds an active approval |
-| `APPROVED_CURRENT` | `pass` / `success` | newest active approval matches `--head` (same-head PR body edits stay valid) |
-| `APPROVED_MECHANICAL_BASE_UPDATE` | `pass` / `success` | team author rebased/merged base cleanly: `git range-diff` shows only shifted `@@`/context lines (or `--generated-paths`), non-generated binary blobs are unchanged, and `git log --merges --remerge-diff` shows no `+` lines and at most removed conflict markers |
-| `APPROVED_MECHANICAL_MERGE` | `pass` / `success` | outside-author PR where commit metadata proves every commit in `approved..head` is a clean 2-parent base merge authored by a team actor |
-| `STALE_APPROVAL_CONTENT_CHANGED` | `stale` / `neutral` | head moved with content changes (including docs-only commits), added/dropped commits, commit-message edits, renames, or binary edits |
-| `STALE_APPROVAL_MERGE_EDIT` | `stale` / `neutral` | merge commit introduced edits beyond removing conflict markers |
-| `STALE_APPROVAL_OUTSIDE_PUSH` | `stale` / `neutral` | outside author pushed or rebased after approval (missing `author_association` fails closed to outside) |
-| `STALE_APPROVAL_UNVERIFIABLE_DELTA` | `stale` / `neutral` | approved SHA is missing, unreachable, or `merge-base`/git inspection failed |
+| `NO_ACTIVE_APPROVAL` | `pass` / `success` | no eligible reviewer (`OWNER`, `MEMBER`, `COLLABORATOR`) currently holds an active approval |
+| `APPROVED_CURRENT` | `pass` / `success` | an active eligible approval matches `--head` directly (same-head PR body edits stay valid) |
+| `APPROVED_MECHANICAL_BASE_UPDATE` | `pass` / `success` | `git merge-tree --write-tree` of `merge-base(base, head)` and an active eligible approved commit matches `--head` with zero differing files (covering rebase, base merge, squash, binary files, and clean merges regardless of who pushed); `--generated-paths` exemptions apply to team authors only |
+| `STALE_APPROVAL_CONTENT_CHANGED` | `stale` / `neutral` | no active eligible approval matches `--head` or merges cleanly to it (content or docs edits, moved lines, binary edits, merge-commit edits, non-exempt merge conflicts, or outsider edits to `--generated-paths`) |
+| `STALE_APPROVAL_UNVERIFIABLE_DELTA` | `stale` / `neutral` | approved, base, or head commit is missing or unreachable, or `merge-base` / `merge-tree` / `diff` failed |
 | `REVIEWS_TRUNCATED` | `error` / exit `2` | review pagination was truncated; fails closed |
 
-**Recorded non-code disposition:** same-head PR body edits (`commit_id === headSha`) stay `APPROVED_CURRENT`; docs-only commit pushes (`README.md`, `*.md`) invalidate as `STALE_APPROVAL_CONTENT_CHANGED` because commits carry unreviewed repo content.
+**Recorded non-code disposition:** same-head PR body edits (`commit_id === headSha`) stay `APPROVED_CURRENT`; docs-only commit pushes (`README.md`, `*.md`) invalidate as `STALE_APPROVAL_CONTENT_CHANGED` because commits carry unreviewed repo content. `--generated-paths` applies to team authors only (`OWNER`, `MEMBER`, `COLLABORATOR`, or `--roster`), because an outsider's lockfile is content.
 
 **Exit codes:** `0` on `pass` (or `stale` with `--advisory`), `1` on `stale` in strict mode, `2` on invalid CLI args, invalid SHAs, malformed JSON, or `REVIEWS_TRUNCATED`. Stale summaries always include the withdrawal reminder (`Re-review the new head, submit CHANGES_REQUESTED, or open a PR comment line with [MERGE_HOLD] / [RE_REVIEW_HOLD]`).
 
 **Two CI layers (zero deadlocks, zero consumer permission cliff):**
 
-1. **Layer 1 — Advisory baseline step (`.github/workflows/reusable-pr-baseline.yml`):** runs inside `PR baseline` under existing read-only grants (`contents: read`, `pull-requests: read`; no new jobs). Emits `::warning title=Approval freshness::…` and appends the summary when stale without turning `PR baseline` red.
-2. **Layer 2 — Self-clearing Check Run (`.github/workflows/reusable-pr-approval-freshness.yml`):** opt-in reusable workflow callable from `pull_request_target`, `pull_request`, and `pull_request_review` (`contents: read`, `pull-requests: read`, `checks: write`). Never runs `actions/checkout` — reads git history solely inside a bare repository under `runner.temp`, making it safe under `pull_request_target`. Publishes Check Run `Approval freshness` with `neutral` on stale and `success` on fresh/mechanical/no-approval (clearing immediately on re-review with no push), falling back to `$GITHUB_STEP_SUMMARY` on HTTP 403 read-only events.
+1. **Layer 1 — Advisory baseline step (`.github/workflows/reusable-pr-baseline.yml`):** runs inside `PR baseline` under existing read-only grants (`contents: read`, `pull-requests: read`; no new jobs), fetches every unique eligible approved commit SHA read-only, emits `::warning title=Approval freshness::…`, and appends the summary when stale without turning `PR baseline` red.
+2. **Layer 2 — Self-clearing Check Run (`.github/workflows/reusable-pr-approval-freshness.yml`):** opt-in reusable workflow callable from `pull_request_target`, `pull_request`, and `pull_request_review` (`contents: read`, `pull-requests: read`, `checks: write`). Never runs `actions/checkout` — reads git history solely inside a bare repository under `runner.temp` (fetching every unique eligible approved commit SHA), making it safe under `pull_request_target`. Publishes Check Run `Approval freshness` with `neutral` on stale and `success` on fresh/mechanical/no-approval (clearing immediately on re-review with no push), falling back to `$GITHUB_STEP_SUMMARY` on HTTP 403 read-only events.
