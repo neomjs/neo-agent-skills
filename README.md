@@ -45,6 +45,10 @@ npm install --save-dev neo-agent-skills
 npx neo-agent-skills-materialize
 ```
 
+The two commands link the whole corpus from `node_modules` into `.agents/skills/` and `.claude/skills/`, and keep untracked entries of your own there.
+A folder in which git tracks files is refused unchanged: this route cannot link beside committed skills yet.
+You need Node 24 or newer, and both folders belong in `.gitignore`.
+
 ---
 
 ## Five plugins, built from real failures

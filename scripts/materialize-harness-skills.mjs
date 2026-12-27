@@ -34,6 +34,9 @@
  * inferred from it. A row that declares no `audiences` serves maintainers, which is what every row
  * written before the field existed is — so the projection without the flag is the one it always was.
  *
+ * **Only this tool's own links are ever removed.** A consumer's own entries in either folder stay, and
+ * one that holds a projected skill's name is refused before the first write.
+ *
  * @example
  * neo-agent-skills-materialize                         # postinstall: create/refresh the links
  * neo-agent-skills-materialize --check                 # CI: assert they exist, resolve, and nothing shadows them
@@ -41,10 +44,10 @@
  * neo-agent-skills-materialize --audience app --check  # assert that projection
  */
 
-import {existsSync, mkdirSync, readdirSync, readFileSync, lstatSync, realpathSync, rmSync, symlinkSync} from 'node:fs';
-import {execFileSync}                                                                                                            from 'node:child_process';
-import {dirname, join, relative, resolve}                                                                                        from 'node:path';
-import {fileURLToPath}                                                                                                           from 'node:url';
+import {existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, lstatSync, realpathSync, rmdirSync, symlinkSync, unlinkSync} from 'node:fs';
+import {execFileSync}                                                                                                                 from 'node:child_process';
+import {dirname, join, relative, resolve, sep}                                                                                        from 'node:path';
+import {fileURLToPath}                                                                                                                from 'node:url';
 
 const
     here        = dirname(fileURLToPath(import.meta.url)),
@@ -54,13 +57,15 @@ const
     //
     // `.agents/skills` is ONE directory symlink: the harness-neutral discovery surface. A Codex,
     // Antigravity or any other fork looks here, and it must see the whole tree — projection is not
-    // its concern.
+    // its concern. Entries of the consumer's own in it stay, with the tree linked skill by skill.
     //
     // `.claude/skills` is PER-SKILL links, because the manifest may opt a skill out of the Claude
     // façade and you cannot opt a skill out of a directory symlink. That asymmetry is the contract,
     // not an inconsistency.
     AGENTS      = '.agents/skills',
-    FACADE      = '.claude/skills';
+    FACADE      = '.claude/skills',
+    // The tail of any install's skill tree. pnpm keeps one directory per version.
+    INSTALLED   = join('/node_modules/neo-agent-skills', SKILLS_REL, '/');
 
 /** @summary Parse `--flag [value]` pairs. */
 function parseArgs(argv) {
@@ -168,15 +173,42 @@ if (args.audience === true) {
     process.exit(1)
 }
 
+/**
+ * @summary Whether an entry is a link of this tool's, the only kind it may remove or replace.
+ *
+ * Read from the link's text, so the link a retired skill left dangling still counts.
+ * @param {String} path
+ * @returns {Boolean}
+ */
+function isOwnLink(path) {
+    if (!lstatSync(path, {throwIfNoEntry: false})?.isSymbolicLink()) return false;
+
+    const target = resolve(dirname(path), readlinkSync(path)) + sep;
+
+    return target.startsWith(skillsIn + sep) || target.includes(INSTALLED)
+}
+
+/**
+ * @summary The consumer's own entries in a folder; an absent or linked folder holds none.
+ * @param {String} dir
+ * @returns {String[]}
+ */
+function foreignIn(dir) {
+    return lstatSync(dir, {throwIfNoEntry: false})?.isDirectory()
+        ? readdirSync(dir).filter(name => !isOwnLink(join(dir, name))).sort()
+        : []
+}
+
 const
     manifest   = JSON.parse(readFileSync(manifestPath, 'utf8')),
     // No flag is the maintainer projection — the one every consumer had before audiences existed.
     audience   = args.audience ?? null,
     names      = projected(manifest, audience ?? 'maintainer'),
-    // Only a DECLARED audience splits the harness-neutral surface into per-skill links.
-    agentNames = audience ? members(manifest, audience) : null,
     agentsDir  = join(root, AGENTS),
     facadeDir  = join(root, FACADE),
+    // Per-skill links for a declared audience, or beside the consumer's own: a directory link holds neither.
+    agentNames = audience ? members(manifest, audience)
+        : foreignIn(agentsDir).length ? Object.keys(manifest.skills).sort() : null,
     // Relative so the link survives the tree being moved or mounted at a different absolute path.
     targetIn   = dir => name => relative(dir, join(skillsIn, name)),
     targetFor  = targetIn(facadeDir);
@@ -188,6 +220,24 @@ if (audience && !agentNames.length) {
     const declared = [...new Set(Object.values(manifest.skills).flatMap(audiencesOf))].sort();
 
     console.error(`neo-agent-skills: no skill declares the audience "${audience}". Declared: ${declared.join(', ')}.`);
+    process.exit(1)
+}
+
+// `.claude` linked to `.agents` makes the two surfaces one directory, and one directory holds one set of links.
+const [agentsHome, facadeHome] = [agentsDir, facadeDir].map(dir => {
+    const home = dirname(dir);
+
+    // A link whose target does not exist yet still says where the folder will be.
+    return existsSync(home) ? realpathSync(home)
+        : lstatSync(home, {throwIfNoEntry: false})?.isSymbolicLink() ? resolve(dirname(home), readlinkSync(home)) : home
+});
+
+if (agentsHome === facadeHome && agentNames?.join() !== names.join()) {
+    console.error(
+        `neo-agent-skills: REFUSING — ${AGENTS} and ${FACADE} are one directory here, and this projection puts ` +
+        `different skills on the two.\n\n  Nothing is written there. Give .claude a directory of its own, or name ` +
+        `an audience whose two surfaces hold the same skills.`
+    );
     process.exit(1)
 }
 
@@ -233,7 +283,7 @@ function checkLinks(dir, label, expected, targetOf) {
         }
     }
 
-    for (const extra of present.filter(n => !expected.includes(n))) {
+    for (const extra of present.filter(n => !expected.includes(n) && isOwnLink(join(dir, n)))) {
         failures.push(`${label}/${extra} is not projected by the manifest — an invented or stale entry.`)
     }
 
@@ -288,15 +338,13 @@ if (args.check) {
 }
 
 /**
- * @summary Refuse to destroy anything git tracks.
+ * @summary Refuse to write into a folder git tracks anything in.
  *
- * Materialization owns UNTRACKED projection and nothing else. Without this, running `npm install` in
- * the authoring repository deletes its 133 tracked skill files and its 37 tracked façade links —
- * silently, from a postinstall hook, because `rmSync(..., {recursive: true, force: true})` does not
- * care what it is removing. A repo that still authors the corpus, or has not yet untracked its
- * façade, must get a loud refusal rather than a wiped tree.
+ * Materialization owns UNTRACKED projection and nothing else. A repo that still authors the corpus,
+ * or has not yet untracked its façade, must get a loud refusal: a postinstall hook must not re-point
+ * committed links.
  *
- * @param {String} path  absolute path about to be replaced
+ * @param {String} path  absolute path about to be written
  * @param {String} label the path as a consumer would name it
  */
 function refuseIfTracked(path, label) {
@@ -309,12 +357,12 @@ function refuseIfTracked(path, label) {
 
         if (out.trim()) {
             console.error(
-                `neo-agent-skills: REFUSING to materialize over ${label} — git tracks it ` +
-                `(${out.trim().split('\n').length} file(s)).\n\n` +
-                `  Materialization manages untracked projection only. This repo either still authors ` +
-                `the corpus or has not untracked its façade yet; either way, replacing tracked content ` +
-                `from a postinstall hook would delete committed work with no prompt.\n` +
-                `  Untrack the path and git-ignore it first, then install again.`
+                `neo-agent-skills: REFUSING to materialize into ${label} — git tracks ` +
+                `${out.trim().split('\n').length} file(s) there.\n\n` +
+                `  Nothing was changed. This tool links into untracked, git-ignored folders only, so it ` +
+                `cannot link beside files of your own that git tracks.\n` +
+                `  If the tracked entries are links this package made, untrack them, git-ignore the ` +
+                `folder and install again.`
             );
             process.exit(1)
         }
@@ -324,25 +372,52 @@ function refuseIfTracked(path, label) {
 }
 
 // ── write mode: (re)create the projection ───────────────────────────────────────────────────────
-// Harness-neutral surface: one directory link at the whole tree, or per-skill links for a declared
-// audience. Removing either shape first lets a consumer switch between them on the next install.
+// Every refusal comes before the first write, so a refused run leaves both folders as they were.
 refuseIfTracked(agentsDir, AGENTS);
-rmSync(agentsDir, {recursive: true, force: true});
+refuseIfTracked(facadeDir, FACADE);
 
+const taken = [[AGENTS, agentsDir, agentNames ?? []], [FACADE, facadeDir, names]].flatMap(([label, dir, wanted]) => {
+    const stat = lstatSync(dir, {throwIfNoEntry: false});
+
+    if (!stat?.isDirectory()) return stat && !isOwnLink(dir) ? [label] : [];
+
+    // Asked name by name, so a case-insensitive file system answers here as it will on the write.
+    return wanted
+        .filter(name => lstatSync(join(dir, name), {throwIfNoEntry: false}) && !isOwnLink(join(dir, name)))
+        .map(name => `${label}/${name}`)
+});
+
+if (taken.length) {
+    console.error(
+        `neo-agent-skills: REFUSING to materialize — entries of your own hold names the projection needs: ` +
+        `${taken.join(', ')}\n\n  Nothing was changed. Rename or move them, then install again.`
+    );
+    process.exit(1)
+}
+
+// Only this tool's links leave. A directory is never removed with what is in it.
+for (const dir of [agentsDir, facadeDir]) {
+    const stat = lstatSync(dir, {throwIfNoEntry: false});
+
+    if (stat?.isSymbolicLink()) unlinkSync(dir);
+    else if (stat) for (const name of readdirSync(dir)) isOwnLink(join(dir, name)) && unlinkSync(join(dir, name))
+}
+
+// Harness-neutral surface: one directory link at the whole tree, or per-skill links.
 if (agentNames) {
     mkdirSync(agentsDir, {recursive: true});
     for (const name of agentNames) linkDirectory(targetIn(agentsDir)(name), join(agentsDir, name))
 } else {
     mkdirSync(dirname(agentsDir), {recursive: true});
+    existsSync(agentsDir) && rmdirSync(agentsDir);   // left empty by the removal above
     linkDirectory(relative(dirname(agentsDir), skillsIn), agentsDir)
 }
 
 // Claude façade: per-skill links, manifest-projected.
-refuseIfTracked(facadeDir, FACADE);
-rmSync(facadeDir, {recursive: true, force: true});
 mkdirSync(facadeDir, {recursive: true});
 
-for (const name of names) linkDirectory(targetFor(name), join(facadeDir, name));
+// A name can be there already only where `.claude` and `.agents` are one directory under two names.
+for (const name of names) existsSync(join(facadeDir, name)) || linkDirectory(targetFor(name), join(facadeDir, name));
 
 const omitted = Object.keys(manifest.skills).filter(n => !names.includes(n));
 
@@ -351,4 +426,13 @@ console.log(
     (audience ? ` for the ${audience} audience (${agentNames.length} in ${AGENTS})` : '') +
     (omitted.length ? `; ${omitted.length} not projected: ${omitted.join(', ')}` : '')
 );
+
+for (const [label, dir] of [[AGENTS, agentsDir], [FACADE, facadeDir]]) {
+    const kept = foreignIn(dir).filter(n => !n.startsWith('.'));
+
+    kept.length && console.log(
+        `neo-agent-skills: kept ${kept.length} ${kept.length === 1 ? 'entry' : 'entries'} of yours in ${label}: ${kept.join(', ')}`
+    )
+}
+
 console.log(`neo-agent-skills: ${AGENTS}/ and ${FACADE}/ must be git-ignored — these are projection artifacts, never committed bytes.`);
