@@ -20,7 +20,7 @@ Clarity comes as much from the visible **out** (deferred) as the **in** (corners
 4. **Originate and scope the cornerstones + rationale.** Keep 3–5 product-scale mountains per relevant org repo in its vision, sandboxes and native epics, with peer-originated goals and self-selected owners. Compare the previous three releases' headline capabilities and current measured repo throughput, review and CI capacity; scope to frontier velocity, not historic human throughput. Use `goal-scoping` when ambitions are underscaled. Prefer existing epics; file new ones via `epic-create` only when there is no home. Choose a coherent release from this portfolio, with the few load-bearing epics and one-paragraph "why this release" thesis; not every mountain must ship now.
 5. **Make the deferred set explicit.** List the notable epics held OUT, so the boundary is visible. Deferred ≠ rejected — it is "not this release."
 6. **Assign + steward.** Assign each cornerstone epic to the milestone and ensure each has **one named steward** (see *Steward ownership model*). Stewards **self-select** — surface the option-space, never pre-assign peer lanes (flat-peer; `lead-role` §2).
-7. **Drive graduating Discussions to quorum FIRST.** If the scope folds in Discussion graduations, each must reach **family-keyed cross-family quorum** before it graduates into a cornerstone epic (per `ideation-sandbox-workflow.md §6`; carried into the epic body as the Signal Ledger per `epic-create`). **Never rubber-stamp a graduation to fit a roadmap** — "must be included" means *drive it to convergence*, not force it past the consensus-mandate.
+7. **Graduate source IS FIRST.** Every new cornerstone epic follows the mandatory source IS gate in `epic-create` and applicable quorum per `ideation-sandbox-workflow.md §6`. Never rubber-stamp a graduation to fit a roadmap; drive it to convergence.
 
 ## Steward ownership model (the working model)
 
@@ -32,7 +32,7 @@ Each cornerstone epic has exactly **one named steward** — accountable that the
 
 ## What a roadmap SHOULD / MUST NOT contain
 
-**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a capacity/cadence note grounded in current evidence. Engine: no ordinary release below 250 merged Engine PRs since the prior release, except a demonstrated hardcore shipped showstopper. Verify eligibility and meaningful product story before notes/book/package work. The count is a floor, not a goal. Other repo lines keep their own cadence.
+**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a capacity/cadence note grounded in current evidence. Engine: patch only for a proven hardcore shipped showstopper; otherwise ≥250 merged Engine PRs since the prior release. Verify eligibility and meaningful product story before notes/book/package work. The count is a floor, not a goal. Other repo lines keep their own cadence.
 
 **MUST NOT:** an exhaustive prose item-list (stales → FAIL); a scope with no visible deferred set; pre-assigned peer steward lanes; a graduation rubber-stamped to fit the scope; a framework-vision restatement (→ `.github/VISION.md`); prior-release shipped-history (→ `.github/RELEASE_NOTES/`).
 
@@ -58,6 +58,6 @@ Do not confuse an exceptional bridge release with steady capacity, or fulfill a 
 - [ ] Scope is **cornerstones + a one-paragraph thesis**, not an exhaustive prose list.
 - [ ] An **explicit deferred set** is named.
 - [ ] Each cornerstone epic is **assigned to the milestone** and has **one self-selected steward**.
-- [ ] Any folded Discussion graduation **met cross-family quorum** (no rubber-stamp).
-- [ ] 3–5 meaningful peer-originated mountains, actual capacity and a release thesis comparable to recent shipped capabilities; Engine cut meets the 250 floor or proven shipped-showstopper exception before artifact preparation.
+- [ ] Every new cornerstone has a graduation-approved IS (no rubber-stamp).
+- [ ] 3–5 meaningful peer-originated mountains, actual capacity and a release thesis comparable to recent shipped capabilities; Engine patch has a proven shipped showstopper; other cuts meet the 250 floor before artifact preparation.
 - [ ] No prior-release history or vision restatement remains **inline** (relocated, not duplicated).
