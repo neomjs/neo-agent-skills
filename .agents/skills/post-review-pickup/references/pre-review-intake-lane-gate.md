@@ -37,31 +37,25 @@ If the agent already has an open PR waiting on CI, use
    that lookup is incomplete, record unknown rather than assuming no sibling.
    The first maintainer who confirms a genuine overlap coordinates until an
    explicit handoff, ordinarily the maintainer triaging the later PR; name that
-   person once. Apply [claim-first custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) before comparing proposals. On both PR threads, reuse a sufficient existing notice or add the
-   missing one: link the sibling, name the coordinator, state what each author
-   can do next (including waiting), and give a check-back. Before a competing
-   patch supersedes the other, give both authors the reason for the decision and
-   account for any promised repair on the evidence available. Read the actual
-   request, current head, response or defense, relevant body edits, and run and
-   review state:
-   - **Requested, not returned:** an eligible reviewer asked for a repair and no
-     later head or author response answered it. Name the outstanding action.
-   - **Returned, needs inspection:** a new head or same-head reply/body edit
-     responds to the request. Check what it returned or defended on that head and
-     run before deciding.
-   - **Same-head handback awaiting maintainers:** an author response or PR-body
-     correction hands the next action to the project. A pending approval or CI
-     wait is project-owned, not author inactivity.
+   person once. Apply [claim-first custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign):
+   identify the earliest valid effective claim and timely substantive linked
+   non-draft delivery. Its protected priority survives project-owned CI, review
+   and merge waits; a speculative PR cannot supersede it by reviewer speed or
+   patch comparison. Read the actual request, head, qualifying response, body
+   updates and run/review state. An author action still owed is distinct from
+   an author response returned for inspection or a same-head handback awaiting
+   maintainers. Only after withdrawal or unprotected expiry may the canonical
+   Engine claim contract coordinate the oldest eligible substantive same-scope
+   PR for review custody. Unknown history: clarify, no takeover.
 
-   Use existing reviewers' findings to identify the one technical check that
-   could change the decision; at most a specific technical distinction justifies
-   deeper comparison. Each PR keeps its own eligible reviewer, review budget and
-   checks. Coordination adds no approval step, fresh review budget or priority;
-   where the PRs have no eligible approver in common, each reviewer assesses its
-   own patch and the coordinator brings the findings together. Ask both authors'
-   agreement before moving complementary work. Record the coordinator, both
-   notices, check-back and decision. This is pilot wording for Engine #21050;
-   revisit or retire it when the pilot reports its result.
+   On both PR threads, reuse a sufficient existing neutral notice or add the
+   missing one: link the sibling, name the coordinator, state the claim/expiry
+   evidence, what each author can do next (including waiting), and a check-back.
+   If custody changes, give both authors the reason; account for promised repair
+   and residual distinct scope. Each PR keeps its independent eligible review,
+   budget and CI checks; coordination adds no approval or automatic merge/close.
+   Ask both authors' agreement before moving complementary work. Record the
+   coordinator, both notices, check-back and disposition.
 
 4. **Lane discovery:** inspect assigned-to-me, fresh operator focus, and open
    unassigned positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; otherwise prefer a claimable noncolliding author lane after older actionable outside PRs.
