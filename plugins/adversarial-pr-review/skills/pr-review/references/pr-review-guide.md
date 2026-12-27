@@ -200,7 +200,7 @@ Diffs touching `.github/RELEASE_NOTES/**` or `learn/blog/**`: load the governing
 
 10% AC/scope sanity layer unless CI/security reveals a defect. Green CI is eligibility evidence, not an architecture verdict.
 
-Before approval, verify green current-head CI and `review-admission/mergeability` where installed. Use live mergeability during activation. Defer on failed or missing expected checks; pending permits only the concrete-evidence, owned early-RC exception in [the CI audit](../audits/ci-security-audit.md). Verify any no-CI policy independently. For stacked PRs defer lint-only runs and name the base and retarget status on full-CI approval.
+Before approval require green current-head CI and `review-admission/mergeability` where installed (live mergeability during activation). For outside PRs, pending or missing checks, **read the [CI audit](../audits/ci-security-audit.md)**. Defer on failed or missing checks. Verify any no-CI policy independently. For lint-only stacked runs defer and name the base and full-CI retarget status.
 
 ### 7.7 Anti-Patterns
 
