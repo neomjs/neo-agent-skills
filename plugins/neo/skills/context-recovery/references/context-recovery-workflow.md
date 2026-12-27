@@ -77,10 +77,11 @@ that re-derives a fact the long path holds → log a `defect-note`.
    `list_pull_requests({repo, believedOpen: [...]})` and act on `belief.falsified`.
    Compaction invalidates unsubmitted PR diff reads (`DISCIPLINE-ONLY`): capture
    `baseRefOid` + `headRefOid`, list changed files (`files_only: true`), re-read
-   `get_pull_request_diff` pinned to `sha: headRefOid` (or fall back to fetched
-   `git diff` / `gh api repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>`),
-   and refresh when either ref moves before `manage_pr_review`; never score or
-   approve from a summary.
+   `get_pull_request_diff` pinned to `sha: headRefOid` and verify the relevant
+   diff is complete (or fall back to fetched `git diff` / `gh api
+   repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>`), and refresh when
+   either ref moves before `manage_pr_review`; never score or approve from a
+   summary.
 
 5a. **Direction check:** read `VISION.md` and `ROADMAP.md` when present in the
    target repo, and a sibling checkout's `AGENTS.md` (`../neo-stage`; the session

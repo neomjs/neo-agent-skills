@@ -52,7 +52,7 @@ is mounted, and still required after Step 0 to verify live state):
 | **2** | **Chronological recency** | `git status -sb`, `git log -n 10 --oneline`, `git diff --stat`, or the tail of the local harness transcript |
 | **3** | **Targeted recall** | `git log -S "<anchor>"` / `gh issue list --search "<anchor>"` using exact symbols or IDs from Step 2 |
 | **4** | **Session rollup** | Local session notes or linked parent issue/epic body |
-| **5** | **Live substrate check** | `gh pr view <n> --json state,mergedAt,baseRefOid,headRefOid` + `gh pr checks <n>` / `gh issue view <n>`; after mid-review compaction, re-read fetched `git diff` / `gh api repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>` (verifying `baseRefOid` + `headRefOid` match) and refresh if either ref changed |
+| **5** | **Live substrate check** | `gh pr view <n> --json state,mergedAt,baseRefOid,headRefOid` + `gh pr checks <n>` / `gh issue view <n>`; after mid-review compaction, re-read fetched `git diff` / `gh api repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>` (verifying `baseRefOid` + `headRefOid` match and diff completeness) and refresh if either ref changed |
 | **5a** | **Direction check** | Read repository `VISION.md`, `ROADMAP.md`, and `AGENTS.md` when present |
 
 ## 4. Recovery Ledger & Routing

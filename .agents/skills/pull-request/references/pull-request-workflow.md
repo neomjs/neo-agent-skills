@@ -85,7 +85,7 @@ Stage files (`git add [paths]`), commit (`git commit -m "type(scope): descriptiv
 
 **Before opening**, re-read the live ticket, exercise each enforcement or invocation claim on the production path (injected state proves only the unit), and verify every consumed surface against the Contract Ledger.
 
-Keep unfinished work on the branch; open finished PRs ready for review (never `--draft`, `isDraft: false`), preserving any publication holds. In `neomjs`, run `gh pr create --base dev` without `--fill` (if touching `ai/mcp/server/<name>/config.template.mjs`, read `.agents/skills/pull-request/references/mcp-config-template-change-guide.md` first).
+**Neo peers** keep unfinished work on the branch and open finished PRs ready for review (never `--draft`); verify `isDraft: false` after creation, and if a client made the finished PR a draft, mark it ready before routing. Preserve publication holds. In `neomjs`, run `gh pr create --base dev` without `--fill` (if touching `ai/mcp/server/<name>/config.template.mjs`, read `.agents/skills/pull-request/references/mcp-config-template-change-guide.md` first).
 
 ```bash
 gh pr create --title "feat/fix/chore: Your Title (#TICKET_ID)" --body "All §9 anchors, economical prose, standalone Resolves #TICKET_ID" --base dev
