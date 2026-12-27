@@ -6,7 +6,7 @@ Authoritative protocol for authoring Neo.mjs release notes (formalized from v13.
 
 **Release notes are an EPIC with multiple iterations BY DESIGN — never a single-pass PR** (operator directive 2026-07-02; single-pass drafts carry environment drift, one-lens narration, and downplaying).
 
-1. File the notes epic per `/epic-create` (problem + intended solution; leaves link incrementally). The authoring leaf, the cut-mechanics leaf, and refinement leaves are separate one-PR deliverables.
+1. Before filing, verify [cut eligibility](../../update-roadmap/references/update-roadmap-workflow.md#what-a-roadmap-should--must-not-contain); ineligible → stop prep. File the notes epic via `/epic-create`; authoring, cut and refinement are separate one-PR leaves.
 2. **Iteration 1 merges deliberately early** with an explicit in-document banner: `> **Status: iteration 1 of N — a deliberately-early draft.** …` — the draft is a living staging document on dev.
 3. Mining-driven refinement leaves (one per arc/chapter, §3) iterate until the §7 cut-readiness checklist passes. The final iteration removes the banner.
 4. **Do NOT downplay the release.** A window's headline arc is not its extent; scope framing that shrinks the release ("X is just a Y release") fails review. When the true magnitude is fuzzy (unfiled work, §2), say so honestly rather than rounding down.
