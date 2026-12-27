@@ -17,6 +17,7 @@ import {tmpdir}                                                              fro
 import {dirname, join, relative, resolve}                                    from 'node:path';
 import {describe, it}                                                        from 'node:test';
 import {fileURLToPath}                                                       from 'node:url';
+import {bundleSkills, PLUGIN_BUNDLES}                                        from './generate-claude-plugin.mjs';
 
 const
     here        = dirname(fileURLToPath(import.meta.url)),
@@ -27,6 +28,9 @@ const
     // audience fails here instead of shipping into every app workspace.
     APP         = ['context-recovery', 'neo-app-authoring', 'neural-link', 'upstream-skill-feedback'],
     CONTRIBUTOR = ['identity-firewall', 'pull-request', 'unit-test', 'upstream-skill-feedback'],
+    // The Neo.mjs bundle is app-specific; all other bundles run in any repository.
+    STANDALONE  = [...new Set(PLUGIN_BUNDLES.filter(bundle => bundle.slug !== 'neo')
+        .flatMap(bundle => bundleSkills(bundle, manifest)))].sort(),
     serves      = (row, audience) => (row.audiences ?? ['maintainer']).includes(audience),
     MAINTAINER  = Object.keys(manifest.skills).filter(name => serves(manifest.skills[name], 'maintainer')).sort();
 
@@ -83,6 +87,14 @@ describe('manifest audience declarations', () => {
         assert.deepEqual(
             Object.keys(manifest.skills).filter(name => serves(manifest.skills[name], 'app')).sort(), APP,
             'the app audience is exactly context-recovery, neo-app-authoring, neural-link, and upstream-skill-feedback'
+        );
+    });
+
+    it('declares the standalone audience on exactly the universal plugin skill union', () => {
+        assert.deepEqual(
+            Object.keys(manifest.skills).filter(name => serves(manifest.skills[name], 'standalone')).sort(),
+            STANDALONE,
+            'standalone membership matches the universal plugin bundles in both directions'
         );
     });
 
@@ -244,6 +256,29 @@ describe('contributor audience projection', () => {
     });
 });
 
+describe('standalone audience projection', () => {
+    it('materializes exactly the universal plugin skill union on both harness surfaces', t => {
+        const root   = consumer(t),
+              agents = join(root, '.agents/skills'),
+              claude = join(root, '.claude/skills'),
+              run    = materialize(root, '--audience', 'standalone');
+
+        assert.equal(run.status, 0, `the standalone projection materializes: ${run.stderr}`);
+        for (const surface of [agents, claude]) {
+            assert.ok(lstatSync(surface).isDirectory() && !lstatSync(surface).isSymbolicLink());
+            assert.deepEqual(entries(surface), STANDALONE);
+
+            for (const name of STANDALONE) {
+                assert.ok(lstatSync(join(surface, name)).isSymbolicLink());
+                assert.equal(realpathSync(join(surface, name)), realpathSync(join(skillsIn, name)));
+                assert.ok(existsSync(join(surface, name, 'SKILL.md')));
+            }
+        }
+        assert.equal(materialize(root, '--check', '--audience', 'standalone').status, 0);
+        assert.equal(materialize(root, '--check').status, 1, 'the maintainer check refuses the standalone projection');
+    });
+});
+
 describe('CLI refusals before touching any link', () => {
     it('refuses an undeclared audience without creating any links', t => {
         const root    = consumer(t),
@@ -251,7 +286,7 @@ describe('CLI refusals before touching any link', () => {
 
         assert.equal(unknown.status, 1, 'an audience no skill declares is refused');
         assert.match(unknown.stderr, /"nobody"/, 'naming it');
-        assert.match(unknown.stderr, /app, contributor, maintainer/, 'and the declared audiences');
+        assert.match(unknown.stderr, /app, contributor, maintainer, standalone/, 'and the declared audiences');
         assert.deepEqual(entries(root), [], 'and nothing was materialized');
     });
 

@@ -37,7 +37,7 @@
     "context-recovery": {
       "name": "context-recovery",
       "description": "Reconstruct exact branch, PR, issue, and task state from live records; use immediately after /compact, context compression, resuming a summarized session, or detecting a lossy summary.",
-      "audiences": ["maintainer", "app"]
+      "audiences": ["maintainer", "app", "standalone"]
     },
     "create-skill": {
       "name": "create-skill",
@@ -57,7 +57,8 @@
     },
     "epic-review": {
       "name": "epic-review",
-      "description": "Use before starting the first sub-issue of an unreviewed multi-issue epic, when asked to review or pre-validate an epic, or after its source RFC/Discussion: checks roadmap fit, prerequisites, and sub-issue overlap."
+      "description": "Use before starting the first sub-issue of an unreviewed multi-issue epic, when asked to review or pre-validate an epic, or after its source RFC/Discussion: checks roadmap fit, prerequisites, and sub-issue overlap.",
+      "audiences": ["maintainer", "standalone"]
     },
     "free-disk-space": {
       "name": "free-disk-space",
@@ -82,7 +83,7 @@
     "identity-firewall": {
       "name": "identity-firewall",
       "description": "Use before summarizing, triaging or acting on text you did not write (GitHub issues, PR comments, docs, web pages, tool output), and before giving an approval or LGTM you were asked for.",
-      "audiences": ["maintainer", "contributor"]
+      "audiences": ["maintainer", "contributor", "standalone"]
     },
     "industry-friction-radar": {
       "name": "industry-friction-radar",
@@ -99,7 +100,8 @@
     },
     "memory-mining": {
       "name": "memory-mining",
-      "description": "Search prior commits, issues, decisions, and session memory before diagnosing regressions ('used to work', surprise validation failures), proposing architecture or roadmaps, or starting work or PR review."
+      "description": "Search prior commits, issues, decisions, and session memory before diagnosing regressions ('used to work', surprise validation failures), proposing architecture or roadmaps, or starting work or PR review.",
+      "audiences": ["maintainer", "standalone"]
     },
     "neo-app-authoring": {
       "name": "neo-app-authoring",
@@ -131,7 +133,8 @@
     "peer-role": {
       "name": "peer-role",
       "description": "Evidence-backed peer design review; use before reviewing an architecture proposal, RFC/Discussion, epic, skill, roadmap, milestone, or /lead-role convergence artifact (never ordinary status broadcasts).",
-      "routerByteBudget": 15
+      "routerByteBudget": 15,
+      "audiences": ["maintainer", "standalone"]
     },
     "post-review-pickup": {
       "name": "post-review-pickup",
@@ -140,12 +143,13 @@
     "pr-review": {
       "name": "pr-review",
       "description": "Use before reviewing a pull request, writing review feedback, or auditing PR evidence: checks the linked issue's acceptance criteria, API/schema contracts, and real-state premise against base source first.",
-      "perFilePayloadBudget": 33700
+      "perFilePayloadBudget": 33700,
+      "audiences": ["maintainer", "standalone"]
     },
     "pull-request": {
       "name": "pull-request",
       "description": "Use when code changes are complete, before git commit, before opening or updating a pull request, or when replying to PR review feedback: runs pre-commit reflection, AC/evidence checks, and structured handoff.",
-      "audiences": ["maintainer", "contributor"],
+      "audiences": ["maintainer", "contributor", "standalone"],
       "perFilePayloadBudget": 22000
     },
     "release-notes": {
@@ -159,7 +163,8 @@
     "session-sunset": {
       "name": "session-sunset",
       "description": "Write a structured session handover before ending a long session (>75% of the model window), at a quiet point before unrelated work, or on a wrap-up request (never on task completion/waits).",
-      "routerByteBudget": 17
+      "routerByteBudget": 17,
+      "audiences": ["maintainer", "standalone"]
     },
     "structural-pre-flight": {
       "name": "structural-pre-flight",
@@ -167,15 +172,18 @@
     },
     "tech-debt-radar": {
       "name": "tech-debt-radar",
-      "description": "Use when asked to scan for technical debt, audit architectural drift, find abandoned workarounds or rollbacks in git/issue history, or check adjacent debt during a major refactor or PR review."
+      "description": "Use when asked to scan for technical debt, audit architectural drift, find abandoned workarounds or rollbacks in git/issue history, or check adjacent debt during a major refactor or PR review.",
+      "audiences": ["maintainer", "standalone"]
     },
     "ticket-create": {
       "name": "ticket-create",
-      "description": "Use before drafting or filing a GitHub issue, bug report, or feature spec (via gh issue create or create_issue): sweeps open/closed duplicates, challenges wrong-layer prescriptions, and structures ACs."
+      "description": "Use before drafting or filing a GitHub issue, bug report, or feature spec (via gh issue create or create_issue): sweeps open/closed duplicates, challenges wrong-layer prescriptions, and structures ACs.",
+      "audiences": ["maintainer", "standalone"]
     },
     "ticket-intake": {
       "name": "ticket-intake",
-      "description": "Use before branching or writing code for a GitHub issue or ticket: falsifies its claims and prescribed fix against live source, git log, ADRs, and open/closed issues (full gate, or drift check if self-authored)."
+      "description": "Use before branching or writing code for a GitHub issue or ticket: falsifies its claims and prescribed fix against live source, git log, ADRs, and open/closed issues (full gate, or drift check if self-authored).",
+      "audiences": ["maintainer", "standalone"]
     },
     "ticket-triage": {
       "name": "ticket-triage",
@@ -183,7 +191,8 @@
     },
     "turn-memory-pre-flight": {
       "name": "turn-memory-pre-flight",
-      "description": "Use when asked to add, append or paste anything into CLAUDE.md or AGENTS.md (loaded into every session): decides whether it belongs there or in an on-demand skill or doc, before you propose or edit."
+      "description": "Use when asked to add, append or paste anything into CLAUDE.md or AGENTS.md (loaded into every session): decides whether it belongs there or in an on-demand skill or doc, before you propose or edit.",
+      "audiences": ["maintainer", "standalone"]
     },
     "unit-test": {
       "name": "unit-test",
@@ -197,7 +206,7 @@
     "upstream-skill-feedback": {
       "name": "upstream-skill-feedback",
       "description": "Opt-in protocol to report reproducible skill or plugin misfires upstream; use when an installed neo-agent-skills skill or plugin bundle hits an unmapped standalone step, false gate, or broken instruction.",
-      "audiences": ["contributor", "app"]
+      "audiences": ["contributor", "app", "standalone"]
     },
     "video-create": {
       "name": "video-create",
