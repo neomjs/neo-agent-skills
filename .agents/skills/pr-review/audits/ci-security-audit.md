@@ -1,27 +1,18 @@
 # CI / Security Checks Audit
 
-Before conducting or posting a formal Pull Request review, you MUST empirically verify the status of GitHub Actions and CI checks. Security bots (like CodeQL) and automated test workflows run asynchronously on GitHub. A static diff review *cannot* catch what these automated tools find. Spending a full review cycle while required CI is failing or incomplete creates avoidable re-review churn.
-
 ## The Verification Protocol
 
-1. **Empirical Verification:**
-   You must run `gh pr checks <N>` to view the status of all checks for the PR before reading the full diff, scoring metrics, or drafting a substantive formal review. If the command is temporarily unavailable, use an equivalent read-only GitHub status surface and say so explicitly.
+1. **Check coverage.** Before full review, scoring or drafting, run `gh pr checks <N>` on the current head. If unavailable, identify the equivalent read-only source used. Verify the expected checks for the base and changed paths. Mergeability alone can be green before a test job exists.
 
-2. **Pending/In-Progress Checks:**
-   If any checks are pending, queued, or in-progress, hold the full review; the Fleet's `review` wake returns you at green. **Narrow early RC ([Brain ADR 0043 D](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/decisions/0043-capacity-aware-runway-reviewer-routing-and-fair-claims.md)):** when you already hold the sole eligible review seat and have verified a concrete defect against the exact head (source or runtime evidence), you may post a bounded formal `CHANGES_REQUESTED` with the falsifier and repair action, returning custody to the author; not a new unowned review request or a speculative CI finding. Recheck live head/seat/checks. Never approve pending CI; failing, cancelled, timed out or missing required checks remain a hold.
+2. **Outside contributions using GitHub Actions.** Even if all visible checks passed, look for held tests with `gh run list -R OWNER/REPO --commit HEAD_SHA --event pull_request --status action_required` in the base repository. Confirm each run belongs to this PR and head. A reviewer’s `pull_request_review` run, another head or an unrelated skipped job cannot establish coverage or authorize a run.
+   - Follow [§1](../references/pr-review-guide.md#1-core-philosophy) before approving held runs. Inspect changes the workflows would execute. Recheck the head before acting. Verify each expected run started or was legitimately skipped, then read the checks again. A maintainer owns any refusal or unreadable status. Hold the verdict until coverage is known.
+   - Repeat on every author push. Prior runs only cover the revision they tested.
 
-3. **Failure Handling (Fail-Fast Rule):**
-   If any check returned by `gh pr checks <N>` is failing, cancelled, timed out, or marked "deep red", you **MUST STOP BEFORE FORMAL REVIEW**. Do not post `APPROVED`, `REQUEST_CHANGES`, or a full-template `COMMENT` review. The author must fix CI first and re-request review on a green head.
+3. **Pending / in progress.** Hold the full review. Fleet’s `review` wake returns the seat at green. [Brain ADR 0043 D](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/decisions/0043-capacity-aware-runway-reviewer-routing-and-fair-claims.md) permits a narrow early RC only for the sole eligible reviewer with a concrete defect verified on that exact head. Recheck head, seat and checks. Give the falsifier and bounded repair in `CHANGES_REQUESTED`, returning custody to the author. Never approve pending CI or use this exception for missing required checks.
 
-4. **Triage Exception:**
-   If the author explicitly asks for CI triage, or the failure is plausibly infrastructure/flaky rather than branch-caused, you may post a limited CI-triage note naming the failing check and next evidence needed. Do not score the diff, audit unrelated surfaces, or treat that note as the formal review cycle.
-
-5. **Approval Block:**
-   A PR with failing security or build checks is fundamentally unsafe and cannot be approved, regardless of how clean the diff looks to you.
+4. **Failure or missing checks.** A failed, cancelled, timed-out, deep-red or missing expected check stops formal review, including a full-template `COMMENT`. No `APPROVED` or `REQUEST_CHANGES`. Confirm green on the current head before resuming.
+   - For requested CI triage or a suspected infrastructure failure or flaky test, a short note may name the failing check and evidence needed. Omit scores and unrelated findings.
 
 ## Documentation Requirement
 
-When completing `[EXECUTION_QUALITY]`, document the green CI check as a terse fact in the metric justification or verification notes. Do not render a dedicated CI audit section in the formal review template: failing CI stops formal review; the pending-CI exception above names the actual defect and exact head, not a green-check claim.
-
-**Example Review Commentary:**
-> CI / Security Audit: Ran `gh pr checks 1234`. All workflows (CodeQL, Unit Tests) pass successfully. No deep red flags.
+Record green CI briefly under `[EXECUTION_QUALITY]` or verification notes. An early RC names the actual defect and exact head. No separate CI section.
