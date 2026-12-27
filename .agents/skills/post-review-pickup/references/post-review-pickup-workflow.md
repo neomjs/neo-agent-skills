@@ -17,6 +17,12 @@ ownership of the parent outcome.
    outcome: evidence, disposition and an owned next action. New implementation
    follows the established plan and intake authority; creating a ticket does
    not establish its priority.
+4. If the worthwhile planned outcomes are exhausted or underscaled, after the
+   lifecycle queue and actionable existing backlog check, read
+   [`goal-scoping §1`](../../goal-scoping/references/goal-scoping-workflow.md#1-define-or-originate-the-goal)
+   and originate or advance the next product-scale outcome. An absent operator
+   prompt is not a dependency; maintenance-only drift is not the fallback.
+   Planning is a lane, not authority to execute an ungraduated implementation.
 
 **Scope boundary:** this skill covers lifecycle continuation. A blocker excludes
 that action, not the goal; resolve or route it, then advance another ready step
