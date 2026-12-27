@@ -17,7 +17,7 @@ Clarity comes as much from the visible **out** (deferred) as the **in** (corners
 1. **Celebrate first.** Name the shipped release and its headline (PRs merged, issues closed, the thesis it delivered). The win + reward-continuity are an institution-health goal, not ceremony — skipping it is a rejected shape. A short A2A broadcast / release-note acknowledgement suffices — never a permanent `ROADMAP.md` section.
 2. **Assess what landed** (Verify-Before-Assert). Confirm the shipped version, that its milestone closed, and which epics resolved. Read the truth — release tags (`13.0.0`, *not* `v13.0.0` — empirical substrate), milestone state, `package.json` — never assume.
 3. **Open / identify the next release milestone.** The milestone is the durable container that cornerstone epics get assigned to. (Cite the milestone tool / `gh` behavior; do not re-document its mechanics here.)
-4. **Scope the cornerstones + rationale.** Name the few load-bearing epics and the one-paragraph "why this release" thesis. Prefer epics that already exist; file new ones via `epic-create` only when a cornerstone has no home.
+4. **Originate and scope the cornerstones + rationale.** On each org repo, maintain 1–5 product-scale ambitions ("mountains") in its vision, existing sandboxes and native epics. A mountain changes what its beneficiary can do or establishes a compelling competitive outcome; a PR, cleanup, metric or release artifact is not a mountain. The peer steward originates these ambitions rather than waiting for the operator. Read the previous three releases' actual headline capabilities and relevant measured repo throughput/review/CI/integration capacity before choosing the next coherent release story; do not size the plan to historical human velocity. Prefer existing meaningful epics and ungraduated sandboxes; use `goal-scoping` to replenish and decompose the portfolio when underscaled, then `epic-create` only where there is no existing home. Each public epic has fat, meaningful community-claimable implementation leaves by default, within actual review capacity; peers own architecture and integration. Name the few selected load-bearing epics and the one-paragraph "why this release" thesis.
 5. **Make the deferred set explicit.** List the notable epics held OUT, so the boundary is visible. Deferred ≠ rejected — it is "not this release."
 6. **Assign + steward.** Assign each cornerstone epic to the milestone and ensure each has **one named steward** (see *Steward ownership model*). Stewards **self-select** — surface the option-space, never pre-assign peer lanes (flat-peer; `lead-role` §2).
 7. **Drive graduating Discussions to quorum FIRST.** If the scope folds in Discussion graduations, each must reach **family-keyed cross-family quorum** before it graduates into a cornerstone epic (per `ideation-sandbox-workflow.md §6`; carried into the epic body as the Signal Ledger per `epic-create`). **Never rubber-stamp a graduation to fit a roadmap** — "must be included" means *drive it to convergence*, not force it past the consensus-mandate.
@@ -32,7 +32,7 @@ Each cornerstone epic has exactly **one named steward** — accountable that the
 
 ## What a roadmap SHOULD / MUST NOT contain
 
-**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a budget/cadence note (steady-state ≈ 100–150 merged PRs — sequence any over-budget stretch as a capstone, keep the deferred set firm).
+**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a budget/cadence note grounded in current measured capacity, with the coherent candidate and deliberately deferred set. For the Engine, an ordinary release requires at least 250 merged Engine PRs since the prior release, except a demonstrated hardcore shipped showstopper. Verify eligibility and an honest product story before beginning release-note, book or package preparation; 250 is a floor, not a goal, countdown or substitute for meaningful capability. Other repo lines keep their own release cadence and eligibility.
 
 **MUST NOT:** an exhaustive prose item-list (stales → FAIL); a scope with no visible deferred set; pre-assigned peer steward lanes; a graduation rubber-stamped to fit the scope; a framework-vision restatement (→ `.github/VISION.md`); prior-release shipped-history (→ `.github/RELEASE_NOTES/`).
 
@@ -42,7 +42,7 @@ Each cornerstone epic has exactly **one named steward** — accountable that the
 - **Skip the celebration** → rejected; the win + reward-continuity matter (institution health).
 - **No explicit deferred set** → rejected; clarity is a visible *out*, not just *in*.
 - **Rubber-stamp Discussion graduations to hit scope** → rejected; drive each to cross-family quorum first (consensus-mandate).
-- **Over-scope past the cadence** → sequence the stretch cornerstone as a capstone; hold the deferred set firm. Codify the steady-state cadence, not an exceptional bridge-release (v13's 1,200+ PR / 1,600+ issue anomaly is NOT the template).
+- **Plan at human velocity or count scraps as a release** → reject. Compare current capacity and shipped capability bar before selection, keep additional independent mountains ready without requiring all of them in one cut, and explicitly defer incomplete cutovers. A routine cut below the Engine floor has negative ROI; demonstrate an actual shipped showstopper for the exception, not an incoming-feature route or a date.
 - **Lead pre-assigns steward lanes** → rejected; flat-peer self-select (the orchestrator-worker drift `lead-role` guards against).
 
 ## Worked example — v13.1 (this skill's first dogfood; illustrative snapshot, NOT the live registry)
@@ -69,5 +69,6 @@ The inaugural run scoped **v13.1 → milestone #8**:
 - [ ] An **explicit deferred set** is named.
 - [ ] Each cornerstone epic is **assigned to the milestone** and has **one self-selected steward**.
 - [ ] Any folded Discussion graduation **met cross-family quorum** (no rubber-stamp).
-- [ ] Over-budget stretch (vs the ≈ 100–150 PR cadence) is sequenced as a **capstone**, deferred set held firm.
+- [ ] The portfolio has 1–5 meaningful peer-originated mountains and self-selected ownership; the selected release offers a coherent capability story at least comparable to recent releases, with real capacity and defer decisions rather than an arbitrary historical PR budget.
+- [ ] Before release prep, verify the Engine's minimum 250 merged-PR floor or name the demonstrated hardcore shipped showstopper; do not infer release readiness from the count.
 - [ ] No prior-release history or vision restatement remains **inline** (relocated, not duplicated).
