@@ -36,13 +36,16 @@ and a new message can redirect the lane.
 1a. **Read what YOU sent** (neither read blocks; record the null):
    - **Sunset handover, BODY not subject:** `get_message` the latest continuity
      self-DM (`from == to == @me`) in full regardless of read status (bulk
-     `mark_read` hides it from `unread`). None → `sunset-body: none-found`.
+     `mark_read` hides it from `unread`). Extract each focus item's unresolved
+     end-to-end `outcome` and `overturnsIf`; if an older handover omits
+     `overturnsIf`, treat it as `unknown` (never "nothing overturns it") and run
+     a live check on the underlying premise before resuming. None → `sunset-body: none-found`.
    - **Whose sunset:** if THIS transcript wrote it (session id can rotate) and
      resumes work, first self-DM `[sunset rescinded]` tagged `sunset-rescinded`
      (or neomjs/neo-agent-brain#1383 starts a second session). If another wrote
      it and no outbox row tagged `sunset-successor` (`includeArchived: true`)
      names the NEWEST handover's id (an addendum counts), send `[sunset successor]
-     <id>` with that tag, `inReplyTo` it, `wakeSuppressed: true`, then check that
+     <id>` with that tag, `inReplyTo` it, `wakeSuppressed: true`, then verify
      `who_is_online` lists you under no `asleep` (retires with D#19401).
    - **Outbox:** `list_messages({box: 'outbox', projection: 'compact', limit: 10})`,
      newest first, while newer than handover `sentAt` (or current window). Check
@@ -70,16 +73,15 @@ that re-derives a fact the long path holds → log a `defect-note`.
    `resume_session` only when step 2 names a session, epic, or graph node needing
    wider context.
 5. **Live substrate check:** verify live issue, PR, review, branch, and CI state
-   before acting; summaries are hints, not work gates. Pass every PR believed
-   open to `list_pull_requests({repo, believedOpen: [...]})` and act on
-   `belief.falsified`. Compaction invalidates unsubmitted PR diff or code-audit
-   reads (`DISCIPLINE-ONLY`): capture `baseRefOid` and `headRefOid`, list
-   changed files (`files_only: true`), re-read `get_pull_request_diff` with
-   `sha: headRefOid` and `file` paths (verifying the relevant diff is complete —
-   or fall back to fetched `git diff <baseRefOid>...<headRefOid>` / `gh api
-   repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>` when the MCP tool
-   or object is unavailable), and refresh evidence when either ref changes
-   before `manage_pr_review`; never score or approve from a compaction summary.
+   before acting; summaries are hints, not work gates. Pass believed-open PRs to
+   `list_pull_requests({repo, believedOpen: [...]})` and act on `belief.falsified`.
+   Compaction invalidates unsubmitted PR diff reads (`DISCIPLINE-ONLY`): capture
+   `baseRefOid` + `headRefOid`, list changed files (`files_only: true`), re-read
+   `get_pull_request_diff` pinned to `sha: headRefOid` and verify the relevant
+   diff is complete (or fall back to fetched `git diff` / `gh api
+   repos/<owner>/<repo>/compare/<baseRefOid>...<headRefOid>`), and refresh when
+   either ref moves before `manage_pr_review`; never score or approve from a
+   summary.
 
 5a. **Direction check:** read `VISION.md` and `ROADMAP.md` when present in the
    target repo, and a sibling checkout's `AGENTS.md` (`../neo-stage`; the session
@@ -110,7 +112,7 @@ Produce a compact recovery ledger before resuming:
 ```text
 context-recovery:
 - mailbox: <count + actionable ids>
-- sunset-body: <messageId read in full | none-found> · <successor | rescinded: messageId>
+- sunset-body: <messageId read in full | none-found> · <successor | rescinded: messageId> · outcome/overturnsIf: <recovered | unknown -> live-checked>
 - outbox: <commitments already published | none-in-window>
 - open-asks: <each ask: answered: <anchor> | re-asked | none>
 - recency: <last ticket/PR/branch/action>
