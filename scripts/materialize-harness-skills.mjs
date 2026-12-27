@@ -223,6 +223,24 @@ if (audience && !agentNames.length) {
     process.exit(1)
 }
 
+// `.claude` linked to `.agents` makes the two surfaces one directory, and one directory holds one set of links.
+const [agentsHome, facadeHome] = [agentsDir, facadeDir].map(dir => {
+    const home = dirname(dir);
+
+    // A link whose target does not exist yet still says where the folder will be.
+    return existsSync(home) ? realpathSync(home)
+        : lstatSync(home, {throwIfNoEntry: false})?.isSymbolicLink() ? resolve(dirname(home), readlinkSync(home)) : home
+});
+
+if (agentsHome === facadeHome && agentNames?.join() !== names.join()) {
+    console.error(
+        `neo-agent-skills: REFUSING — ${AGENTS} and ${FACADE} are one directory here, and this projection puts ` +
+        `different skills on the two.\n\n  Nothing is written there. Give .claude a directory of its own, or name ` +
+        `an audience whose two surfaces hold the same skills.`
+    );
+    process.exit(1)
+}
+
 /**
  * @summary Failures of one per-skill surface against the names it must hold, exactly.
  * @param {String} dir

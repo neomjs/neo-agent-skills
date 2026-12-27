@@ -29,7 +29,7 @@ Run the materializer from `postinstall`:
 
 The shapes differ on purpose. The manifest may opt a skill out of the Claude façade (`claudeSymlinkRequired: false`), and **you cannot opt a skill out of a directory symlink** — so the neutral surface links the tree and the façade links each skill. Git-ignore both paths; a tracked entry under either is a shadow copy, which is the thing this package exists to make unnecessary.
 
-**Entries of your own stay.** The materializer removes and replaces only links that point into this package. An untracked file, directory or link of the consumer's own in either folder is kept, and the run names it. Where `.agents/skills` holds one, the tree is linked skill by skill beside it, because a directory link cannot stand beside other entries. Three cases are refused before anything is written: an own entry that carries the name of a projected skill, a folder that is itself a link to somewhere else, and a folder in which git tracks files.
+**Entries of your own stay.** The materializer removes and replaces only links that point into this package. An untracked file, directory or link of the consumer's own in either folder is kept, and the run names it. Where `.agents/skills` holds one, the tree is linked skill by skill beside it, because a directory link cannot stand beside other entries. Four cases are refused before anything is written: an own entry that carries the name of a projected skill, a folder that is itself a link to somewhere else, a folder in which git tracks files, and `.claude` linked to `.agents` under a projection that puts different skills on the two surfaces (one directory holds one set of links).
 
 ### Audience projections (`--audience`)
 

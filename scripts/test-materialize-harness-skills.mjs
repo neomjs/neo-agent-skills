@@ -384,21 +384,41 @@ describe('a consumer’s own entries', () => {
         });
     }
 
-    it('goes through where .claude is a link to .agents and the two folders are one', t => {
-        for (const flags of [[], ['--audience', 'app']]) {
+    it('where .claude is a link to .agents, goes through if both surfaces hold the same skills and refuses if they differ', t => {
+        const arrange = () => {
             const root = consumer(t);
 
             mkdirSync(join(root, '.agents'));
             link('.agents', join(root, '.claude'));
+            return root
+        };
 
-            for (const pass of ['first', 'second']) {
-                const run = materialize(root, ...flags);
+        const app = arrange();
 
-                assert.equal(run.status, 0, `the ${pass} run ${flags.join(' ')}: ${run.stderr}`);
-            }
+        for (const pass of ['first', 'second']) {
+            const run = materialize(app, '--audience', 'app');
 
-            assert.ok(existsSync(join(root, '.claude/skills/neural-link/SKILL.md')));
+            assert.equal(run.status, 0, `the ${pass} app run: ${run.stderr}`);
         }
+
+        assert.equal(materialize(app, '--audience', 'app', '--check').status, 0, 'and its check agrees with the write');
+        assert.ok(existsSync(join(app, '.claude/skills/neural-link/SKILL.md')));
+
+        // Without an audience the neutral surface holds the whole tree and the façade leaves skills out.
+        const maintainer = arrange(),
+              before     = snapshot(maintainer),
+              run        = materialize(maintainer);
+
+        assert.equal(run.status, 1);
+        assert.match(run.stderr, /are one directory here, and this projection puts different skills on the two/);
+        assert.deepEqual(snapshot(maintainer), before, 'and nothing was written');
+        assert.equal(materialize(maintainer, '--check').status, 1, 'the check says the same');
+
+        const early = consumer(t);
+
+        link('.agents', join(early, '.claude'));
+        assert.equal(materialize(early).status, 1, 'also before .agents exists');
+        assert.deepEqual(snapshot(early), ['.claude -> .agents']);
     });
 
     it('refuses a tracked projection link before any write, and says what to untrack', t => {
