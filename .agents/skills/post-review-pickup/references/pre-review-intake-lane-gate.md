@@ -37,7 +37,7 @@ If the agent already has an open PR waiting on CI, use
    that lookup is incomplete, record unknown rather than assuming no sibling.
    The first maintainer who confirms a genuine overlap coordinates until an
    explicit handoff, ordinarily the maintainer triaging the later PR; name that
-   person once. On both PR threads, reuse a sufficient existing notice or add the
+   person once. Apply [claim-first custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) before comparing proposals. On both PR threads, reuse a sufficient existing notice or add the
    missing one: link the sibling, name the coordinator, state what each author
    can do next (including waiting), and give a check-back. Before a competing
    patch supersedes the other, give both authors the reason for the decision and
@@ -66,8 +66,7 @@ If the agent already has an open PR waiting on CI, use
 4. **Lane discovery:** inspect assigned-to-me, fresh operator focus, and open
    unassigned positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; otherwise prefer a claimable noncolliding author lane after older actionable outside PRs.
 5. **Decision:** either claim the author lane and proceed through
-   `ticket-intake`, or record a review-first rationale before loading
-   `/pr-review`.
+   `ticket-intake`, or apply the [contributor release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before an otherwise eligible self-claim; then record a review-first rationale if loading `/pr-review`.
 
 ## Review-Seat Gate
 
@@ -81,7 +80,7 @@ Recheck after mutation. Proceed only as sole reviewer. Yield to prior engagement
 Outside author families include disclosures and verified content-repair authorship;
 a content-repairing seat cannot approve. Use `cross-family-mandate.md` §Outside
 authors before handing the review to an eligible seat.
-Eligibility precedes ordering. See `pull-request-workflow.md §6.2`.
+Eligibility precedes ordering. Reserved Fable seats neither auto-route nor self-request routine reviews; a maintainer may explicitly name one for a purposeful second read on the PR, with a sentence explaining why. The seat may decline; preserve begun/written reviews or visibly hand custody back. Do not create two ordinary primary owners. Use the existing [Brain reviewer router](https://github.com/neomjs/neo-agent-brain/blob/dev/ai/services/fleet/openWorkHolder.mjs) for eligible outside work; Dorothy's initial weight is 2x, adjusted by live load, not a quota. See `pull-request-workflow.md §6.2`.
 
 ## Legitimate Review-First Rationale
 
