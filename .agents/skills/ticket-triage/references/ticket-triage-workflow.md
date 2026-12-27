@@ -80,7 +80,7 @@ substitutes for the instruction.
 
 ### Step 4 — Assignment Disposition (Optional)
 
-After labels are applied, decide assignment (post-triage allocation choice; triage ends at Step 3 if deferred):
+After labels are applied, decide assignment (triage ends at Step 3 if deferred). Check [claim custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) and [the contributor release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules); an unassigned issue may already have a valid protected claim. Never park or race it:
 
 - **Self-assign + proceed to `ticket-intake`:** well-scoped, natural fit, no competing claim; immediately run `ticket-intake`.
 - **Self-assign + park:** claim now for later pickup (starts the `ticket-intake §3a` 7-day clock).

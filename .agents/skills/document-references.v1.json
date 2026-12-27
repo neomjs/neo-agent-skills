@@ -126,6 +126,19 @@
             ]
         },
         {
+            "token": "learn/agentos/decisions/0043-capacity-aware-runway-reviewer-routing-and-fair-claims.md",
+            "canonicalOwner": "neomjs/neo-agent-brain",
+            "resolution": "https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/decisions/0043-capacity-aware-runway-reviewer-routing-and-fair-claims.md",
+            "referencingSkills": [
+                "pr-review",
+                "ticket-create",
+                "ticket-intake"
+            ],
+            "kinds": [
+                "prose"
+            ]
+        },
+        {
             "token": "learn/agentos/decisions/0043-vdom-diff-placement.md",
             "canonicalOwner": "neomjs/neo",
             "resolution": "https://github.com/neomjs/neo/blob/dev/learn/agentos/decisions/0043-vdom-diff-placement.md",

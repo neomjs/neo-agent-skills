@@ -110,9 +110,10 @@ When validation passes with positive ROI, execute both gates **before** modifyin
 
 ### 3a. Claim Ownership (Auto-Assign)
 
-1. **Query Existing Assignee:** Read `assignees` via `mcp_neo-mjs-github-workflow_get_conversation` (or `gh issue view <N> --json assignees,comments` standalone).
-2. **If Empty:** Assign via `manage_issue_assignees(action: 'add', issue_number: N, assignees: ['@me'])` (`@me` resolves to the authenticated user).
-3. **If Assigned (The 7-Day Rule):** Per `CONTRIBUTING.md`, tickets are protected unless stale:
+1. **Query existing claim, assignee and linked PRs:** read the live issue and its claim/PR history; an empty assignee is not proof of no claim.
+2. **Curated contributor claims ([Brain ADR 0043 E](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/decisions/0043-capacity-aware-runway-reviewer-routing-and-fair-claims.md)):** follow the deployed [Engine claim contract](https://github.com/neomjs/neo/blob/dev/CONTRIBUTING.md) before assignment or branch work. First valid eligible claim comment's effective timestamp starts 24h to a substantive same-scope linked non-draft PR; assignment is custody, not the clock. Honor prior promised 3d and explicit finite extensions. Timely delivery keeps priority during CI/review/merge waits; formal changes requested starts a 24h response window, renewed only by substantive file changes. Denied/withdrawn claims and empty comments confer no priority. Only after withdrawal or unprotected expiry may maintainers coordinate already-existing eligible same-scope PRs oldest-first, with truthful notice to both authors; no automatic closure/merge or speculative race. Unknown history: clarify, no takeover. Do not apply the internal 7-day rule below to curated external claims.
+3. **Unclaimed internal work:** assign via `manage_issue_assignees(action: 'add', issue_number: N, assignees: ['@me'])` after checking the [release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules).
+4. **Internal assigned work (7-Day Rule):** tickets are protected unless stale:
    - `lastQualifyingActivity` = most recent comment from the assignee OR a `WRITE`+ maintainer acknowledging active work (observer comments excluded).
    - **`now - lastQualifyingActivity < 7 days`:** BLOCK pickup, post a transfer/clarification question, do NOT self-assign, and halt intake.
    - **`now - lastQualifyingActivity >= 7 days`:** Post *"Picking up per 7-day rule; previous assignee @X; last qualifying activity <ISO-8601 timestamp>."* then self-assign `@me`.

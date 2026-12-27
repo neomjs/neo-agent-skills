@@ -33,7 +33,7 @@ If live GitHub state cannot be fetched, retry through the approved path; if stil
 
 Attest in the body: `Live latest-open + closed sweep: latest 20 open; open/closed search (<nouns>, scope/exclusions read) at <timestamp>; no equivalent/prior exclusion` (or link existing owner).
 
-**Neo admission:** attest fresh separate issue/PR totals (drafts included; no mixed REST totals). Issues <25 green, 25–50 orange. Stop discretionary tickets if projected issues >50 or PRs >25; hold new PR locally if projected PRs >25 or seat already owns 3 unapproved PRs (changed-head stale approvals count). Recent full Engine run median to green >30min (record sample/window): hold pushes no merge needs. Unknown/stale: hold admission. Drain reviews/CI; continue outside reports, existing corrections and named urgent repairs (reason/owner). Recheck each write.
+**Neo admission:** attest fresh separate issue/PR totals (drafts included; no mixed REST totals). Issues <25 green, 25–50 orange. Stop discretionary tickets if projected issues >50 or PRs >25; hold new PR locally if projected PRs >25 or seat already owns 3 unapproved PRs (changed-head stale approvals count). Recent full Engine run median to green >30min (record sample/window): hold pushes no merge needs. Unknown/stale: hold admission. Drain reviews/CI; use §4’s capture/promotion route. Continue outside reports, existing corrections and named urgent repairs (reason/owner). Recheck each write.
 
 **(ii) A2A in-flight claim sweep (mandatory) — catches IN-FLIGHT duplicates not yet on GitHub:** in a thundering herd a peer's intent first exists only as an A2A `[lane-claim]`/`[lane-intent]` invisible to `(i)`. Immediately before `create_issue`, scan the mailbox for recent claims on the same scope:
 
@@ -119,12 +119,12 @@ Reshape or drop any ticket that fails a stage.
 ## 4. Label Rules
 
 **Default for new non-critical standalone work: `good first issue` + `help wanted` + `ai`.**
-Keep curated labels off urgent/critical, unresolved, private-dependent or owned work; say why.
-First-time is not novice. Supply public context and checks (§5/§12) for features,
-fixes and refactors, not just trivial tests.
+First-time is not novice: meaningful maintainer-grade work, public context/checks (§5/§12), never filler. Keep curated labels off urgent/critical, unresolved, private-dependent or owned work; say why.
+
+Before self-claim/promotion, read [Engine’s release valve](contributor-release-valve.md).
 
 With either curated label, place this above Context on the first screen:
-“Please comment to claim before starting; check current assignees and linked PRs.”
+“Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.
 
 - **`ai` — required on agent-created tickets** (provenance, not difficulty or ownership).
 - **Primary — exactly one:** `epic`, `enhancement`, or `bug`. Standalone issues must be one-PR-resolvable (one `Resolves #N`); split larger work, or use `epic` when leaves coordinate toward a shared outcome (`epic-create` Procedure 1).

@@ -118,7 +118,7 @@ cloud mode uses `[merge-readiness-uncertified][issuer-unavailable:cloud-mode]`.
   milestone membership alone. Pick a ready acceptance step or planned leaf,
   weighing its expected cost against that reading; otherwise send the
   evidence-backed gap to its planning owner;
-- open unassigned lanes, excluding `-label:epic`;
+- open unassigned lanes, excluding `-label:epic`; check [claim custody and the release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before self-claiming a verified public leaf;
 - scan **comments and prior-PR closure**, not just the body — a not-ready state
   usually hides there. Record a `blocked_by` edge rather than re-surveying it; the
   lane re-opens when that blocker closes, and the edge stays as provenance.
