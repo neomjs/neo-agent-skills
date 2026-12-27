@@ -262,3 +262,68 @@ process.stdout.write(reads > Number(process.env.STUB_EMPTY_READS) ? process.env.
         assert.deepEqual(origin(0, fork), {code: 0, output: 'publish=false\n', reads: 1}, 'a fork\'s merge ends the run without a release')
     })
 });
+
+describe('skill-corpus.yml: the base a pull request is checked against', () => {
+    // The base step's own run block, under bash in a scratch repository whose base branch moved after the pull request
+    // opened: the checkout is the merge into the moved tip, so the guards must be handed that tip.
+    const baseStep = (/- name: Resolve the base the checkout merges into\n[\s\S]*?\n {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(corpus)?.[1] ?? '')
+        .replace(/^ {10}/gm, '');
+
+    let scratch;
+
+    const
+        git     = (...args) => spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+            '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {cwd: scratch, encoding: 'utf8'}).stdout.trim(),
+        resolve = eventHead => {
+            const output = join(scratch, '.git', 'github-output');
+
+            writeFileSync(output, '');
+
+            const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', baseStep], {
+                cwd     : scratch,
+                encoding: 'utf8',
+                env     : {...process.env, EVENT_PR_HEAD_SHA: eventHead, GITHUB_OUTPUT: output}
+            });
+
+            return {code: result.status, output: readFileSync(output, 'utf8'), stdout: result.stdout}
+        };
+
+    before(() => {
+        scratch = mkdtempSync(join(tmpdir(), 'corpus-base-'));
+        git('init', '-q', '-b', 'dev');
+        git('commit', '-q', '--allow-empty', '-m', 'the base as the pull request opened');
+        git('checkout', '-q', '-b', 'fork');
+        git('commit', '-q', '--allow-empty', '-m', 'the change');
+        git('checkout', '-q', 'dev');
+        git('commit', '-q', '--allow-empty', '-m', 'a maintainer release');
+        git('merge', '-q', '--no-ff', '-m', 'the checkout', 'fork')
+    });
+
+    after(() => {
+        if (scratch) rmSync(scratch, {recursive: true, force: true})
+    });
+
+    it('answers with the tip the checkout merged into, past the commit the pull request opened on', () => {
+        const head = git('rev-parse', 'fork'), tip = git('rev-parse', 'HEAD^1');
+
+        assert.notEqual(tip, git('merge-base', 'dev~1', 'fork'), 'the base moved after the pull request opened');
+        assert.deepEqual(resolve(head), {code: 0, output: `base_sha=${tip}\n`, stdout: ''})
+    });
+
+    it('refuses a checkout that is not a two-parent merge of the event head', () => {
+        const other = resolve('0'.repeat(40));
+
+        assert.equal(other.code, 1, 'a merge of another head fails the job');
+        assert.match(other.stdout, /^::error::.*two-parent merge/, 'with a named error');
+        assert.equal(other.output, '', 'and hands the guards no base');
+
+        git('checkout', '-q', '--detach', 'fork');
+        assert.equal(resolve(git('rev-parse', 'fork')).code, 1, 'a plain commit is no merge')
+    });
+
+    it('hands that base to both guards and never the event snapshot', () => {
+        assert.match(corpus, /BASE_SHA: \$\{\{ steps\.base\.outputs\.base_sha \}\}\n +run: node scripts\/check-version-bump\.mjs --base "\$\{BASE_SHA\}"/);
+        assert.match(corpus, /BASE_SHA: \$\{\{ steps\.base\.outputs\.base_sha \|\| 'HEAD~1' \}\}\n +run: node scripts\/lint-skill-corpus\.mjs --base "\$\{BASE_SHA\}"/);
+        assert.doesNotMatch(corpus, /pull_request\.base\.sha/, 'the event snapshot goes stale with every release on the base branch')
+    })
+});
