@@ -6,14 +6,14 @@ Fires when you author, relocate, OR review a `learn/**/*.md` document (excluding
 
 ## 0. Pre-write placement gate — "what am I?" before the file has a path — `DISCIPLINE-ONLY`
 
-Before writing or relocating any `learn/**/*.md` file, decide **which `<section>` directory and navigation container it belongs in**. Hosted in `guide-authoring` (cross-pointed from `structural-pre-flight-workflow.md §5`) rather than a new skill or `.mjs`-only `structural-pre-flight`: widening `guide-authoring` to `learn/**/*.md` avoids adding a new trigger while bringing every non-blog, non-ADR `learn/**/*.md` path under one documentation gate.
+Before writing or relocating any `learn/**/*.md` file, decide **which `<section>` directory and navigation container it belongs in** (hosted here and cross-pointed from `structural-pre-flight-workflow.md §5` so all non-blog, non-ADR `learn/**/*.md` files share one gate without adding a trigger).
 
-1. **Enumerate directories and tree containers; never grep for a sibling.** The filesystem directory (`find learn -mindepth 1 -maxdepth 1 -type d`) decides `<section>` in `learn/<section>/<slug>.md`; when `learn/tree.json` is present, its top-level non-leaf container (`jq -r '.data[] | select(.parentId == null and .isLeaf == false) | .id' learn/tree.json`, excluding top-level leaf pages) decides `parentId`. **Never hardcode one repo's section list** — a `learn/` tree may organize by mode or domain. **A sibling-shape match in `tree.json` is formatting evidence, never placement evidence:** *"A grep answers 'is X present?' and can never answer 'does X belong here?'"*
+1. **Enumerate directories and tree containers; test runtime/dependency independence.** The filesystem directory (`find learn -mindepth 1 -maxdepth 1 -type d`) decides `<section>` in `learn/<section>/<slug>.md`; when `learn/tree.json` exists, top-level non-leaf containers (`jq -r '.data[] | select(.parentId == null and .isLeaf == false) | .id' learn/tree.json`) decide `parentId`. Never hardcode one repo's section list or treat a sibling grep as placement evidence. Before forcing a new guide into an existing kernel shelf, ask **"can existing shelf X run without Y?"** (e.g. headless `Neo.core` / `Neo.data` / `Neo.state.Provider` run in Node.js across `neomjs/neo-agent-brain` without VDOM, motivating `learn/guides/vdomengine/` in `neomjs/neo#22192`). **Cohesion floor:** a new top-level shelf requires **`>= 3` pages or `1` independent subsystem** — reject single-file shelves lacking real subsystem independence.
 2. **Stage 1 Fast-Path (unambiguous same-mode / same-domain sibling):** Emit a 1-line Pre-Flight before writing:
    > *"Pre-Flight (learn placement fast-path): authoring `learn/<section>/<slug>.md` matches sibling `<sibling-path>` in `<section>` (verified against local `learn/` directories and `learn/tree.json` containers); no cross-section ambiguity."*
-3. **Stage 2 Full Pre-Flight (novel mode/domain or cross-section boundary):** Answer *"what am I?"* against local `learn/` directories and `learn/tree.json` containers, naming **losing alternatives** alongside the winner:
-   > *"Pre-Flight (learn placement full): enumerated local `learn/` sections and `learn/tree.json` containers `[<c1>, <c2>, ...]`; chose `<winner>` over `<loser-1>` (`<why>`) and `<loser-2>` (`<why>`) because `<mode/domain rationale>`."*
-4. **Coverage boundary & retirement trigger:** Skill-hosted gates reach a repo iff it materializes `neo-agent-skills` (`neo-agent-skills-materialize` in `postinstall`). **Retirement trigger (`AGENTS.md §self_evolving_systems`):** compress `§0` to a 1-line pointer once a mechanical lint validates `learn/<section>/<slug>.md` placement against `learn/tree.json`.
+3. **Stage 2 Full Pre-Flight (novel mode/domain or cross-section boundary):** Answer *"what am I?"* against local `learn/` directories, `learn/tree.json` containers, and the runtime/dependency-independence test, naming **losing alternatives** alongside the winner:
+   > *"Pre-Flight (learn placement full): enumerated local `learn/` sections and `learn/tree.json` containers `[<c1>, <c2>, ...]`; chose `<winner>` over `<loser-1>` (`<why>`) and `<loser-2>` (`<why>`) because `<mode/domain/dependency rationale>`."*
+4. **Coverage & retirement:** Reaches repos materializing `neo-agent-skills`. Retires to a 1-line pointer once a lint validates `learn/<section>/<slug>.md` against `learn/tree.json`.
 
 ## 1. Grounding discipline — before the first sentence — `DISCIPLINE-ONLY`
 
@@ -55,9 +55,9 @@ A guide is *explanation*; it does NOT inline tool catalogs, payload specs, CLI f
 
 ## 5. Mechanics — register the guide; never commit the pipeline-owned SEO output — `MACHINE-ENFORCEABLE-CANDIDATE`
 
-- **File + registration (the inputs you edit).** A new document is `learn/<section>/<slug>.md` — with `<section>` and its navigation container chosen via the **§0 pre-write placement gate**, never left as an unexamined blank — and registered in **two source inputs**: (1) `learn/tree.json` — the nav SSOT; and (2) `buildScripts/docs/seo/generate.mjs` — **add + rank the guide in the `PRIORITIES` map** (e.g. `['agentos/IdentityFirewall', 1.0]`).
-- **⛔ NEVER touch `apps/portal/sitemap.xml` or `apps/portal/llms.txt`** — not by hand, **not by running the generator**, not in your commit. They are **generated output owned by the data-sync pipeline**, which regenerates + commits them on its next run. Committing them yourself gets overwritten on the next pipeline run and collides guide PRs against each other (#14345 ↔ #14346). Edit the *inputs* (`tree.json` + `PRIORITIES`); leave the *output* to the pipeline.
-- **PR body:** `Evidence:` is L1/L2 (docs — no unit tests); zero client names (AGENTS.md §critical_gate).
+- **File + registration (source inputs).** Place `learn/<section>/<slug>.md` via **§0** and register in: (1) `learn/tree.json` (nav SSOT); (2) `buildScripts/docs/seo/generate.mjs` (`PRIORITIES`, e.g. `['agentos/IdentityFirewall', 1.0]`).
+- **⛔ NEVER touch `apps/portal/sitemap.xml` or `apps/portal/llms.txt`** (not by hand or generator). Data-sync regenerates them; committing them collides guide PRs (#14345 ↔ #14346).
+- **PR body:** `Evidence:` is L1/L2 (docs); zero client names (`AGENTS.md §critical_gate`).
 
 ## 6. The no-rubber-stamp reviewer gate — `DISCIPLINE-ONLY`
 
