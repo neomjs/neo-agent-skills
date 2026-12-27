@@ -181,7 +181,7 @@ const
         'adr:<slug>'
     ],
     DOCUMENT_REFERENCE_OWNERS   = new Map([
-        ['neomjs/neo-agent-brain', 17],
+        ['neomjs/neo-agent-brain', 18],
         ['neomjs/neo',             17]
     ]),
     DOCUMENT_REFERENCE_KINDS    = new Set(['load', 'target-write', 'prose']),
@@ -228,8 +228,8 @@ if (!Array.isArray(documentReferenceCensus.rows)) {
     errors.push('document-reference census rows must be an array.')
 }
 
-if (documentReferenceRows.length !== 34) {
-    errors.push(`document-reference census must contain exactly 34 rows; found ${documentReferenceRows.length}.`)
+if (documentReferenceRows.length !== 35) {
+    errors.push(`document-reference census must contain exactly 35 rows; found ${documentReferenceRows.length}.`)
 }
 
 for (const [index, row] of documentReferenceRows.entries()) {
