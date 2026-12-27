@@ -39,11 +39,28 @@ jobs:
       - name: Install source dependencies
         run: npm ci --ignore-scripts
 
+      # The checkout is GitHub's merge of the head into the base branch's tip of that moment. The event's own base
+      # commit is an older snapshot: against it, every release on `dev` reads as the pull request's change (#629).
+      - name: Resolve the base the checkout merges into
+        id: base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          EVENT_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          read -r checkout_sha base_sha head_sha extra_parents <<< "$(git rev-list --parents -n 1 HEAD)"
+
+          if [[ -z "$base_sha" || "$head_sha" != "$EVENT_PR_HEAD_SHA" || -n "$extra_parents" ]]; then
+            echo "::error::The checkout ${checkout_sha} must be a two-parent merge of the event's pull request head."
+            exit 1
+          fi
+
+          printf 'base_sha=%s\n' "$base_sha" >> "$GITHUB_OUTPUT"
+
       # PR author, not workflow actor: Dependabot retains the version; maintainer PRs carry a release.
       - name: Version bump
         if: ${{ github.event_name == 'pull_request' }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.base.outputs.base_sha }}
         run: node scripts/check-version-bump.mjs --base "${BASE_SHA}" --event "$GITHUB_EVENT_PATH"
 
       - name: Version-bump contract
@@ -53,9 +70,9 @@ jobs:
         run: node scripts/test-release-origin.mjs
 
       - name: Corpus coherence, budgets, reference integrity, net growth
-        run: |
-          BASE="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
-          node scripts/lint-skill-corpus.mjs --base "$BASE"
+        env:
+          BASE_SHA: ${{ steps.base.outputs.base_sha || 'HEAD~1' }}
+        run: node scripts/lint-skill-corpus.mjs --base "${BASE_SHA}"
 
       - name: Corpus lint's own boundary cases
         # The combined-surface rule arrived here from neomjs/neo with its tests. A rule that migrates
