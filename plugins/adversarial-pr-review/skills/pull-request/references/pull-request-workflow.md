@@ -163,14 +163,14 @@ Use role-routing, not naked multi-peer pings:
 
 1. **Default:** after current-head CI is green, request exactly one
    `primary-reviewer` in GitHub; the Fleet's `review` wake reaches them.
-   Use round-robin unless subsystem familiarity justifies an override.
+   Follow the [Review-Seat Gate](neo-agent-skills:post-review-pickup/references/pre-review-intake-lane-gate.md#review-seat-gate): reserve Fable seats from routine requests (including your own); route eligible community reviews via Brain load weighting. Named purposeful second reads and genuine subsystem expertise are exceptions, not routine round-robin.
 2. **Eligibility / 1h fallback:** at review-start, pass the Review-Seat Gate
    (`post-review-pickup/references/pre-review-intake-lane-gate.md`); re-read
    after mutation — any result except exactly your seat means yield unless the
    operator overrides.
 3. **Reroute / SLA:** re-read before decline/timeout/reassignment; engagement
    means yield. Primary max 4h; 4h silence permits recorded author reroute;
-   inability answers `Requested action: unassign`. The 1h peer fallback, §6.1
+   inability or a reserved-seat handback answers `Requested action: unassign`; preserve started reviews unless custody is visibly transferred. The 1h peer fallback, §6.1
    ~2h invite, and 4h author SLA are distinct.
 4. **Observer:** say `Review role: observer`; `Requested action: none`.
 5. **Tie-breaker:** after one disagreement cycle, post `[TIE_BREAKER_REQUEST]`

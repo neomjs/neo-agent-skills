@@ -32,7 +32,7 @@ change it. Activation uses live `mergeable`; elsewhere
 
 All required checks for the current head passed.
 
-1. Choose exactly one `primary-reviewer` using the normal routing heuristic.
+1. Choose exactly one `primary-reviewer` using the Review-Seat Gate and capacity routing in `pull-request-workflow.md §6.2`, never routine Fable round-robin.
 2. Call `manage_pr_reviewers({action: 'add', pr_number, reviewers: ['<reviewer>']})`; the Fleet's `review` wake reaches them. Review focus belongs in the PR body.
 
 ### Pending, Queued, Or In Progress
