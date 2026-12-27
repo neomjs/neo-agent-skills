@@ -32,9 +32,9 @@ Declare an explicit scope to prevent local token limits from triggering a global
 ## 2. The Handoff Structure
 
 > **Standalone / plugin workspace branch (no `neo-mjs-memory-core` or A2A mailbox mounted):**
-> - **Step 1 (Codebase sync in any repository):** do **not** run the Agent OS `git switch dev` / `git pull origin dev` block below. Commit and push any ready work on your current working branch (or surface dirty state explicitly), and if clean, refresh the repository's default branch named by `git symbolic-ref --short refs/remotes/origin/HEAD` — or skip the refresh and record the current branch + `HEAD` SHA.
-> - **Steps 3, 3.5, 4, 5, and 6:** post active-work handovers via `gh issue comment` / `gh pr comment` when authenticated; for **Step 3.5** (the operator's focus items), extract priorities from the current session's own conversation transcript (since `query_recent_turns` is a Memory Core tool) and place each with an owner and date; skip daemon/A2A Steps 2, 7, 9; and replace Steps 8 & 10 by writing the structured handover payload to `.agents/handover.md` (or the path declared in repo `CLAUDE.md` / `AGENTS.md`) with active branch + `HEAD` SHA, open PR/issue URLs, placed focus items, deferred traps, mental-model state, and the exact first verification command for the next session (`context-recovery` reads this file at Step 1a).
-> - *Capability boundary:* `.agents/handover.md` + `gh` comments preserve explicit end-of-session state for the next session in this checkout; append-only per-turn diaries (`add_memory`), A2A self-DM wake routing, and cross-agent / cross-model-family recall require local `neo-mjs-memory-core` (standalone npm package tracked in `neomjs/neo-agent-brain#1719`).
+> - **Step 1 (Codebase sync):** skip the Agent OS `git switch dev` / `git pull origin dev` block. Commit and push ready work on your working branch (or surface dirty state), and if clean refresh the default branch named by `git symbolic-ref --short refs/remotes/origin/HEAD` — or record the current branch + `HEAD` SHA.
+> - **Steps 3, 3.5, 4, 5, and 6:** post active-work handovers via `gh issue comment` / `gh pr comment` when authenticated; for **Step 3.5**, extract priorities from this session's transcript and place each on one line (`owner · date · outcome · overturnsIf`, naming the unresolved end-to-end outcome and the load-bearing fact that would overturn the current decision); skip daemon/A2A Steps 2, 7, 9; replace Steps 8 & 10 by writing the structured handover to `.agents/handover.md` (or the path declared in `CLAUDE.md` / `AGENTS.md`) with branch + `HEAD` SHA, open PR/issue URLs, placed focus items (with `outcome` + `overturnsIf`), deferred traps, mental-model state, and the next session's first verification command (`context-recovery` reads it at Step 1a).
+> - *Capability boundary:* `.agents/handover.md` + `gh` comments preserve local continuity; append-only turn diaries (`add_memory`), A2A wake routing, and cross-family recall require local `neo-mjs-memory-core` (`neomjs/neo-agent-brain#1719`).
 
 Before terminating an Agent OS maintainer session, execute all 10 steps below:
 
@@ -81,11 +81,9 @@ Detect your checkout class **mechanically** — never guess from harness names. 
 
 ### Step 2: Active PR Cycle State is daemon-owned — agents must NOT trigger sandman
 
-`sandman_handoff.md` (incl. the `## Active PR Cycle State`) is written **exclusively by the orchestrator-daemon's periodic `dream` + `golden-path` service-tasks** (`ai/daemons/TaskDefinitions.mjs`) — the canonical SSOT writer (the REM / Golden-Path "sandman" pipeline is orchestrator-owned; Epic #12065). This step therefore requires **no agent action**.
+`sandman_handoff.md` (incl. `## Active PR Cycle State`) is written exclusively by the orchestrator's periodic `dream` + `golden-path` tasks (`ai/daemons/TaskDefinitions.mjs`; Epic #12065). This step requires **no agent action**.
 
-**Agents must NOT trigger sandman (`ai/scripts/runners/runSandman.mjs` / `GoldenPathSynthesizer`) at sunset, under any scope (`solo-refresh` or `convergent`).** Running it ad-hoc duplicates the daemon, contends on the shared SQLite + Chroma substrate (parallel invocations serialize for ~45min, last-write-wins), and couples a deployment-specific local command into the sunset flow. If `sandman_handoff.md` is stale (mtime > 4h) or the daemon is verified dead, **surface it as a daemon-health issue** (broadcast to `AGENT:*` / file a ticket) — do NOT run the pipeline yourself. Session continuity is preserved without it by the Step 10 Sandman memory + the A2A continuity ping + Memory Core context-priming.
-
-Do NOT edit `sandman_handoff.md` manually under any scope — it is overwritten by the canonical daemon writer.
+**Never trigger sandman (`ai/scripts/runners/runSandman.mjs` / `GoldenPathSynthesizer`) or edit `sandman_handoff.md` at sunset, under any scope.** Ad-hoc runs contend on SQLite + Chroma (~45 min serialization, last-write-wins). If `sandman_handoff.md` is stale (mtime > 4h) or the daemon is dead, surface it as a daemon-health issue (broadcast `AGENT:*` / file a ticket); Step 10 memory + Step 8 ping preserve continuity without it.
 
 ### Step 2.5: Release Session Scratch
 <!-- trigger: session wrote disposable scratch or completed-lane outputs → read neo-agent-skills:free-disk-space/references/release.md -->
@@ -99,13 +97,13 @@ For any tickets or tasks that you actively worked on but did not fully complete,
 - Define the pickup protocol for the next agent.
 
 ### Step 3.5: The Operator's Focus Items
-The test is not "is it written somewhere" but "does the fresh session's first read show it with an owner and a date".
-1. List every item the operator called important, a priority or a cornerstone this session, from the session's own turns (`query_recent_turns`, `agentIdentity: '@me'`) — one line each, the operator's words paraphrased. No operator present: the list reads *none named* and the step is that line.
-2. Each item sits in the handover's pickup list **with an owner and a date**, or is handed to a named owner on the record (a ticket, a dashboard row, a peer's claim). A rule paragraph, a memory note or a mention in prose places nothing.
-3. An item that cannot be placed is said to the operator **before** the sunset, as *not placed: X — because*; a "yes, everything is in artifacts" without this list is refused by this step.
-4. Step 8's subject carries the count: `focus items: N, N placed`.
+The test is whether the fresh session's first read shows each focus item with its owner, date, unresolved end-to-end outcome, and overturning evidence:
+1. List every item the operator called important, a priority, or a cornerstone this session from `query_recent_turns` (`agentIdentity: '@me'`) — one line each, paraphrased. No operator present: write *none named*.
+2. Place each item in the handover's pickup list on one line as `item — owner · date · outcome: <unresolved end-to-end outcome> · overturnsIf: <load-bearing fact that would overturn the decision>`, or hand it to a named owner on the record (ticket, dashboard row, peer claim). A prose mention or rule paragraph places nothing; do not add a separate handover section.
+3. Surface any unplaced item to the operator **before** sunset as *not placed: X — because*; "everything is in artifacts" without this list is refused.
+4. Preserve Step 8's exact subject token `focus items: N, N placed` (`sunsetReceipt.mjs` parser contract) and tag `sunset-protocol-handover`.
 
-Fixture (2026-10-30): the CEO dashboard — the operator's prio-1, named four times — left the handover as a rule paragraph, present and weightless; the fresh session needed it said twice.
+Fixture (2026-10-30): the CEO dashboard left the handover as a weightless rule paragraph and had to be restated twice in the fresh session.
 
 ### Step 4: Handovers Considered (Deferred Work)
 Explicitly document what the next agent should **NOT** pick up. If there are tickets or discussions that are blocked, already handled internally, or assigned to a different domain, list them. This prevents the next agent from wasting cycles triaging noise.

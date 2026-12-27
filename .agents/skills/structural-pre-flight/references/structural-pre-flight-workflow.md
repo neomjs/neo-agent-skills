@@ -73,14 +73,13 @@ The statement is verbose by design. Brevity is the failure mode — terse hand-w
 
 ### 2.3 Chief-Architect Framing Questions (Mandatory)
 
-Before finalizing the directory choice, answer these four questions explicitly in the Pre-Flight reasoning:
+Before finalizing the directory choice, answer these five framing prompts explicitly in the Pre-Flight reasoning (not as a mechanical tick-box):
 
-1. **Scalability:** if 10 more files of this role get authored in the next 6 months, does the chosen directory accommodate them or does it become a junk drawer?
-2. **ADR-conflict:** does any existing ADR's stated invariant constrain this choice (e.g., "long-running daemons live in `ai/daemons/` per ADR X")? If yes, the ADR is binding; if no, proceed.
-3. **ADR-genesis:** is this choice introducing a NEW cross-system trade-off that future agents would benefit from seeing recorded as an ADR? If yes, file an ADR (see §3.4 Strategy vs Tactics threshold).
-4. **Future-self regression-risk:** will this choice make a future maintenance task harder? (E.g., "if I ever need to extract this into its own server, will the current location complicate that refactor?") If yes, choose a structure that minimizes future-extraction friction.
-
-The four questions are not a checklist to mechanically tick. They are framing prompts that force conscious justification of the directory choice.
+1. **Scalability:** if 10 more files of this role land in 6 months, does the directory hold them cleanly or become a junk drawer?
+2. **Runtime / dependency independence:** *"can existing module/directory X run without Y?"* Before folding an independent subsystem into an existing kernel directory (e.g. headless Node-runnable `Neo.core` / `Neo.data` / `Neo.state.Provider` across `neomjs/neo-agent-brain` vs VDOM-coupled modules), verify whether the candidate shares its runtime boundary; give genuinely independent subsystems their own directory rather than creating false coupling.
+3. **ADR-conflict:** does any existing ADR constrain this choice? If yes, it is binding.
+4. **ADR-genesis:** does this introduce a new cross-system trade-off needing an ADR (§2.5)?
+5. **Future-self regression-risk:** will this location complicate later extraction into its own server or package?
 
 ### 2.4 Map-Maintenance Discipline (BLOCKING AC)
 
@@ -189,9 +188,9 @@ The skill does NOT fire for:
 
 ### 7.2 Full Pre-Flight Example (Hypothetical Orchestrator-Class File)
 
-> *"Pre-Flight (structural full): considered destinations `ai/scripts/`, `ai/daemons/`, and `ai/daemons/services/` for `Orchestrator.mjs`; consulted the Engine [Architecture Overview](https://github.com/neomjs/neo/blob/dev/learn/benefits/ArchitectureOverview.md) Structural Inventory (`ai/daemons/` sibling = `DreamService.mjs`, `ai/scripts/` sibling = one-shot scripts, `ai/daemons/services/` sibling = service-class daemons), and the [Agent OS v13 path](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/v13-path.md) §M3 (current architectural posture explicitly mandates `ai/daemons/Orchestrator.mjs` Neo-class + `ai/daemons/services/SummarizationCoordinatorService.mjs` decomposition + thin `ai/scripts/orchestrator-daemon.mjs` boot wrapper); no relevant ADR conflict (`neomjs/neo-agent-brain#adr:cross-process-cache-coherence` about caching, `neomjs/neo-agent-brain#adr:phase3-wake-substrate-standards-alignment` about wake substrate); chose `ai/daemons/Orchestrator.mjs` for the class body + `ai/daemons/services/SummarizationCoordinatorService.mjs` for the per-task service + `ai/scripts/orchestrator-daemon.mjs` for the thin wrapper, because the v13 path §M3 establishes this exact split as the canonical architectural posture and the orchestrator class is a long-running coordination primitive (not a one-shot script). Map-maintenance: not-needed (existing Structural Inventory row for `ai/daemons/` covers Orchestrator without addition). Chief-architect framing: scalability (good — `ai/daemons/services/` accommodates future per-task services); ADR-conflict (none); ADR-genesis (not needed — the v13 path §M3 already documents the trade-off at the M-milestone-plan level); future-self regression-risk (low — split mirrors existing decomposition discipline)."*
+> *"Pre-Flight (structural full): considered `ai/scripts/`, `ai/daemons/`, and `ai/daemons/services/` for `Orchestrator.mjs`; consulted the Engine [Architecture Overview](https://github.com/neomjs/neo/blob/dev/learn/benefits/ArchitectureOverview.md) Structural Inventory (`ai/daemons/` sibling `DreamService.mjs`, `ai/scripts/` one-shot wrappers, `ai/daemons/services/` service daemons) and [Agent OS v13 path](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/v13-path.md) §M3; no ADR conflict (`neomjs/neo-agent-brain#adr:cross-process-cache-coherence`, `neomjs/neo-agent-brain#adr:phase3-wake-substrate-standards-alignment`); chose `ai/daemons/Orchestrator.mjs` + `ai/daemons/services/SummarizationCoordinatorService.mjs` + thin `ai/scripts/orchestrator-daemon.mjs` wrapper. Map-maintenance: not-needed. Framing: scalable, independent runtime boundary (long-running daemon vs one-shot CLI), no ADR conflict/genesis needed, low extraction friction."*
 
-The full-pre-flight statement is verbose by design. Brevity hides reasoning; verbosity creates audit substrate.
+Keep full Pre-Flight statements specific: brevity hides reasoning; explicit trade-offs create audit substrate.
 
 ## 8. Verification Hooks
 

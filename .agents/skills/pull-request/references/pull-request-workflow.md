@@ -9,13 +9,13 @@ Follow declared audience `maintainer` (default) or `contributor`; never infer it
 ## 1. The "Stepping Back" Reflection Protocol (Pre-Commit Gate)
 
 Before `git commit` and `gh pr create`, step back as an Architect:
-- **Top-level whole check ("right thing?"):** verify the change advances the parent outcome and beats `dev` overall without trading away a working strength to pass a leaf check. Hold `NOT_BETTER` PRs; `Residual-Owner` never excuses shipping a visible regression.
-- **Minor gaps / refactors / duplication:** fix JSDoc, edge cases, and test placement on-branch; split major refactors into follow-up tickets; duplicate only when importing is impossible and pin a shared-fixture spec ([`deliberate-duplication-audit.md`](../../pr-review/audits/deliberate-duplication-audit.md)).
-- **Helper briefs & peer authority:** write-helper briefs name reused primitives, deletions, and a LOC cap, and the seat audits the full `git diff` before commit; Tier 2.5 foreign-authority changes send fork + recommendation + evidence and continue without waiting.
+- **Top-level whole check:** verify the change advances the parent outcome and beats `dev` overall without trading away a working strength (`NOT_BETTER` holds; `Residual-Owner` never excuses a visible regression).
+- **Polish & duplication:** fix JSDoc, edge cases, and test placement on-branch; split major refactors; duplicate only when importing is impossible and pin a shared-fixture spec ([`deliberate-duplication-audit.md`](../../pr-review/audits/deliberate-duplication-audit.md)).
+- **Helpers & peer authority:** write-helper briefs name reused primitives, deletions, and a LOC cap, and the seat audits the full `git diff` before commit; Tier 2.5 foreign-authority changes send fork + recommendation + evidence and continue without waiting.
 
-Declare §3.1's class before committing.
-- In Brain run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]`. Add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>` (`--pr-base <ref>` off-dev) before handoff. Never use `--silent` or another checkout.
-- Without that runner, report `agent-preflight: not hosted here; baseline <jobs> ran`. In `neomjs` consumers with the CLI installed locally, require `npx neo-agent-skills-pr-body --body-file <draft-body.md>` to exit 0 before `gh pr create`. In Skills use `node scripts/check-pr-body.mjs --body-file <draft-body.md>`. Run repo diff checks separately. Retire this fallback when hosted.
+Declare §3.1's class before committing:
+- In Brain run `npm run agent-preflight -- --change-class <class> --commit-subject "<subject>" [files...]` (add `--no-fix --pr-title "<title>" --pr-body <draft-body.md>`, `--pr-base <ref>` off-dev before handoff; never `--silent` or another checkout).
+- Elsewhere report `agent-preflight: not hosted here; baseline <jobs> ran`. Run `npx neo-agent-skills-pr-body --body-file <draft-body.md>` in `neomjs` consumers (or `node scripts/check-pr-body.mjs --body-file <draft-body.md>` in Skills) before `gh pr create`, plus repo diff checks. Retire this fallback when hosted.
 
 ### 1.1 The Substrate-Mutation Pre-Flight Gate
 
@@ -83,11 +83,9 @@ Stage files (`git add [paths]`), commit (`git commit -m "type(scope): descriptiv
 
 ## 4. Pull Request Creation
 
-**Before opening**, re-read the live ticket. Exercise each enforcement or invocation claim on the production path. Injected state proves only the unit. Check each consumed surface against the Contract Ledger, including new rows.
+**Before opening**, re-read the live ticket, exercise each enforcement or invocation claim on the production path (injected state proves only the unit), and verify every consumed surface against the Contract Ledger.
 
-**Neo peers** keep unfinished work on the branch. Open PRs ready for review, overriding any draft default. Never use `--draft`. Verify `isDraft: false` after creation. If a client created your finished PR as a draft, mark it ready before routing. Preserve publication holds.
-
-In `neomjs`, use `gh pr create --base dev` without `--fill`. If touching `ai/mcp/server/<name>/config.template.mjs`, read `.agents/skills/pull-request/references/mcp-config-template-change-guide.md` first.
+Keep unfinished work on the branch; open finished PRs ready for review (never `--draft`, `isDraft: false`), preserving any publication holds. In `neomjs`, run `gh pr create --base dev` without `--fill` (if touching `ai/mcp/server/<name>/config.template.mjs`, read `.agents/skills/pull-request/references/mcp-config-template-change-guide.md` first).
 
 ```bash
 gh pr create --title "feat/fix/chore: Your Title (#TICKET_ID)" --body "All §9 anchors, economical prose, standalone Resolves #TICKET_ID" --base dev
@@ -221,10 +219,11 @@ filed first (`ticket-create` §1e). **Contributors:** report it on the issue/PR;
 
 Before PR prose, read the [reference-hygiene guide](https://github.com/neomjs/neo-agent-brain/blob/dev/learn/agentos/process/reference-hygiene.md): relationships stay bare; descriptive tokens use backticks.
 
-**Close-target rules (Mandatory, CI-enforced):**
+**Close-target & dead-premise rules (Mandatory, CI-enforced):**
 - `Resolves #N` targets one delivered leaf ticket; never an Epic (use `Related: #N` or `Refs #N` for epics).
-- Body checks cover every author and existing drafts. Use one standalone `Resolves #N`. Multiple targets, `Closes`, `Fixes` and `Refs` alone fail. Move undelivered ACs to `## Post-Merge Validation` or split the ticket.
-- Never put closing keywords in commit messages (squash merges close issues); `Commit authorship` rejects them at pre-push/CI — reword before pushing, or supersede a pushed one.
+- Body checks cover every author and draft. Use one standalone `Resolves #N` (multiple targets, `Closes`, `Fixes`, and `Refs` alone fail). Move undelivered ACs to `## Post-Merge Validation` or split the ticket.
+- Never put closing keywords in commit messages; `Commit authorship` rejects them at pre-push/CI.
+- **Dead-premise close parity:** closing a PR unmerged on a dead premise requires closing (`not_planned`) or rewriting its source ticket in the same turn so later intake does not re-implement it.
 
 **Merge order:** to merge after another PR, mark your close target `blocked_by` the prerequisite's ticket: `update_issue_relationship` within one repository, [GitHub's dependency route](https://docs.github.com/en/rest/issues/issue-dependencies) across them.
 The Fleet holds the merge until that ticket closes; a body line is not read.
@@ -250,7 +249,7 @@ CI jobs: +N — <why they cannot join an existing job>   ← when the diff start
 e2e/visual/live/mutation. No structured list ⇒ `No structured ACs on #N`. Empty slot ⇒ lint fail.>
 
 ## Deltas from ticket
-<scope additions, better solutions, edge cases — "None substantive" when empty; heading is a lint anchor>
+<scope additions, better solutions, or contract-preserving consolidations (naming retired duplicate owners + preserved ACs/Design authority when diverging from `## The Fix`); "None substantive" when empty; heading is a lint anchor>
 
 ## Test Evidence
 <Outside CI only. Include e2e, visual, live and mutation results. Omit CI counts. For a bug, show the real flow
