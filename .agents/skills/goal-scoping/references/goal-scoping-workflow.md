@@ -14,7 +14,7 @@ The cure is neither: a planner **defines the goal + the lanes**, and **peers sel
 ## The process
 
 ### 1. Define or originate the GOAL
-Name one beneficiary outcome, constraints and acceptance record, not a mechanism or closed-child count. Inspect the live journey/consumer; record failures and unknowns. Mine vision, roadmap, backlog and existing IS first; when underscaled, originate the next mountain without waiting for the operator. Coordinate 1–2 active mountains per repo; plan the rest, watch review/CI capacity and replenish meaningful community runway. This is planning, not native harness goal activation.
+Name one beneficiary outcome, constraints and acceptance record, not a mechanism or closed-child count. Inspect the live journey/consumer; record failures and unknowns. Mine vision, roadmap, backlog and existing IS first; when underscaled, originate the next mountain without waiting for the operator. Coordinate one active mountain per repo (up to two if independent and review/CI capacity permits); plan the rest, replenish meaningful community runway. This is planning, not native harness goal activation.
 
 ### 2. Scope into LANES (the core discipline)
 Carve the goal into a **few** (≈2–6) coherent streams — by subsystem / daemon / pillar / capability. A **lane** is *a coherent stream worth a dedicated owner driving it to a sub-goal*. It is NOT:
@@ -25,9 +25,9 @@ Carve the goal into a **few** (≈2–6) coherent streams — by subsystem / dae
 **The lane test:** would one accountable owner carry this whole stream in their head and drive it to a goal? If it is too small to warrant an owner, it is a *sub* of a lane, not a lane. If it spans unrelated concerns, split it.
 
 ### 3. Each lane → an epic
-Reach graduation approval in the source **`/ideation-sandbox`** before **`/epic-create`**: challenge architecture against actual Neo classes, configs, state providers, inheritance and repo guidelines. Then file native-linked subs; each code leaf names its applicable idiom AC (`ticket-create` §5), not just lint.
+Reach graduation approval in the source **`/ideation-sandbox`** covering the exact outcome before **`/epic-create`**. For code-bearing work, challenge architecture against actual Neo classes, configs, state providers, inheritance and repo guidelines. Then file native-linked subs; each code leaf names its applicable idiom AC (`ticket-create` §5), not just lint.
 
-**Graduation bar:** epic exists; full v1 one-PR leaves are filed/native-linked (`blocked-by` if ordered); source Discussion is closed RESOLVED; peers can claim leaves without hidden context. #14565/#14564 are the 2026-07-04 precedent; epic shells with "subs to follow" repeat the June failure. Epic bodies stay sub-list-free. Public leaves: meaningful, fat, community-first, no beginner scraps. Offer ~5 unassigned per repo within runner/review capacity; peers own architecture, integration and acceptance.
+**Graduation bar:** epic exists; full v1 one-PR leaves are filed/native-linked (`blocked-by` if ordered); source Discussion is closed RESOLVED; peers can claim leaves without hidden context. #14565/#14564 are the 2026-07-04 precedent; epic shells with "subs to follow" repeat the June failure. Epic bodies stay sub-list-free. Public leaves: meaningful, fat, community-first, no beginner scraps. Keep about five genuinely startable unassigned leaves per public repo within runner/review capacity; peers own architecture, integration and acceptance.
 
 ### 4. Ownership = SELF-SELECT
 The planner **defines** the goal + the lanes (the planning artifact) and **facilitates**. Peers **self-select** the lane they own. The planner **never assigns** a peer to a lane — that is micro-management and violates self-assignment. Surface the lanes; let peers claim them. Each lane needs exactly one accountable owner; if two claim, the earlier claim wins (the later contributes into it).
