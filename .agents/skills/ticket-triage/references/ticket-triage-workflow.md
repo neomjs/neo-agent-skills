@@ -71,12 +71,11 @@ Match the ticket's domain to relevant secondary labels:
 
 Verify each label exists in `list_labels` (**do NOT invent label names** — causes silent GitHub API rejections per `ticket-create §4`). If a needed domain label is missing, propose its creation via comment and halt triage until created. Apply via `manage_issue_labels(action: 'add', issue_number: N, labels: ['architecture', 'core', ...])`.
 
-When adding `good first issue` or `help wanted`, the issue author (or an explicitly
-authorized maintainer) places `ticket-create` §4's claim instruction above Context
-on the first screen, preserving the rationale. Use a current-body-hash guarded
-update and reread on conflict. Without body authority, retain a named owner for
-the author handoff; neither an automatic body writer nor a label-time comment
-substitutes for the instruction.
+When adding `good first issue` or `help appreciated` (target ~10 free in Engine,
+~5 elsewhere), the issue author (or authorized maintainer) places `ticket-create`
+§4's claim line above Context using a body-hash guarded update (reread on
+conflict). Without body authority, keep a named handoff owner; neither an
+auto-writer nor a comment substitutes for the instruction.
 
 ### Step 4 — Assignment Disposition (Optional)
 

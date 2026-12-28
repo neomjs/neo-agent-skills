@@ -1,18 +1,16 @@
 # Merge handoff for Neo maintainers
 
-Apply the current maintainer Gate 1, including on outside contributions.
-If the gate is missing, outdated or conflicts with this guide, stop and refer
-it to @tobiu. Installing a skill grants no permission.
+Apply maintainer Gate 1, including outside PRs; refer missing or conflicting
+gates to @tobiu (skills grant no permission). Check outside admission before
+merging: held PRs and paused accounts get no review or merge until the rule or a
+person admits them (manual rule until cutover; keep valid prior acceptances).
 
-The last qualifying approver owns the result. Never merge your own PR.
-Authors fix blockers and flag a missed handoff to that approver. They do
-not race the approver or name a second executor.
+The last qualifying approver executes the merge. Never merge your own PR.
+Authors clear blockers and flag missed handoffs without racing or naming a second executor.
 
 ## Before approval
 
-Treat approval as a request to merge immediately. If evidence or permission
-to proceed is still a condition of your verdict, comment instead. Approve only
-when the condition is satisfied. Do not rely on prose inside an approval to stop it.
+Approval requests immediate merge. Comment instead while any condition remains; prose inside an approval never stops merge.
 
 ## At execution
 

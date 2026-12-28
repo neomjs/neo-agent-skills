@@ -57,20 +57,20 @@ If the agent already has an open PR waiting on CI, use
    Ask both authors' agreement before moving complementary work. Record the
    coordinator, both notices, check-back and disposition.
 
-4. **Lane discovery:** inspect assigned-to-me, fresh operator focus, and open
-   unassigned positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; otherwise prefer a claimable noncolliding author lane after older actionable outside PRs.
-5. **Decision:** either claim the author lane and proceed through
-   `ticket-intake`, or apply the [contributor release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before an otherwise eligible self-claim; then record a review-first rationale if loading `/pr-review`.
+4. **Lane discovery:** check assigned-to-me, operator focus, and unassigned
+   positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; else prefer a claimable author lane after actionable outside PRs.
+5. **Decision:** claim the author lane (`ticket-intake`), or keep `help appreciated`
+   stock healthy (~10 free Engine, ~5 elsewhere) via the [release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules); record review-first rationale if loading `/pr-review`.
 
 ## Review-Seat Gate
 
-Before claiming or starting any review, read live GitHub `state,isDraft`,
-requests, reviews and comments. Skip drafts, even on a direct request or
-timeout. Only open, ready PRs qualify. A wake is a pointer.
-Eligible routes are a sole request, explicit operator direction, self-request
-on an unengaged PR or one-for-one replacement after ≥1h stale (record timeout).
-Recheck after mutation. Proceed only as sole reviewer. Yield to prior engagement
-(review, comment, acceptance or active seat) unless the operator overrides it.
+Read live `state,isDraft`, requests, reviews, and comments first; review open,
+ready PRs only (skip drafts; wakes are pointers). Outside PRs: honor admission
+and pauses (manual rule until cutover; keep prior promises) — held PRs and
+paused accounts get no review or merge until admitted. Eligible routes: sole
+request, operator direction, self-request on an unengaged PR, or 1-for-1
+replacement after ≥1h stale (record timeout). Recheck after mutation, act only
+as sole reviewer, and yield to prior engagement unless the operator overrides.
 Outside author families include disclosures and verified content-repair authorship;
 a content-repairing seat cannot approve. Use `cross-family-mandate.md` §Outside
 authors before handing the review to an eligible seat.
