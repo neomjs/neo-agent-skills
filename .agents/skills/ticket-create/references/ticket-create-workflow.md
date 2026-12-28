@@ -69,13 +69,13 @@ Before creating any Epic, architecture/substrate ticket, or ticket touching `ai/
 
 ### 1d. The Ungraduated-Discussion Cross-Check (High-Blast-Radius Mandatory)
 
-**Trigger:** if a proposed ticket cites a Discussion below §6.2 quorum AND matches any mechanical high-blast trigger in `ideation-sandbox-workflow.md §5.2`, default to **BLOCK creation**. At quorum, file the real `#N` before recording its back-reference marker.
+**Trigger:** New/successor Neo epics → `epic-create` source-IS gate. Other tickets citing a Discussion below §6.2 quorum and matching `ideation-sandbox-workflow.md §5.2` ⇒ **BLOCK creation**. At quorum, file `#N` before recording its back-reference.
 
 **Why:** a pre-quorum ticket creates a premature center-of-gravity; this pairs with the Discussion-side §5.1 gate.
 
 **Three-act boundary:** creation is pre-quorum-blocked by default; marker recording is post-quorum; work-start and merge eligibility are post-marker, so no PR opens before the marker.
 
-**Pre-quorum reservation exception:** the body MUST carry all three:
+**Non-epic pre-quorum reservation:** body MUST carry all three:
 
 1. attributed, cite-able substantive rationale (identity alone is insufficient);
 2. an inline divergence matrix: recommendation + 2 alternatives, each with a falsifier;
@@ -127,7 +127,7 @@ With either curated label, place this above Context on the first screen:
 “Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.
 
 - **`ai` — required on agent-created tickets** (provenance, not difficulty or ownership).
-- **Primary — exactly one:** `epic`, `enhancement`, or `bug`. Standalone issues must be one-PR-resolvable (one `Resolves #N`); split larger work, or use `epic` when leaves coordinate toward a shared outcome (`epic-create` Procedure 1).
+- **Primary — exactly one:** `epic`, `enhancement`, or `bug`. Standalone issues must be one-PR-resolvable (one `Resolves #N`); split larger work; Neo epics → `epic-create` (graduated source IS).
 - **Secondary — as applicable:** `architecture`, `performance`, `regression`, `refactoring`, `documentation`, `testing`, plus domain labels (`core`, `grid`, `build`, etc.).
 - Verify labels exist via `list_labels` (or `gh label list` standalone) before filing; never invent names.
 
