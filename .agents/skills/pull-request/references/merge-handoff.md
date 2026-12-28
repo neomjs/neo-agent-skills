@@ -5,7 +5,7 @@ gates to @tobiu (skills grant no permission). Check outside admission before
 merging: held PRs and paused accounts get no review or merge until the rule or a
 person admits them (manual rule until cutover; keep valid prior acceptances).
 
-The last qualifying approver executes the merge; never merge your own PR.
+The last qualifying approver executes the merge. Never merge your own PR.
 Authors clear blockers and flag missed handoffs without racing or naming a second executor.
 
 ## Before approval
