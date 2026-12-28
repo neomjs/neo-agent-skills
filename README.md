@@ -42,10 +42,10 @@ claude plugin install adversarial-pr-review@neomjs
 
 ```bash
 npm install --save-dev neo-agent-skills
-npx neo-agent-skills-materialize
+npx neo-agent-skills-materialize --audience standalone
 ```
 
-The two commands link the whole corpus from `node_modules` into `.agents/skills/` and `.claude/skills/`, and keep untracked entries of your own there.
+The two commands link the skills of the four universal plugins from `node_modules` into `.agents/skills/` and `.claude/skills/`, and keep untracked entries of your own there.
 A folder in which git tracks files is refused unchanged: this route cannot link beside committed skills yet.
 You need Node 24 or newer, and both folders belong in `.gitignore`.
 
@@ -83,7 +83,7 @@ Most agent skill repos are unchecked prompt collections written in an afternoon.
     <td width="50%" valign="top">
       <b>Portable guards &amp; scaling up</b><br><br>
       <ul>
-        <li><b>Zero-copy symlinks</b> — <code>postinstall</code> materialization with <code>--audience app|contributor</code> and CI verification via <code>--check</code>.</li>
+        <li><b>Zero-copy symlinks</b> — <code>postinstall</code> materialization with <code>--audience app|contributor|standalone</code> and CI verification via <code>--check</code>.</li>
         <li><b>Standalone CLI guards</b> — secret scanning, stale <code>npm overrides</code>, <code>AGENTS.md</code> byte-budget headroom, and PR/comment lint.</li>
         <li><b>Reusable GitHub Actions</b> — pin <code>reusable-pr-baseline.yml</code>, <code>reusable-pr-review.yml</code>, and Dependabot auto-merge at <code>@vX.Y.Z</code>.</li>
         <li><b>Optional Agent OS upgrade</b> — add <a href="https://github.com/neomjs/neo-agent-brain"><code>neo-agent-brain</code></a> for shared memory, GraphRAG, and multi-peer coordination.</li>
@@ -98,7 +98,7 @@ Most agent skill repos are unchecked prompt collections written in an afternoon.
 
 | You want to… | Start with |
 |---|---|
-| **Drop proven skills into any repo** | `claude plugin marketplace add neomjs/neo-agent-skills` *(or `npm i -D neo-agent-skills`)* |
+| **Drop proven skills into any repo** | `claude plugin marketplace add neomjs/neo-agent-skills` *(or `npm i -D neo-agent-skills` then `npx neo-agent-skills-materialize --audience standalone`)* |
 | **Build an app on Neo.mjs** | `npx neo-app@latest` *(ships `neo-agent-skills` pre-wired with `--audience app`)* |
 | **Contribute to a `neomjs` repo** | `npx -p neo-agent-skills neo-agent-skills-agents-md --repo neo --audience contributor` |
 | **Maintain a `neomjs` repo** | `npm i -D neo-agent-skills` + `"postinstall": "neo-agent-skills-materialize"` |
