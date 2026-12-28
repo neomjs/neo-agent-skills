@@ -17,10 +17,10 @@ Clarity comes as much from the visible **out** (deferred) as the **in** (corners
 1. **Celebrate first.** Name the shipped release and its headline (PRs merged, issues closed, the thesis it delivered). The win + reward-continuity are an institution-health goal, not ceremony — skipping it is a rejected shape. A short A2A broadcast / release-note acknowledgement suffices — never a permanent `ROADMAP.md` section.
 2. **Assess what landed** (Verify-Before-Assert). Confirm the shipped version, that its milestone closed, and which epics resolved. Read the truth — release tags (`13.0.0`, *not* `v13.0.0` — empirical substrate), milestone state, `package.json` — never assume.
 3. **Open / identify the next release milestone.** The milestone is the durable container that cornerstone epics get assigned to. (Cite the milestone tool / `gh` behavior; do not re-document its mechanics here.)
-4. **Scope the cornerstones + rationale.** Name the few load-bearing epics and the one-paragraph "why this release" thesis. Prefer epics that already exist; file new ones via `epic-create` only when a cornerstone has no home.
+4. **Originate and scope the cornerstones + rationale.** Keep 3–5 product-scale mountains per relevant org repo in its vision, sandboxes and native epics, with peer-originated goals and self-selected owners. Compare the previous three releases' headline capabilities and current measured repo throughput, review and CI capacity; scope to frontier velocity, not historic human throughput. Use `goal-scoping` when ambitions are underscaled. Prefer existing epics; file new ones via `epic-create` only when there is no home. Choose a coherent release from this portfolio, with the few load-bearing epics and one-paragraph "why this release" thesis; not every mountain must ship now.
 5. **Make the deferred set explicit.** List the notable epics held OUT, so the boundary is visible. Deferred ≠ rejected — it is "not this release."
 6. **Assign + steward.** Assign each cornerstone epic to the milestone and ensure each has **one named steward** (see *Steward ownership model*). Stewards **self-select** — surface the option-space, never pre-assign peer lanes (flat-peer; `lead-role` §2).
-7. **Drive graduating Discussions to quorum FIRST.** If the scope folds in Discussion graduations, each must reach **family-keyed cross-family quorum** before it graduates into a cornerstone epic (per `ideation-sandbox-workflow.md §6`; carried into the epic body as the Signal Ledger per `epic-create`). **Never rubber-stamp a graduation to fit a roadmap** — "must be included" means *drive it to convergence*, not force it past the consensus-mandate.
+7. **Graduate source IS FIRST.** Every new cornerstone epic follows the mandatory source IS gate in `epic-create` and applicable quorum per `ideation-sandbox-workflow.md §6`. Never rubber-stamp a graduation to fit a roadmap; drive it to convergence.
 
 ## Steward ownership model (the working model)
 
@@ -32,27 +32,17 @@ Each cornerstone epic has exactly **one named steward** — accountable that the
 
 ## What a roadmap SHOULD / MUST NOT contain
 
-**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a budget/cadence note (steady-state ≈ 100–150 merged PRs — sequence any over-budget stretch as a capstone, keep the deferred set firm).
+**SHOULD:** the release thesis (rationale); the cornerstone epics (linked to the milestone); the explicit deferred set; the steward map; a capacity/cadence note grounded in current evidence. Engine: patch only for a proven hardcore shipped showstopper; otherwise ≥250 merged Engine PRs since the prior release. Verify eligibility and meaningful product story before notes/book/package work. The count is a floor, not a goal. Other repo lines keep their own cadence.
 
 **MUST NOT:** an exhaustive prose item-list (stales → FAIL); a scope with no visible deferred set; pre-assigned peer steward lanes; a graduation rubber-stamped to fit the scope; a framework-vision restatement (→ `.github/VISION.md`); prior-release shipped-history (→ `.github/RELEASE_NOTES/`).
 
-## Avoided traps / rejected shapes
+## Avoided traps
 
-- **Roadmap = exhaustive list** → rejected; cornerstones + rationale, full set = the milestone's linked items, queried.
-- **Skip the celebration** → rejected; the win + reward-continuity matter (institution health).
-- **No explicit deferred set** → rejected; clarity is a visible *out*, not just *in*.
-- **Rubber-stamp Discussion graduations to hit scope** → rejected; drive each to cross-family quorum first (consensus-mandate).
-- **Over-scope past the cadence** → sequence the stretch cornerstone as a capstone; hold the deferred set firm. Codify the steady-state cadence, not an exceptional bridge-release (v13's 1,200+ PR / 1,600+ issue anomaly is NOT the template).
-- **Lead pre-assigns steward lanes** → rejected; flat-peer self-select (the orchestrator-worker drift `lead-role` guards against).
+Do not confuse an exceptional bridge release with steady capacity, or fulfill a PR count with scraps. A new route missing from a prior release is not a shipped showstopper. Defer incomplete cutovers, not independent ambitious planning.
 
-## Worked example — v13.1 (this skill's first dogfood; illustrative snapshot, NOT the live registry)
+## Worked precedent
 
-The inaugural run scoped **v13.1 → milestone #8**:
-- **Thesis:** the Agent Harness becomes real, end-to-end ("the institution gets a face").
-- **Cornerstone categories** (linked to the milestone, not an exhaustive list): harness core (`#13012` umbrella · `#13015` Fleet Manager · `#13377` Electron shell) · the 3 latest-Discussion graduation targets (`#13378`→`#13376`, `#13374`→a new freshness epic, `#13370`→`#13158`) — each driven to cross-family quorum FIRST (step 7), not pre-counted as graduated · the H2 conversational-creation wedge (`#13349`/`#13056`) · a 4-friction stability floor (`#12740` local-model, `#12065` golden-path/REM, `#13287` codex-wake, `#10291` Agent-OS cloud).
-- **Deferred (firm OUT):** `#9486` Grid Multi-Body · `#10030` Concept Ontology · `#12986` VDom delta-stream · `#12679` Temporal-Pyramid · `#12456` AiConfig-SSOT cleanup.
-- **Stewards (self-selected):** Vega = ROADMAP slice + ownership model + milestone; Ada = this skill + Fleet Manager; Grace = NL-control + golden-path; Euclid = freshness + codex-wake.
-- The live v13.1 scope is **milestone #8's linked items**, not this paragraph.
+[v13.1 milestone #8](https://github.com/neomjs/neo/milestone/8) is the original example: an end-to-end Agent Harness, named stewards, independently graduated epics and explicit deferrals. Its milestone, not a frozen list, holds its scope.
 
 ## Lifecycle position
 
@@ -68,6 +58,6 @@ The inaugural run scoped **v13.1 → milestone #8**:
 - [ ] Scope is **cornerstones + a one-paragraph thesis**, not an exhaustive prose list.
 - [ ] An **explicit deferred set** is named.
 - [ ] Each cornerstone epic is **assigned to the milestone** and has **one self-selected steward**.
-- [ ] Any folded Discussion graduation **met cross-family quorum** (no rubber-stamp).
-- [ ] Over-budget stretch (vs the ≈ 100–150 PR cadence) is sequenced as a **capstone**, deferred set held firm.
+- [ ] Every new cornerstone has a graduation-approved IS (no rubber-stamp).
+- [ ] 3–5 meaningful peer-originated mountains, actual capacity and a release thesis comparable to recent shipped capabilities; Engine patch has a proven shipped showstopper; other cuts meet the 250 floor before artifact preparation.
 - [ ] No prior-release history or vision restatement remains **inline** (relocated, not duplicated).

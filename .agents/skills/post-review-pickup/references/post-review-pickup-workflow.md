@@ -16,7 +16,11 @@ ownership of the parent outcome.
 3. If ready work is missing, contribute bounded planning on the existing
    outcome: evidence, disposition and an owned next action. New implementation
    follows the established plan and intake authority; creating a ticket does
-   not establish its priority.
+   not establish its priority. If worthwhile outcomes are exhausted or
+   underscaled after existing queue/backlog checks, invoke
+   [`goal-scoping §1`](../../goal-scoping/references/goal-scoping-workflow.md#1-define-or-originate-the-goal);
+   operator silence is not a dependency. Originate a planning lane, not
+   ungraduated implementation or maintenance-only drift.
 
 **Scope boundary:** this skill covers lifecycle continuation. A blocker excludes
 that action, not the goal; resolve or route it, then advance another ready step
