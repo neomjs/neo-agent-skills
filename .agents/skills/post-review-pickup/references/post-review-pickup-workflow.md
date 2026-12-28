@@ -121,8 +121,9 @@ cloud mode uses `[merge-readiness-uncertified][issuer-unavailable:cloud-mode]`.
   Absent an operator goal, that state is the **active mountain**: the one the
   repository's `ROADMAP.md` marks. Follow its native parent/blocker paths across
   repositories, not direct milestone membership alone, and pick its ready
-  acceptance step or planned leaf first, weighing its expected cost against that
-  reading; otherwise send the evidence-backed gap to its planning owner. A
+  acceptance step or planned leaf first, then the oldest open work, weighing its
+  expected cost against that reading; otherwise send the evidence-backed gap to
+  its planning owner. A free hour never becomes a ticket of your own. A
   `[lane-claim]` off it names why: a live showstopper, the operator's word, or
   what it unblocks there;
 - open unassigned lanes, excluding `-label:epic`; check [claim custody and the release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before self-claiming a verified public leaf;
