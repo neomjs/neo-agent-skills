@@ -2,7 +2,7 @@
 
 Apply before drafting or filing. Preserve the evidence the next maintainer needs to decide whether to build.
 
-> **Standalone / plugin workspace (no Agent OS MCPs):** run §1a sweeps via `gh issue list --state open --limit 20`, `gh issue/pr list --state all --search "<nouns>"`, `git grep`, and `git log -S "<symbol>" -n 20` (**note:** covers committed history/public threads, not `ask_knowledge_base`/`query_raw_memories` RAG or A2A claims). Apply §2's 6-stage chain and §5's problem/reality/fix/AC structure, but **labels and body format follow the host repo** (`gh label list`, `.github/ISSUE_TEMPLATE/`): §4 defaults (`ai` required; `good first issue` + `help wanted` + claim line) and §5 `neomjs`-only fields (sweep-attestation line, `Retrieval Hint`, `Origin Session ID`) apply **only in `neomjs` repositories**. Draft in chat; run `gh issue create` **only** on explicit user request (skip `ai:structure-map` and `create_issue`).
+> **Standalone / plugin workspace (no Agent OS MCPs):** run §1a sweeps via `gh issue list --state open --limit 20`, `gh issue/pr list --state all --search "<nouns>"`, `git grep`, and `git log -S "<symbol>" -n 20` (**note:** covers committed history/public threads, not `ask_knowledge_base`/`query_raw_memories` RAG or A2A claims). Apply §2's 6-stage chain and §5's problem/reality/fix/AC structure, but **labels and body format follow the host repo** (`gh label list`, `.github/ISSUE_TEMPLATE/`): §4 defaults (`ai` required; `good first issue` + `help appreciated` + claim line) and §5 `neomjs`-only fields (sweep-attestation line, `Retrieval Hint`, `Origin Session ID`) apply **only in `neomjs` repositories**. Draft in chat; run `gh issue create` **only** on explicit user request (skip `ai:structure-map` and `create_issue`).
 
 ## §0 — Understand the intent before you write the ticket
 
@@ -118,10 +118,10 @@ Reshape or drop any ticket that fails a stage.
 
 ## 4. Label Rules
 
-**Default for new non-critical standalone work: `good first issue` + `help wanted` + `ai`.**
-First-time is not novice: meaningful maintainer-grade work, public context/checks (§5/§12), never filler. Keep curated labels off urgent/critical, unresolved, private-dependent or owned work; say why.
+**Default for non-critical standalone work: `good first issue` + `help appreciated` + `ai`.**
+Meaningful maintainer-grade work with public context/checks (§5/§12), never filler; keep curated labels off urgent, unresolved, private, or owned work and say why.
 
-Before self-claim/promotion, read [Engine’s release valve](contributor-release-valve.md).
+Before self-claim/promotion, check the [release valve](contributor-release-valve.md) (~10 free Engine, ~5 elsewhere).
 
 With either curated label, place this above Context on the first screen:
 “Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.

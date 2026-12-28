@@ -6,11 +6,11 @@
 
 **Unconnected Dot (#601):** registered login may use `Memory Core unavailable in Dot seat` and owes no MCP budget marker until Agent OS onboarding; other checks stand.
 
-**Neo peers** must confirm the live PR is open with `isDraft: false` before any review. Skip drafts even if assigned.
+**Neo peers:** review open, ready PRs only (`isDraft: false`); skip drafts.
 
 ## §0 — Patch-blind premise snapshot (BEFORE the diff)
 
-First verify at the top level: are we building the right thing for the parent goal, and does the changed whole beat `dev` without trading away an existing working strength? Write your **patch-blind** premise **before** reading the diff (substrate is authority, never the patch or a green checklist). Capture five fields:
+Verify top-level fit first: right thing for the parent goal, and better than `dev` without trading away a working strength? Write five **patch-blind** fields **before** reading the diff (substrate is authority, not the patch or green checks):
 
 1. **Inputs read before the patch** — the ticket/issue and every PR naming it (`gh pr list --state all --search <N>`; a design rejected in a closed PR ends the review there, as one premise RA), changed-file list, current `dev` source of touched files, sibling precedent, and authority substrate (ADRs, `learn/`, owning service). **Never take the PR body as premise authority** — it is a claim to verify. Read affected files (JSDoc carries intent; `src/core/Base.mjs` is the bar), neighbors, and imports; use `memory-mining` / `ask_knowledge_base` when thin. Unfindable intent is the finding: ticket the gap. **Intent authority:** PR claims to change / retire / amend / supersede / correct a prior position → mine `Origin Session ID`: premise is intent-vs-diff, not claims-vs-diff, and semantic search misses silently ([correction-culture guide](neomjs/neo-agent-brain:learn/agentos/process/correction-culture.md)).
 2. **In practice** — can the handled state exist? Cite a real run or public flow (no patched internals/private writes). Missing receipt ⇒ Premise-invalid. `N/A — no handled state` only if no existing state is handled and no refusal/guard/cutover is added. For such additions, census rejected upgraded-host states: terminal refusal or eligible cohort with live adoption/migration. Synthetic stubs cannot prove safety.
@@ -24,9 +24,9 @@ First verify at the top level: are we building the right thing for the parent go
 
 ## 1. Core Philosophy
 - **Internal peers:** enforce the "Fat Ticket" protocol and strict JSDoc completeness.
-- **External/first-time contributors:** same rigor, warmer register — discharge it in the template's opening slot: full form `Peer-Review Opening`, micro form `Opening` (`#97`). An approval of an outside author's pull request carries one `In plain words:` line in that slot, your own sentence; the latest such line from a write-access account wins. Any maintainer approves their pending workflow runs once the diff touches nothing the runs execute (`.github/**`, package scripts, lockfile beyond the version, source, build or test code); otherwise read those changes first.
-- **Contributor help:** [§10](../../pull-request/references/pull-request-workflow.md#10-authorship-respect) owns consent, refused prerequisites and independence. Correct first PRs need no revision; content repairers cannot approve. Demand budgets stay intact.
-- **Self-review (same session):** first person — rationale, trade-offs, known gaps. It is a **fallback** for intent capture and never substitutes for cross-family review (`pull-request §6.1`).
+- **External/first-time contributors:** same rigor, warmer register in the opening slot (`#97`, one `In plain words:` line on approval). Confirm admission before reviewing or releasing CI (manual rule until cutover); held PRs and paused accounts wait until admitted, keeping prior promises. Release eligible CI after checking execution-affecting files (`.github/**`, scripts, lockfile, source, build/tests). Propose a regular or pause via PR to [`neomjs/pages/contributors/`](https://github.com/neomjs/pages/tree/main/contributors) with a public link or neutral reason. A second maintainer approves it; deleting the entry lifts either.
+- **Contributor help:** [§10](../../pull-request/references/pull-request-workflow.md#10-authorship-respect) owns consent, independence, and repairers not approving; demand budgets hold.
+- **Self-review (same session):** first person (rationale, trade-offs, gaps); fallback only, never replaces cross-family review (`pull-request §6.1`).
 
 ## 2. Agent Operational Mandates: The Reflection Phase
 If you write a GitHub PR review, step out of Driver mode and follow this reviewer checklist:
