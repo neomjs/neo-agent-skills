@@ -70,14 +70,14 @@ Stage 2 is the most empirically valuable gate. A non-elegant approach that passe
 
 ### Stage 2.5 — Source Discussion Criteria Mapping Gate
 
-*(Runs only if stages 1-2 pass and the Epic cites a Discussion origin.)*
+*(Runs after stages 1–2 pass.)*
 
 <!-- trigger: Epic cites a Discussion origin, Signal Ledger, or [GRADUATED_TO_TICKET] → read ../../epic-resolution/audits/source-discussion-reconciliation-audit.md -->
 
 **Question:** Do the Epic and its live leaf bodies carry every binding enumeration and judged contract from the source Discussion without needing the Discussion to implement or review?
 
 Run the entry pass of [`../../epic-resolution/audits/source-discussion-reconciliation-audit.md`](../../epic-resolution/audits/source-discussion-reconciliation-audit.md):
-- **Trigger:** If the Epic cites no Discussion origin, mark N/A and proceed to Stage 3.
+- **Trigger:** Every new/successor Neo maintainer Epic needs a graduated source IS covering its exact terminal predicate. Missing origin, approval or outcome ⇒ **REVISIONS_REQUESTED**, stop before Stage 3. For Neo, N/A only for a documented historical Epic filed before this gate; never a new operational exception. External standalone repos retain host origin policy.
 - **Enumerable rows first:** Run `node scripts/check-discussion-fidelity.mjs` against the source Discussion and the Epic + live leaf bodies. Every marked `binding-inventory` (exact paths/modules, schemas, API/wire vocabulary) must pass exact set equality; *"materially present"* or folder placeholders fail.
 - **Judged rows & Decision Record:** Verify every judged row (ownership, exclusions, sequencing, Decision Record `REQUIRED`/`OPTIONAL`/`NOT_NEEDED` authority) is materially present in the Epic intended solution or exact owning leaf. Link-only, criterion-ID-only, compressed-away, or orphan rows are `LOST`.
 - **Receipt:** When Stage 2.5 passes, record `discussion-needed-to-implement: false`.
