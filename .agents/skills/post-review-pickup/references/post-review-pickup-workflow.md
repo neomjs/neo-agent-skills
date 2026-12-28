@@ -117,11 +117,14 @@ cloud mode uses `[merge-readiness-uncertified][issuer-unavailable:cloud-mode]`.
 - assigned issues and your own PR follow-ups;
 - recent `[lane-claim]` / `[lane-override]` A2A for collision state;
 - the shared outcome state and your seat's usage reading at session start and
-  before a new lane (an unavailable reading is unknown, never a stop or a quota);
-  follow the goal's native parent/blocker paths across repositories, not direct
-  milestone membership alone. Pick a ready acceptance step or planned leaf,
-  weighing its expected cost against that reading; otherwise send the
-  evidence-backed gap to its planning owner;
+  before a new lane (an unavailable reading is unknown, never a stop or a quota).
+  Absent an operator goal, that state is the **active mountain**: the one the
+  repository's `ROADMAP.md` marks. Follow its native parent/blocker paths across
+  repositories, not direct milestone membership alone, and pick its ready
+  acceptance step or planned leaf first, weighing its expected cost against that
+  reading; otherwise send the evidence-backed gap to its planning owner. A
+  `[lane-claim]` off it names why: a live showstopper, the operator's word, or
+  what it unblocks there;
 - open unassigned lanes, excluding `-label:epic`; check [claim custody and the release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before self-claiming a verified public leaf;
 - scan **comments and prior-PR closure**, not just the body — a not-ready state
   usually hides there. Record a `blocked_by` edge rather than re-surveying it; the
