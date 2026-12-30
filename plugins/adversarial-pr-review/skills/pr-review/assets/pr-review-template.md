@@ -2,7 +2,7 @@
 
 **Status:** [Approved / Approve+Follow-Up / Request Changes / Drop+Supersede / Comment]
 
-*Cycle-1 reviewers: run the §0 premise catalog AND line 1 of `🏛️` BEFORE any defect audit. A firing row ends the review at one premise Required Action — **Drop+Supersede** by default — never an iteration list.*
+*Cycle-1 reviewers: run the §0 premise catalog AND line 1 of `🏛️` BEFORE any defect audit. A firing premise row ends the review at one premise Required Action — **Drop+Supersede** by default — never an iteration list.*
 
 ### 🪜 Strategic-Fit Decision
 
@@ -33,11 +33,11 @@ In plain words: [Outside authors only, on approval: what someone using the engin
 
 ### 🧭 Patch-Blind Premise Snapshot
 
-*Source from substrate inputs below, never the PR's self-description.*
+*Pre-diff expectation (items 1–3) from substrate inputs BEFORE reading the patch; post-diff comparison (items 4–5) AFTER reading it.*
 
-*   **Inputs Read Before Patch:** [Ticket (`Design authority:` first on behavior changes), changed-file list, base `dev` source, verified siblings, owning ADR/guide.]
+*   **Inputs Read Before Patch:** [Ticket (`Design authority:` first on behavior changes), changed-file list, base `dev` source, callers/writers of shared configs/hooks, verified siblings, owning ADR/guide.]
 *   **In Practice:** [Real-run/public-flow receipt for handled state. For refusal/guard/cutover, census rejected upgraded-host states (terminal or eligible + live migration; no stubs). `N/A — no handled state` only if neither applies. Missing receipt ⇒ Premise-invalid.]
-*   **Expected Solution Shape:** [1–3 sentences: owning surface (on a view: where the host already keeps this kind of information; a green-field view: its `Design authority:` line and the design seat's read), simplest idiomatic shape, what boundary NOT to hardcode, required test isolation.]
+*   **Expected Solution Shape:** [1–3 sentences: Decision Witness (no change / smallest native owner-local change / generalized mechanism), owning surface (on a view: where the host already keeps this kind of information; a green-field view: its `Design authority:` line and the design seat's read) + core/arch/perf fit & ordinary-workload test, what boundary NOT to hardcode, required test isolation.]
 *   **Patch Verdict:** [Matches / improves / contradicts expected shape, citing exact diff/source evidence.]
 *   **Premise Coherence:** [Specific verdict against verify-before-assert · friction→gold · flat-peer-team · no-hold · two-hemisphere organism, or scoped `N/A — no value-surface (scope: …)`.]
 
