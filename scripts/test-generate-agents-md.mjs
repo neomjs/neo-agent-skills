@@ -603,6 +603,18 @@ describe('packed artifact consumer flow', () => {
             'and the packed source carries the same declarations, not a stale copy');
     });
 
+    it('keeps a failed search distinct from a missing decision in both installed workflows', () => {
+        const skills   = join(installed, '.agents/skills'),
+              mining   = readFileSync(join(skills, 'memory-mining/references/memory-mining-protocol.md'), 'utf8'),
+              recovery = readFileSync(join(skills, 'context-recovery/references/context-recovery-workflow.md'), 'utf8'),
+              exit     = mining.split('## 5. Exit criteria')[1]?.split('## Integration')[0];
+
+        assert.doesNotMatch(mining, /Memory has nothing|No prior session|Proceeding from first principles/i);
+        assert.match(mining, /retrieval gap[\s\S]*primary record/i);
+        assert.match(exit, /no match[\s\S]*unavailable[\s\S]*unresolved/i);
+        assert.match(recovery, /^- semantic: .*no match.*unavailable.*primary record.*unresolved/m);
+    });
+
     it('resolves neo-agent-skills/agents-md by package export name in-process', () => {
         const composed = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '--eval', [
             "const control = await import('neo-agent-skills/package.json', {with: {type: 'json'}});",

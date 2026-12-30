@@ -62,11 +62,9 @@ Short framings rank better in semantic search. Reserve keyword-dense queries for
 
 ### How many queries is enough
 
-Stop when you have either:
-- **Hit** — a memory summary or raw entry whose framing clearly overlaps your current task. Read it; cite it; proceed informed.
-- **Clear miss** — 2–4 queries with different framings all return low-relevance or off-topic hits. Memory has nothing; proceed with the caveat explicitly stated in your plan.
-
-Do not keep querying past a clear miss. The absence of prior context is itself a useful signal.
+- **Hit** — Read the relevant entry and cite it where permitted.
+- **No match** — Empty or off-topic results show a retrieval gap. Stop repeating the search. Check a named primary record, recent turns or available history within your access.
+- **Unavailable** — A failed lookup gives no result. Report the failure and use the same fallback.
 
 ## 3. Interpretation
 
@@ -74,7 +72,7 @@ Do not keep querying past a clear miss. The absence of prior context is itself a
 
 1. **Prior session mapped the territory** → cite it. Include the `Origin Session ID` or memory UUID in your plan or PR body. Do not re-derive; build on it.
 2. **Prior session discussed but never acted** → flag the continuity gap. Proposal without subsequent action often means the thread was dropped, not resolved. Surface it to the user as *"on 2026-04-11, Antigravity proposed X but no ticket filed — should we revive?"*
-3. **No prior session** → state that explicitly in your plan. Silence is more useful than implicit assumption.
+3. **Unverified history** → A miss or error cannot establish that a decision was never made. Follow the primary record if available. If a missing ruling could change the choice, leave that choice open and continue independent work.
 
 ### Cross-harness operator & maintainer precedent
 
@@ -98,12 +96,7 @@ Do NOT skip this skill because:
 
 ## 5. Exit criteria
 
-You have satisfied the skill if your resulting work product contains **one** of:
-
-- A citation of at least one prior session, memory UUID, or summary ID relevant to the task — surfaced in the PR body, plan, or response to the user.
-- An explicit statement that no prior session was found for this framing (e.g., *"Queried for X, Y, Z — no prior mapping. Proceeding from first principles."*).
-
-If neither appears, you have not actually mined; you have theatrically waved at the Memory Core. Re-invoke.
+Cite the relevant session, memory UUID or summary ID in the plan, PR or response where permitted. For **no match** or **unavailable**, state what the primary record established or what remains unresolved and which source could settle it.
 
 ## Integration with other skills
 

@@ -116,7 +116,7 @@ context-recovery:
 - outbox: <commitments already published | none-in-window>
 - open-asks: <each ask: answered: <anchor> | re-asked | none>
 - recency: <last ticket/PR/branch/action>
-- semantic: <memory ids or clear miss>
+- semantic: <memory ids | no match | unavailable> · decision: <primary record and effect | unresolved and next probe>
 - live-state: <issue/PR/branch verification>
 - direction: <VISION.md + ROADMAP.md + AGENTS.md read | none in target repository>
 - confidence: recovered | degraded
