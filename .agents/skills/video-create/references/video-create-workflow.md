@@ -49,6 +49,10 @@ Every phase ends with an append-only receipt in the project record. If a gate fa
 
 ### Phase 0 — Brief and authority
 
+Before the creative brief, apply `/memory-mining` to the intended experience.
+Use its whole-view comparison before directing makers and on the first frame,
+before variants or a long take. Keep targets and prior rejections with the brief.
+
 Record:
 
 - audience, intended action, delivery profile, duration range, accessibility target, and success condition;

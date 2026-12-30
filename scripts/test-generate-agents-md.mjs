@@ -426,6 +426,16 @@ describe('real source headline exclusion and variant matrix', () => {
     });
 
     for (const repo of REPOSITORIES) {
+        it(`routes the first decision through prior work in ${repo}/maintainer`, () => {
+            const {text} = generate({audience: 'maintainer', repos: [repo]}),
+                  rule   = text.split('**Prior-art sweep:**')[1]?.split('**Step 2.5:**')[0];
+
+            assert.ok(rule, 'the generated prior-art trigger is missing');
+            for (const link of ['/memory-mining', 'Memory Core', 'plan', 'decision', 'handoff', 'review']) {
+                assert.ok(rule.includes(link), `prior-art trigger lost ${link}`);
+            }
+        });
+
         it(`preserves verify-before-assert claim-class scope in ${repo}/maintainer`, () => {
             const maintainer = generate({audience: 'maintainer', repos: [repo]}).text;
 
@@ -601,6 +611,29 @@ describe('packed artifact consumer flow', () => {
         assert.equal(emitted, generate({audience: 'maintainer', repos: ['neo']}).text, 'the packed gate matches the source');
         assert.doesNotMatch(emitted, /No AiConfig work without reading ADR-0019/,
             'and the packed source carries the same declarations, not a stale copy');
+    });
+
+    it('ships the decision check at each entry to planning, including a short recovery', () => {
+        const payload = (name, file = name + '-workflow') => readFileSync(
+            join(installed, '.agents/skills', name, 'references', file + '.md'), 'utf8'
+        );
+        const mining = payload('memory-mining', 'memory-mining-protocol');
+
+        assert.doesNotMatch(mining, /Memory has nothing|satisfied the skill if .*one.* of/);
+        assert.match(mining, /query_raw_memories[\s\S]*query_summaries/);
+        assert.match(mining, /retrieval gap[\s\S]*primary evidence/);
+        assert.match(mining, /Exit criteria[\s\S]*test the proposal against the failure/i);
+        for (const [name, start, end] of [
+            ['context-recovery', 'Currency rule', 'Recency feed'],
+            ['goal-scoping', 'Define or originate', 'Scope into LANES'],
+            ['post-review-pickup', 'Before an implementation', 'Broadcast-suppressed coordination'],
+            ['video-create', 'Phase 0 — Brief', 'Phase 1 — Claim']
+        ]) {
+            const text = payload(name), from = text.indexOf(start), to = text.indexOf(end, from);
+
+            assert.ok(from >= 0 && to > from && text.slice(from, to).includes('/memory-mining'),
+                `${name} must reach the decision check before the next step`);
+        }
     });
 
     it('resolves neo-agent-skills/agents-md by package export name in-process', () => {

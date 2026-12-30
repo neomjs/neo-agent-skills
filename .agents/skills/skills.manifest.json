@@ -100,7 +100,7 @@
     },
     "memory-mining": {
       "name": "memory-mining",
-      "description": "Search prior commits, issues, decisions, and session memory before diagnosing regressions ('used to work', surprise validation failures), proposing architecture or roadmaps, or starting work or PR review.",
+      "description": "Recover decisions from memory and live records before choosing or changing a plan, briefing a peer, designing, implementing, diagnosing regressions or reviewing a PR.",
       "audiences": ["maintainer", "standalone"]
     },
     "neo-app-authoring": {
