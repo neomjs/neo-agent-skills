@@ -81,8 +81,6 @@ apply the CI-green gate in [`./ci-green-review-routing.md`](./ci-green-review-ro
 If CI is pending or failing, document the CI hold and request re-review only
 after green CI. A later commit starts a new response cycle and needs a new comment.
 
-After the second ordinary `CHANGES_REQUESTED`, the next reviewer handoff is closure, not another RC request. Supply the evidence needed for the reviewer's `COMMENTED` RC2 packet (consumer sweep, falsifier/property matrix, carried-vs-new census, truth-fold, frozen semantic surface); the next gate-bearing verdict is `APPROVED` or one complete terminal Drop+Supersede.
-
 ## 9. Relationship to Sibling Skills
 
 - `pr-review` §4–§5: `[KB_GAP]`/`[TOOLING_GAP]`/`[RETROSPECTIVE]` pair with per-item response tags.
