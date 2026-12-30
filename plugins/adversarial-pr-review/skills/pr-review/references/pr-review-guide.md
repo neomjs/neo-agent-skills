@@ -8,17 +8,24 @@
 
 **Neo peers:** review open, ready PRs only (`isDraft: false`); skip drafts.
 
-## §0 — Patch-blind premise snapshot (BEFORE the diff)
+## §0 — Patch-blind premise snapshot (pre-diff expectation, then post-diff verdict)
 
-Verify top-level fit first: right thing for the parent goal, and better than `dev` without trading away a working strength? Write five **patch-blind** fields **before** reading the diff (substrate is authority, not the patch or green checks):
+Verify top-level fit first: right thing for the parent goal, and better than `dev` without trading away a working strength? Write **items 1–3 before reading the diff** (substrate is authority, never the patch or green checks), then **items 4–5 after reading it**:
 
-1. **Inputs read before the patch** — the ticket/issue and every PR naming it (`gh pr list --state all --search <N>`; a design rejected in a closed PR ends the review there, as one premise RA), changed-file list, current `dev` source of touched files, sibling precedent, and authority substrate (ADRs, `learn/`, owning service). **Never take the PR body as premise authority** — it is a claim to verify. Read affected files (JSDoc carries intent; `src/core/Base.mjs` is the bar), neighbors, and imports; use `memory-mining` / `ask_knowledge_base` when thin. Unfindable intent is the finding: ticket the gap. **Intent authority:** PR claims to change / retire / amend / supersede / correct a prior position → mine `Origin Session ID`: premise is intent-vs-diff, not claims-vs-diff, and semantic search misses silently ([correction-culture guide](neomjs/neo-agent-brain:learn/agentos/process/correction-culture.md)).
-2. **In practice** — can the handled state exist? Cite a real run or public flow (no patched internals/private writes). Missing receipt ⇒ Premise-invalid. `N/A — no handled state` only if no existing state is handled and no refusal/guard/cutover is added. For such additions, census rejected upgraded-host states: terminal refusal or eligible cohort with live adoption/migration. Synthetic stubs cannot prove safety.
-3. **Expected solution-shape** (1–3 sentences) — what *should* a correct change here look like? Include **"what boundary should this NOT hardcode?"** and **"what test-isolation should exist?"** before the diff frames them away. Read a touched owner of instances, resources or effects with its creator and destructor; its Neo shape belongs here ([core-idiom audit](../audits/core-idiom-audit.md) check 5). Behavior changes start from the beneficiary: what must they newly do, know or supply, and did the surface's product reader resolve new obligations before implementation (`ticket-intake` §0)? On FM surfaces, include the journey step and installed candidate. One-shot logic without a linked retirement ticket (`pull-request` §6.2) is one Required Action.
-4. **Patch-verdict** — does the diff **match / improve / contradict** the expected shape? Name the specific evidence that changed (or confirmed) your mind. "Matches" with no evidence is not a verdict.
+**Pre-diff expectation (BEFORE the diff):**
+
+1. **Inputs read before the patch** — the ticket/issue and every PR naming it (`gh pr list --state all --search <N>`; a design rejected in a closed PR ends the review there, as one premise RA), changed-file list, current `dev` source of touched files, callers/writers/subclasses of touched shared configs or hooks (`git grep` both directions), sibling precedent, and authority substrate (ADRs, `learn/`, owning service). **Never take the PR body OR the ticket's `## The Fix` prescription as premise authority** — take only the reported problem/outcome from the ticket and test whether it prescribed the wrong layer against base source (zero path exemptions — ground against core architecture and coding guidelines; on all Neo Engine PRs: `src/Neo.mjs`, `src/core/Base.mjs`, `src/core/Config.mjs`, `.github/CODING_GUIDELINES.md`), neighbors, and imports; use `memory-mining` / `ask_knowledge_base` when thin. Unfindable intent is the finding: ticket the gap. **Intent authority:** PR claims to change / retire / amend / supersede / correct a prior position → mine `Origin Session ID`: premise is intent-vs-diff, not claims-vs-diff, and semantic search misses silently ([correction-culture guide](neomjs/neo-agent-brain:learn/agentos/process/correction-culture.md)).
+2. **In practice** — can the handled state exist, and **which app runs into this?** Cite a real run or public flow (no patched internals, private writes, or unit-test-only repros). Missing receipt ⇒ Premise-invalid. `N/A — no handled state` only if no existing state is handled and no refusal/guard/cutover is added. For such additions, census rejected upgraded-host states: terminal refusal or eligible cohort with live adoption/migration. Synthetic stubs cannot prove safety.
+3. **Expected solution-shape** (1–3 sentences) — commit to a **Decision Witness** (*no change / close*, *smallest native owner-local change*, or *generalized mechanism with named real consumers*) independently of `## The Fix`. Include **"what boundary should this NOT hardcode?"**, **"what test-isolation should exist?"**, and unconditional **core / architecture / performance fit** (zero path exemptions):
+   - **Consumer & investment fit:** name the active workflow, real caller (`git grep` across `src/`/`apps/`/`examples/`), or committed roadmap/epic slice (in Neo: Mountain/Epic) that fails without this change. An ADR specifies **how** if built, never proves **why this widget needs the investment** — zero app/example consumers (outside a genuine first vertical slice of a committed user-facing roadmap/epic) or diff/base evidence contradicting the cited ADR's own cost/simplicity premise ⇒ pause (`Drop+Supersede`) and return the contradiction to the ADR/IS owners rather than approving or silently overturning it.
+   - **Native owner & caller-escape test:** check how the base class handles this natively (in Neo: `core.Base`, `core.Config`, `container.Base`, `component.Base`, `collection.Base`, `data.Store`) and trace caller/lifecycle consequences before counting touched files as "multiple consumers" — callers edited only to escape a new hook (private backing-field bypasses, re-entrancy guards, prototype override-identity checks) argue against the base-class change (`ticket-prescription-off`), never for it. Read a touched owner with its creator/destructor ([core-idiom audit](../audits/core-idiom-audit.md) check 5). Behavior changes start from the beneficiary (`ticket-intake` §0); on FM include journey step and installed candidate; one-shot logic without a retirement ticket (`pull-request` §6.2) is one RA.
+
+**Post-diff comparison (AFTER the diff):**
+
+4. **Patch-verdict** — does the diff **match / improve / contradict** the expected shape? Name the diff/source evidence that confirmed or changed your mind (green CI/tests never prove right owner or core fit). "Matches" with no evidence is not a verdict.
 5. **Premise-coherence** — the value-coherence verdict, or a scoped "N/A — no value-surface".
 
-**Then run the premise catalog** ([`../audits/cycle-1-premise-preflight.md`](../audits/cycle-1-premise-preflight.md)), before any defect audit. A firing row ends the review at one premise Required Action (§9.0); otherwise §3–§8 follow.
+**Then run the premise catalog** ([`../audits/cycle-1-premise-preflight.md`](../audits/cycle-1-premise-preflight.md)), before any defect audit. A firing premise row ends the review at one premise Required Action (§9.0); otherwise §3–§8 follow.
 
 **Night-shift provisional marker:** when the approval is single-family / human-asleep (no cross-family reviewer awake), label it `single-family — calibration-deferred-to-merge-gate`; §12 reads the marker at the merge-gate.
 
@@ -41,15 +48,15 @@ If you write a GitHub PR review, step out of Driver mode and follow this reviewe
 7. **Structure map:** before verdict, run `npm run ai:structure-map -- --root <owning folder> --files --loc` (whole tree only for a new top-level folder) for PRs touching `ai/`, Agent OS, MCP, Memory Core, orchestration, `.agents/skills`, or placement; otherwise record N/A. Brain-hosted, so absent elsewhere — never add `--silent`, which hides npm's `Missing script` and leaves an empty exit-1 that reads as a pass.
 
 ## 3. Structural Evaluation Metrics
-Score every Round-1 full review from `0` to `100` (**weights:** 30% premise / right thing; 30% architecture / placement; 30% diff correctness; 10% AC/evidence/close-target/CI/contract sanity — weights reflect importance-to-verdict, never effort budget; a tidy checklist over the wrong premise or folder still fails):
+Score Round-1 full reviews `0`–`100` (**weights:** 30% premise, 30% architecture/placement, 30% diff correctness, 10% AC/evidence/CI sanity — importance-to-verdict, not effort):
 
-*   **`[ARCH_ALIGNMENT]`** (0-100): placement, cohesion, boundaries. Logic in definitions/config, provider specifics outside providers, or subsystem leakage into root surfaces caps the score (#14298: ~45, not 94).
-*   **`[CONTENT_COMPLETENESS]`** (0-100): 'Anchor & Echo' JSDoc on new/modified methods; complete anchors and economical prose — each fact once, linked narratives not restated (#16528). Duplication caps the score like absence.
-*   **`[EXECUTION_QUALITY]`** (0-100): control flow, bug/race safety, VDOM sync correctness, and test coverage.
-*   **`[PRODUCTIVITY]`** (0-100): delivery of the linked ticket's primary goals.
-*   **`[IMPACT]`** (0-100): change significance (100 = critical core architecture, 10 = trivial typo fix).
-*   **`[COMPLEXITY]`** (0-100): touchpoints, core-vs-app depth, and cognitive load.
-*   **`[EFFORT_PROFILE]`**: Impact/Complexity ratio label for the Native Graph — `Quick Win` (High ROI/Low Complexity), `Heavy Lift` (High Complexity/High Impact), `Maintenance` (Routine), or `Architectural Pillar` (Fundamental shifts).
+*   **`[ARCH_ALIGNMENT]`** (0-100): placement, cohesion, boundaries; logic in config/definitions, provider specifics outside providers, or subsystem leakage into root surfaces caps score (#14298: ~45, not 94).
+*   **`[CONTENT_COMPLETENESS]`** (0-100): Anchor & Echo JSDoc, complete anchors, economical prose — each fact once (#16528; duplication caps like absence).
+*   **`[EXECUTION_QUALITY]`** (0-100): control flow, race/VDOM safety, test coverage.
+*   **`[PRODUCTIVITY]`** (0-100): delivery of linked ticket's goals.
+*   **`[IMPACT]`** (0-100): change significance (100 = core architecture, 10 = typo).
+*   **`[COMPLEXITY]`** (0-100): touchpoints, core-vs-app depth, cognitive load.
+*   **`[EFFORT_PROFILE]`**: `Quick Win` | `Heavy Lift` | `Maintenance` | `Architectural Pillar`.
 
 ### 3.1 Decile Anchors for Evaluative Metrics
 
@@ -58,14 +65,13 @@ Score every Round-1 full review from `0` to `100` (**weights:** 30% premise / ri
 
 ### 3.2 Score Justification (MANDATORY)
 
-Every score needs a concrete, non-tautological reason.
-
-- **Evaluative metrics** (`[ARCH_ALIGNMENT]`, `[CONTENT_COMPLETENESS]`, `[EXECUTION_QUALITY]`, `[PRODUCTIVITY]`, `[IMPACT]`): sub-100 scores name the deduction; 100 names what failure modes were actively checked and cleared.
-- **Descriptive metrics** (`[COMPLEXITY]`, `[EFFORT_PROFILE]`): explain why the score/profile characterizes the work; do not frame it as praise or deduction.
+Every score needs a concrete, non-tautological reason:
+- **Evaluative** (`[ARCH_ALIGNMENT]`, `[CONTENT_COMPLETENESS]`, `[EXECUTION_QUALITY]`, `[PRODUCTIVITY]`, `[IMPACT]`): sub-100 names the deduction; 100 names failure modes checked and cleared.
+- **Descriptive** (`[COMPLEXITY]`, `[EFFORT_PROFILE]`): characterize the work; never praise or deduction.
 
 ### 3.3 Final Metrics on Approval
 
-Score the approved head for Brain ingestion using §3.1’s deciles. Revisit each deduction against the fixes. Round-2 `Approved` / `Approve+Follow-Up` records six integers and `[EFFORT_PROFILE]` under `### 📊 Final Evaluation Metrics`. After §6.4 use `N/A — Cycle 1 was Micro-Review`. `Comment` omits metrics.
+Score approved head via §3.1 deciles, revisiting each deduction. Round-2 `Approved` / `Approve+Follow-Up` records six integers + `[EFFORT_PROFILE]` under `### 📊 Final Evaluation Metrics` (after §6.4: `N/A — Cycle 1 was Micro-Review`; `Comment` omits metrics).
 
 ## 4. Graph Ingestion Tags
 Critical feedback MUST carry regex-ingested tags (matched into Agent OS memory during REM sleep):
@@ -96,22 +102,15 @@ Parse the PR body directly (never `closingIssuesReferences` alone): Neo agent/`a
 
 ### 5.3 MCP-Tool-Description Budget Audit
 
-When a PR touches `ai/mcp/server/*/openapi.yaml`, you MUST audit each modified or added tool description for budget compliance.
-
-**Audit Protocol:** See [`audits/mcp-tool-description-budget.md`](./audits/mcp-tool-description-budget.md) for the trigger conditions, verbosity budgets, and required action templates.
+When touching `ai/mcp/server/*/openapi.yaml`, audit every added/modified description via [`audits/mcp-tool-description-budget.md`](./audits/mcp-tool-description-budget.md).
 
 ### 5.4 Contract Completeness Audit
 
 10% AC/scope sanity layer: binding on real contract drift; a complete ledger is not premise or placement evidence.
 
-For PRs that introduce or modify public/consumed surfaces (e.g., configs, MCP tools, core APIs, CLI arguments), the reviewer MUST audit the implementation against the **Contract Ledger matrix** defined in the originating ticket (see `contract-ledger.md`).
-
-**Audit Protocol:**
-1. **Locate the Ledger:** Fetch the originating ticket (the close-target). Look for the "Contract Ledger" markdown table in the ticket body. If it is a sub-issue relying on a parent epic's ledger, fetch the parent epic to locate it.
-2. **Missing Ledger:** If the PR modifies public surfaces but both the originating ticket and its parent epic lack a Contract Ledger, the Required Action is to backfill it on the ticket.
-3. **Drift Detection:** Compare the PR diff against the ticket's Contract Ledger. If the implemented contract drifts from the ledger (e.g., added fields, changed types, missing deprecation steps), or if a ledger row fails the Surface-Anchor V-B-A in the [Contract Ledger protocol](neomjs/neo-agent-brain:learn/agentos/process/contract-ledger.md), the Required Action is to update the ledger to the shipped reality.
-
-The PR cannot be approved if the implemented contract and the ticket's Contract Ledger are out of sync.
+When modifying public/consumed surfaces (configs, MCP tools, core APIs, CLI flags), audit the diff against the close-target's **Contract Ledger** (or parent epic's ledger):
+1. **Missing Ledger:** neither close-target nor parent epic defines one → RA to backfill it on the ticket.
+2. **Drift / V-B-A:** diff diverges from the ledger (fields, types, deprecation) or a row fails Surface-Anchor V-B-A ([Contract Ledger protocol](neomjs/neo-agent-brain:learn/agentos/process/contract-ledger.md)) → RA to sync the ledger to shipped reality before approval.
 
 ## 6. Review Template Selection
 
@@ -127,9 +126,9 @@ Use `${CLAUDE_SKILL_DIR}/assets/pr-review-template.md` on Cycle 1, fresh-session
 
 Ordinary Round 2 uses `${CLAUDE_SKILL_DIR}/assets/pr-review-round-2-template.md`: a verbatim table over the Round-1 required actions (`ADDRESSED` / `DEFENDED` / `STILL_OPEN`), plus `### 📊 Final Evaluation Metrics` on `Approved` / `Approve+Follow-Up` (§3.3).
 
-No fresh premise snapshot, Depth Floor, or audit reruns — **fresh findings at Round 2 are accepted risk**. Consume only the PR body, exact delta, and Round-1 action packet (not the comment thread).
+No fresh premise snapshot, Depth Floor, or audit reruns — **fresh findings at Round 2 are accepted risk**, except **Repair Owner-Drift**: check the PR-owned delta from Round 1 (excluding unrelated `dev` base merges). If the repair adds PR-owned edits in an unreviewed shared/core owner (any shared base class or core module; in Neo: `src/Neo.mjs`, `src/core/**`, `src/container/**`, `src/component/**`, `src/vdom/**`) — OR edits an already-touched shared/core path for a **different responsibility** outside Round 1's premise (ask: **which app runs into this?**) — do NOT waive it, reopen a discharged Round-1 action as `STILL_OPEN`, or mint an extra ordinary RC round. Route directly via `pr-review-followup-template.md` within the one-round budget (§6.3): **repair-minted re-entry** (four-field receipt in `reviewBudgetOverrideReason`, one line, full SHAs: `old-head: … | new-head: … | prior-fact: … | repair-coordinate: …`; without `manage_pr_review`, in the review itself) or terminal **Drop+Supersede** (§6.1/§9) if the new responsibility breaks the premise/contract. Consume only the PR body, exact delta, and Round-1 action packet (not the comment thread).
 
-Two cases keep full structure, and only two: a validated **Drop+Supersede**, and a guarded **repair-minted re-entry** whose four-field receipt was accepted. Both use `pr-review-followup-template.md`.
+Two cases keep full structure, and only two: a validated **Drop+Supersede**, and a guarded **repair-minted re-entry** carrying its four-field receipt. Both use `pr-review-followup-template.md`.
 
 If a commentId-scoped A2A arrives without prior-cycle context, that is a cold-cache case: ground first, then choose.
 
@@ -155,23 +154,23 @@ Cross-family review works because different model families fail differently. Use
 
 ### 7.3 Provenance Audit
 
-Triggers only for structural shifts, novel algorithms, or core subsystems (standard features and fixes are exempt). The reviewer audits the author's DECLARATIONS — never plays detective: the PR must declare the conceptual chain of custody, internal ("derived from Neo R&D / session X") or external ("friction abstracted from [ecosystem] via industry-friction-radar"). External contributors satisfy the *principle* natively — "because React does it this way" fails the audit. A qualifying PR without a provenance declaration, or one porting framework code instead of solving the abstracted friction natively, gets a Required Action.
+Triggers only for structural shifts, novel algorithms, or core subsystems (standard features/fixes exempt). Audit the author's DECLARATIONS (never play detective): require conceptual chain of custody — internal (*"derived from Neo R&D / session X"*) or external (*"friction abstracted from [ecosystem] via industry-friction-radar"*). External contributors satisfy the *principle* natively (*"because React does it this way"* fails). Missing provenance or porting framework code instead of solving the abstracted friction natively → Required Action.
 
 ### 7.4 Rhetorical-Drift Audit
 
-Rhetorical drift is stated framing diverging from substrate truth — in PR descriptions, Anchor & Echo summaries, docstrings, `[RETROSPECTIVE]` tags, linked-anchor claims, and new rules/thresholds/workflow claims. Verify the prose against the diff and cited authority; metaphor passes only when it preserves mechanical truth. The Required Action: tighten the framing to the implementation, or scope the implementation to the framing.
+Rhetorical drift is framing diverging from substrate truth — in PR descriptions, Anchor & Echo summaries, docstrings, `[RETROSPECTIVE]` tags, linked-anchor claims, and new rules/thresholds/workflow claims. Verify prose against diff and cited authority (metaphor passes only if mechanically true). RA: tighten framing to implementation, or scope implementation to framing.
 
 ### 7.5 Test-Evidence & Location Audit
 
-10% AC/scope sanity layer unless execution disproves the diff. Verify claims and canonical test placement; green tests cannot override a wrong premise or owner.
+10% AC/scope sanity layer unless execution disproves the diff. Verify claims and canonical test placement; green tests never override a wrong premise or owner.
 
-Exact-head required CI is routine unit/integration evidence. Do not search for or rerun "related tests" to duplicate green CI. `NEO_TEST_SKIP_CI` coverage is the mechanical exception: require an exact-head author receipt, validate or challenge it, and run locally only as a named falsifier when your environment has the capability.
+Exact-head required CI is routine unit/integration evidence (do not rerun "related tests" to duplicate green CI). Exception: `NEO_TEST_SKIP_CI` requires an exact-head author receipt — validate/challenge it, running locally only as a named falsifier when your environment supports it.
 
-**Citation vs inference:** verify the citation; RUN the inference — anything downstream of "therefore / so / which means / hence" in your draft is an inference; grep the connective before submitting (correction-culture).
+**Citation vs inference:** verify citations and RUN inferences — anything after "therefore / so / which means / hence" is an inference; grep the connective before submitting (correction-culture).
 
-Deployment proof gates only if it can deploy the exact unmerged head. Consumers limited to merged `dev` / `main` / release artifacts make it Post-Merge Validation; failure becomes a new ticket.
+Deployment proof gates only when it can deploy the exact unmerged head; consumers limited to merged `dev`/`main`/release artifacts are Post-Merge Validation (failure → new ticket).
 
-Authors own existing non-CI coverage for touched surfaces. Reviewers validate receipts and challenge obvious omissions, not reconstruct dependency reach. For added/moved tests, inspect only placement and idioms via the unit-test reference's **Review-Only Boundary**; do not enter its author/executor initialization. Docs/template-only changes need no runtime evidence.
+Authors own non-CI coverage for touched surfaces; reviewers validate receipts and challenge omissions rather than reconstructing dependency reach. For added/moved tests, inspect placement and idioms via the unit-test reference's **Review-Only Boundary** (skip author/executor init). Docs/template-only changes need no runtime evidence.
 
 ### 7.5.1 Core-Idiom Audit
 
@@ -211,7 +210,7 @@ Before approval require green current-head CI and `review-admission/mergeability
 
 ## 8. Cross-Skill Integration Audit
 
-When a PR changes skills, `AGENTS.md`, workflow conventions, `openapi.yaml`/MCP tools, core primitives, wire formats, or `ai/mcp/server/<name>/config.template.mjs` (read `${CLAUDE_PLUGIN_ROOT}/skills/pull-request/references/mcp-config-template-change-guide.md` first), check:
+When touching skills, `AGENTS.md`, workflow conventions, `openapi.yaml`/MCP tools, core primitives, wire formats, or `ai/mcp/server/<name>/config.template.mjs` (read `${CLAUDE_PLUGIN_ROOT}/skills/pull-request/references/mcp-config-template-change-guide.md` first), check:
 
 - [ ] Preceding skills/references invoke or cite the new pattern
 - [ ] Owning payloads and downstream consumers / wire-format readers match
@@ -221,24 +220,20 @@ Flag missing wiring in Required Actions (`**latent integration gap**`).
 
 ## 9. Strategic-Fit Step-Back
 
-After §3–§8 — or straight from §0 when a catalog row fires — choose exactly one row:
+After §3–§8 — or straight from §0 when a catalog row fires — choose one row:
 
 | Verdict | Contract |
 |---|---|
 | **Approve** | Merge-safe; inline nits or Maintainer Polish, no return cycle. |
 | **Request Changes** | Delivered-scope correctness, safety, or code-shape defect; budgeted in-place repair. |
-| **Approve+Follow-Up** | Scope transfer only; worst normal outcome. Requires a merge-safe head, no unresolved correctness, explicit close-target AC ownership, and an independently valuable day-after-merge counterfactual; never defers a visible whole-surface or parent-outcome regression (including via `Residual-Owner` — trading away an existing strength is `Request Changes`). |
+| **Approve+Follow-Up** | Scope transfer only (worst normal outcome): merge-safe head, no unresolved correctness, explicit close-target AC ownership, independently valuable day-after-merge counterfactual; never defers a visible whole-surface/parent-outcome regression (incl. `Residual-Owner` — trading away a working strength is `Request Changes`). |
 | **Drop+Supersede** | Dead/stale premise at any round, or no merge-safe slice once the family's round is spent; terminal `CHANGES_REQUESTED`, not repair. |
 
-The RC2 `COMMENTED` closure packet is retired; the managed path refuses it.
-
-**D+S completeness:** source-coordinate falsifiers; salvage map; disposition-shaped successor landing pad; successor citation to the map. `Disposition`: `implementation-off` (refile implementation) | `ticket-prescription-off` (amend ticket) | `ticket-premise-dead` (close ticket). One validated terminal D+S may exceed the ordinary budget.
-
-Architectural judgment after defect audit, not another audit.
+RC2 `COMMENTED` closure packet is retired (managed path refuses it). **D+S completeness:** source-coordinate falsifiers, salvage map, disposition-shaped successor landing pad, successor citation to the map; `Disposition`: `implementation-off` (refile) | `ticket-prescription-off` (amend ticket) | `ticket-premise-dead` (close ticket). One validated terminal D+S may exceed the ordinary budget. Architectural judgment after defect audit, not another audit.
 
 ### 9.0 Cycle-1 Premise Pre-Flight (Decisiveness-Before-Iteration)
 
-§0's premise catalog ([`../audits/cycle-1-premise-preflight.md`](../audits/cycle-1-premise-preflight.md)) runs this pre-flight before the defect audit: a firing row defaults to **Drop+Supersede** — one close/restart RA, never an iterative fix list. ADR conflict → run `ticket-intake/references/adr-successor-risk-audit.md`.
+§0's premise catalog ([`../audits/cycle-1-premise-preflight.md`](../audits/cycle-1-premise-preflight.md)) runs this pre-flight before the defect audit: a firing premise row defaults to **Drop+Supersede** — one close/restart RA, never an iterative fix list. ADR conflict → run `ticket-intake/references/adr-successor-risk-audit.md`.
 
 **The premise's handle**, when the close-target ticket calls an existing behavior wrong, is its `Design authority:` line (`ticket-create` §0). No line leaves the premise unverified; a line the diff contradicts is a false premise. Either → ONE RA (cite the record, or file the fork on it), never an approval on matching tests and green CI; file:line citations and receipts are not authority.
 

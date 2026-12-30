@@ -2,7 +2,7 @@
 
 **Ordinary Round 2 does not use this template.** It uses `pr-review-round-2-template.md` (prior-action
 disposition plus final metrics on approval). This asset is only for a validated **Drop+Supersede** or a
-guarded **repair-minted re-entry** whose four-field receipt has been accepted.
+guarded **repair-minted re-entry** carrying its four-field receipt.
 
 **Status:** [Drop+Supersede / Request Changes (repair-minted re-entry)]
 
