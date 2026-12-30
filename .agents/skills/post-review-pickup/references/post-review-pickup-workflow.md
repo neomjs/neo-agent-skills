@@ -173,9 +173,8 @@ alone does not satisfy it:
 {"laneContinuation":"next-lane","namedGates":[{"ref":"PR #NNNN","checkedAt":"YYYY-MM-DDTHH:mm:ssZ"}]}
 ```
 
-Before an implementation `[lane-claim]`, use `pre_brief_session` and apply
-`/memory-mining` to the decision. Reuse current evidence. The one-line brief
-says what it changes or preserves.
+Before an implementation `[lane-claim]`: `preBriefSession({ticket})` (plus a
+`query_raw_memories` failure-mode sweep if un-graphed) → a one-line brief.
 
 ## 9. Broadcast-suppressed coordination
 

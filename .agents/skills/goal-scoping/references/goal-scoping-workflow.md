@@ -14,7 +14,7 @@ The cure is neither: a planner **defines the goal + the lanes**, and **peers sel
 ## The process
 
 ### 1. Define or originate the GOAL
-Before proposing or handing off a plan, use `/memory-mining` on the outcome. Read vision, roadmap, backlog and the owning Ideation Sandbox. Inspect the live journey. Carry the accepted plan forward or explain what new evidence changes it. Define success for the beneficiary and record constraints, failures and unknowns. Originate mountains when underscaled without awaiting operator. One active mountain/repo (two if independent within review/CI capacity). Plan others and replenish community runway. Planning ≠ native harness goal activation.
+Define beneficiary outcome, constraints and acceptance record, not mechanism/closed-child count. Inspect live journey/consumer; record failures/unknowns. Mine vision, roadmap, backlog and IS first; originate mountains when underscaled without awaiting operator. One active mountain/repo (two if independent within review/CI capacity); plan others, replenish community runway. Planning ≠ native harness goal activation.
 
 ### 2. Scope into LANES (the core discipline)
 Carve the goal into a **few** (≈2–6) coherent streams — by subsystem / daemon / pillar / capability. A **lane** is *a coherent stream worth a dedicated owner driving it to a sub-goal*. It is NOT:

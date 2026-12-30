@@ -58,12 +58,10 @@ and a new message can redirect the lane.
    ['InputRequired'], projection: 'compact'})`). Your first output to the person
    is the asks still open, before any lane.
 
-**Currency rule:** With a handover and no newer outbox row, run step 2 with
-`limit: 3`. Skip steps 3–4 only for unchanged continuation with no new facts.
-After compaction always run the full sequence. In Agent OS, apply
-`/memory-mining` before choosing, changing or handing off a direction, even on
-the short path. Reuse evidence already read. Log a `defect-note` if the short
-path misses a fact.
+**Currency rule:** with a handover and no newer outbox row, run step 2 with
+`limit: 3` and skip steps 3–4 unless those turns add new facts; otherwise (or
+after compaction) run steps 2–4 in full. **Falsifier:** a short-path recovery
+that re-derives a fact the long path holds → log a `defect-note`.
 
 2. **Recency feed:** call `query_recent_turns({agentIdentity: '@me', detail:
    'summary', limit: 20})` (`limit: 3` under the currency rule) for the last

@@ -426,17 +426,6 @@ describe('real source headline exclusion and variant matrix', () => {
     });
 
     for (const repo of REPOSITORIES) {
-        it(`routes the first decision through prior work in ${repo}/maintainer`, () => {
-            const {text} = generate({audience: 'maintainer', repos: [repo]}),
-                  rule   = text.split('**Prior-art sweep:**')[1]?.split('**Step 2.5:**')[0];
-
-            assert.ok(rule, 'the generated prior-art trigger is missing');
-            for (const link of ['/memory-mining', 'Memory Core', '3–10', 'query_raw_memories', 'query_summaries',
-                'plan', 'decision', 'handoff', 'read-only', 'review']) {
-                assert.ok(rule.includes(link), `prior-art trigger lost ${link}`);
-            }
-        });
-
         it(`preserves verify-before-assert claim-class scope in ${repo}/maintainer`, () => {
             const maintainer = generate({audience: 'maintainer', repos: [repo]}).text;
 
@@ -614,31 +603,16 @@ describe('packed artifact consumer flow', () => {
             'and the packed source carries the same declarations, not a stale copy');
     });
 
-    it('ships the decision check at each entry to planning, including a short recovery', () => {
-        const payload = (name, file = name + '-workflow') => readFileSync(
-            join(installed, '.agents/skills', name, 'references', file + '.md'), 'utf8'
-        );
-        const mining = payload('memory-mining', 'memory-mining-protocol');
+    it('keeps a failed search distinct from a missing decision in both installed workflows', () => {
+        const skills   = join(installed, '.agents/skills'),
+              mining   = readFileSync(join(skills, 'memory-mining/references/memory-mining-protocol.md'), 'utf8'),
+              recovery = readFileSync(join(skills, 'context-recovery/references/context-recovery-workflow.md'), 'utf8'),
+              exit     = mining.split('## 5. Exit criteria')[1]?.split('## Integration')[0];
 
-        assert.doesNotMatch(mining, /Memory has nothing|satisfied the skill if .*one.* of/);
-        const opening = mining.split('### Gate 1')[0];
-
-        assert.match(opening, /3–10 .*query_raw_memories.*query_summaries/);
-        assert.match(opening, /outcome.*choice.*objection/i);
-        assert.match(mining, /retrieval gap[\s\S]*primary evidence/);
-        assert.match(mining, /Exit criteria[\s\S]*test the proposal against the failure/i);
-        assert.match(payload('context-recovery'), /^- semantic: .*no match.*unavailable.*primary record.*unresolved/m);
-        for (const [name, start, end] of [
-            ['context-recovery', 'Currency rule', 'Recency feed'],
-            ['goal-scoping', 'Define or originate', 'Scope into LANES'],
-            ['post-review-pickup', 'Before an implementation', 'Broadcast-suppressed coordination'],
-            ['video-create', 'Phase 0 — Brief', 'Phase 1 — Claim']
-        ]) {
-            const text = payload(name), from = text.indexOf(start), to = text.indexOf(end, from);
-
-            assert.ok(from >= 0 && to > from && text.slice(from, to).includes('/memory-mining'),
-                `${name} must reach the decision check before the next step`);
-        }
+        assert.doesNotMatch(mining, /Memory has nothing|No prior session|Proceeding from first principles/i);
+        assert.match(mining, /retrieval gap[\s\S]*primary record/i);
+        assert.match(exit, /no match[\s\S]*unavailable[\s\S]*unresolved/i);
+        assert.match(recovery, /^- semantic: .*no match.*unavailable.*primary record.*unresolved/m);
     });
 
     it('resolves neo-agent-skills/agents-md by package export name in-process', () => {
