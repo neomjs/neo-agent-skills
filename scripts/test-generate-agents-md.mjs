@@ -431,7 +431,8 @@ describe('real source headline exclusion and variant matrix', () => {
                   rule   = text.split('**Prior-art sweep:**')[1]?.split('**Step 2.5:**')[0];
 
             assert.ok(rule, 'the generated prior-art trigger is missing');
-            for (const link of ['/memory-mining', 'Memory Core (3–10 calls)', 'plan', 'decision', 'handoff', 'review']) {
+            for (const link of ['/memory-mining', 'Memory Core', '3–10', 'query_raw_memories', 'query_summaries',
+                'plan', 'decision', 'handoff', 'read-only', 'review']) {
                 assert.ok(rule.includes(link), `prior-art trigger lost ${link}`);
             }
         });
@@ -620,7 +621,10 @@ describe('packed artifact consumer flow', () => {
         const mining = payload('memory-mining', 'memory-mining-protocol');
 
         assert.doesNotMatch(mining, /Memory has nothing|satisfied the skill if .*one.* of/);
-        assert.match(mining, /query_raw_memories[\s\S]*query_summaries/);
+        const opening = mining.split('### Gate 1')[0];
+
+        assert.match(opening, /3–10 .*query_raw_memories.*query_summaries/);
+        assert.match(opening, /outcome.*choice.*objection/i);
         assert.match(mining, /retrieval gap[\s\S]*primary evidence/);
         assert.match(mining, /Exit criteria[\s\S]*test the proposal against the failure/i);
         assert.match(payload('context-recovery'), /^- semantic: .*no match.*unavailable.*primary record.*unresolved/m);

@@ -2,9 +2,11 @@
 
 ## 1. Before the first decision
 
-**Trigger.** Use this before proposing a direction, briefing someone, starting implementation or judging a PR. Include private work, handovers, changed goals and the two cases below. After compaction recover the decision again. Reuse an already verified decision while its scope, owner and evidence hold.
+**Trigger.** Before choosing a direction, briefing a maker, implementing or reviewing, include private work and read-only handoffs. Recover the decision again after compaction or a change of goal.
 
-**Bias.** The most relevant search result often describes how something worked. The person who tried it may have rejected the outcome. Find both before committing to a direction.
+**First action in Agent OS.** Run 3–10 `query_raw_memories` / `query_summaries` calls. Start with three distinct searches for the outcome, earlier choices and objections. Count relevant recovery searches. Include the owner's history. Reading the ticket or this file alone leaves this step undone. If recall fails, follow §3. Standalone and plugin users follow §2.
+
+**Bias.** A search can find how something worked and miss why the owner rejected it.
 
 ### Gate 1 — Regression symptoms
 
@@ -26,8 +28,6 @@ Before you propose, compare, or describe:
 If you are about to narrate the organism's state, the organism has probably already narrated itself. Check first.
 
 ## 2. Query strategy
-
-With the full Agent OS, query Memory Core before choosing a plan, briefing a maker, implementing or reviewing (3–10 `query_raw_memories` / `query_summaries` calls including relevant recovery probes). Search separately for the outcome, earlier choices and objections. Narrow by owner or session where useful. Check more than your own history.
 
 ### Tool order by freshness
 
@@ -74,7 +74,7 @@ Short framings rank better in semantic search. Reserve keyword-dense queries for
 Do NOT use this skill for:
 - **Routine "how does X work" or file discovery** → use `ask_knowledge_base` when mounted (or `git grep` / file search standalone); reserve `query_documents` for exhaustive enumeration beyond top-5 hits.
 - **Exact commit-hash blame** → use `git log` / `git blame`.
-- **Routine continuation** under the same verified decision. Recheck if the premise changes.
+- **Routine continuation** while the verified decision, scope, owner and evidence hold.
 
 Do NOT skip this skill because:
 - "I think I already know what happened" — that is the exact bias this skill cures.
@@ -97,7 +97,7 @@ Before the choice, use the existing plan, brief or review to explain what the ev
 
 The skill works if:
 - A future session encountering a regression-symptom user prompt invokes `memory-mining` before `git log` (observable in transcripts).
-- Give a fresh reader a successful technical precedent and an owner who rejected the result. The brief protects the decision before work starts. Reverse only the owner's decision with new evidence and the brief must change.
+- Give a fresh reader a technical success. Withhold the objection until recall. Check the calls preceded the brief and the objection changed it. Repeat with a superseding decision.
 - The specific failure mode from session `51640d07-2931-4d38-a071-a0e13e3d6452` (Karpathy re-derivation when Antigravity's 2026-04-11 mapping existed) does not repeat in subsequent sessions across harnesses.
 
 If the failure mode repeats, the skill wording is wrong — revise it. If it doesn't, the mechanism is validated.
