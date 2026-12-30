@@ -431,7 +431,7 @@ describe('real source headline exclusion and variant matrix', () => {
                   rule   = text.split('**Prior-art sweep:**')[1]?.split('**Step 2.5:**')[0];
 
             assert.ok(rule, 'the generated prior-art trigger is missing');
-            for (const link of ['/memory-mining', 'Memory Core', 'plan', 'decision', 'handoff', 'review']) {
+            for (const link of ['/memory-mining', 'Memory Core (3–10 calls)', 'plan', 'decision', 'handoff', 'review']) {
                 assert.ok(rule.includes(link), `prior-art trigger lost ${link}`);
             }
         });
@@ -623,6 +623,7 @@ describe('packed artifact consumer flow', () => {
         assert.match(mining, /query_raw_memories[\s\S]*query_summaries/);
         assert.match(mining, /retrieval gap[\s\S]*primary evidence/);
         assert.match(mining, /Exit criteria[\s\S]*test the proposal against the failure/i);
+        assert.match(payload('context-recovery'), /^- semantic: .*no match.*unavailable.*primary record.*unresolved/m);
         for (const [name, start, end] of [
             ['context-recovery', 'Currency rule', 'Recency feed'],
             ['goal-scoping', 'Define or originate', 'Scope into LANES'],
