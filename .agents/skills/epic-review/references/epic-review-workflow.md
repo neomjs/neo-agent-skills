@@ -56,6 +56,7 @@ Checks:
 **Question:** Is the main architectural decision load-bearing? Would a more elegant alternative serve the same goal?
 
 Checks:
+- **Signed ROI, Core Fit & `"Build nothing new"` Gate (Mandatory):** A graduated IS link does not establish positive ROI. Verify user/consumer outcome vs baseline, genuine need, Neo core fit (all Engine Epics), total cost (architecture, hot path, maintenance, review time, displaced Mountain), and an explicit **`Build nothing new`** row (*When right: today's code already does it | Evidence / falsifier: a script or spec, and where it falls short*). **Negative decisions stand** — fail Stage 2 (`REVISIONS_REQUESTED` / decline) if it duplicates native capability, fights the core, or has negative ROI.
 - **Ideation Sandbox Backstop (Mandatory for Discussion-origin Epics):** if this Epic emerged from a Discussion, verify that the Double Diamond divergence matrix was captured in the Discussion body **before** graduation per `ideation-sandbox-workflow.md` "Double Diamond Divergence Guard", and that ≥1 non-author peer review cycle happened after matrix insertion. **If the matrix is missing, lacks falsifying sources, or was retro-fitted directly into the Epic body, reject the Epic and route divergence back to the Discussion.** Rationale and #11077 anchor: [`../../ideation-sandbox/audits/double-diamond-divergence-guard.md`](../../ideation-sandbox/audits/double-diamond-divergence-guard.md).
 - Does the approach **reuse existing substrate**, or does it invent parallel substrate? (Parallel substrate is a strong warning sign — it usually means the author missed a reusable primitive.)
 - Is the main abstraction layer the right one? (Same substrate-boundary question as `ticket-intake` prescription challenge, elevated one scope level.)
@@ -64,7 +65,7 @@ Checks:
 - Does the approach **compound** existing capability, or does it fight against it?
 - Is the epic's main decision testable — can it be empirically validated, or is it an unfalsifiable preference?
 
-**Stop condition:** if stage 2 fails (including missing-divergence-matrix on Discussion-origin Epics), the comment proposes one or more **alternative approaches** with rationale OR routes the divergence back to the Discussion. Stages 2.5-5 skip. Agent does not pick up subs until the elegance question is resolved — either the original approach is defended (epic body updated with rationale), the alternative is adopted (epic restructured), OR the upstream Discussion is amended with a proper divergence matrix and re-graduated.
+**Stop condition:** if stage 2 fails (including missing-divergence-matrix, missing `"Build nothing new"` falsifier, or negative ROI), the comment declines or proposes **alternative approaches** with rationale OR routes divergence back to the Discussion. Stages 2.5-5 skip. Agent does not pick up subs until the elegance/ROI question is resolved — either the original approach is defended (epic body updated with rationale), the alternative is adopted (epic restructured), OR the upstream Discussion is amended with a proper divergence matrix and re-graduated.
 
 Stage 2 is the most empirically valuable gate. A non-elegant approach that passes structural review can waste N subs worth of effort before `pr-review` catches the foundational issue.
 

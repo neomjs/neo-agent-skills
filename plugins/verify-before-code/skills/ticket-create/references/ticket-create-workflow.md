@@ -2,24 +2,25 @@
 
 Apply before drafting or filing. Preserve the evidence the next maintainer needs to decide whether to build.
 
-> **Standalone / plugin workspace (no Agent OS MCPs):** run §1a sweeps via `gh issue list --state open --limit 20`, `gh issue/pr list --state all --search "<nouns>"`, `git grep`, and `git log -S "<symbol>" -n 20` (**note:** covers committed history/public threads, not `ask_knowledge_base`/`query_raw_memories` RAG or A2A claims). Apply §2's 6-stage chain and §5's problem/reality/fix/AC structure, but **labels and body format follow the host repo** (`gh label list`, `.github/ISSUE_TEMPLATE/`): §4 defaults (`ai` required; `good first issue` + `help appreciated` + claim line) and §5 `neomjs`-only fields (sweep-attestation line, `Retrieval Hint`, `Origin Session ID`) apply **only in `neomjs` repositories**. Draft in chat; run `gh issue create` **only** on explicit user request (skip `ai:structure-map` and `create_issue`).
+> **Standalone / plugin workspace (no Agent OS MCPs):** run §1a sweeps via `gh issue list --state open --limit 20`, `gh issue/pr list --state all --search "<nouns>"`, `git grep`, and `git log -S "<symbol>" -n 20` (committed history/public threads only, not RAG or A2A). Apply §2's chain and §5's structure, but **labels and format follow the host repo** (`gh label list`, `.github/ISSUE_TEMPLATE/`): §0's parent-Epic gate, §4 defaults (`ai`, curated pickup labels + claim line), and §5 `neomjs`-only fields (sweep attestation, `Retrieval Hint`, `Origin Session ID`) apply **only in `neomjs` repos**. Draft in chat; run `gh issue create` **only** on explicit user request (skip `ai:structure-map` and `create_issue`).
 
-## §0 — Understand the intent before you write the ticket
+## §0 — Understand intent, parent Epic authority, and outside-reporter boundary
 
 Does the work fit the architecture and active roadmap outcome? For Brain and Skills, use the Engine roadmap’s line table. Recover intent from the owner, consumers, JSDoc and prior decisions (`memory-mining` / `ask_knowledge_base`). Missing intent can be a documentation gap.
+
+**Literal parent-Epic gate (maintainer filings, forward-only from `2026-12-30`):** **No new maintainer tickets without an open Epic graduated from an IS (`epic-create §3`), except verified bugs.** A verified bug requires a **demonstrated failure of an existing shipped contract** — small size, deadlines, or documentation labels alone do not qualify (operator-authorized urgent release blockers carry explicit attribution; existing open unparented enhancements are homed incrementally, never mass-closed). **Verify the parent twice:** confirm an open graduated Epic owns this outcome *before* `create_issue`, then verify the native `update_issue_relationship` parent edge *after* `create_issue` and *before* releasing the ticket for pickup/claims.
+
+**Outside contributors (`#97`):** outside reporters remain welcome to report bugs or propose features without knowing internal architecture. Maintainers own triage, core-fit/native-attempt proof, and IS routing, and never blame a contributor when a maintainer-offered ticket's premise is later retired.
 
 A ticket that calls an existing behavior wrong carries its `Design authority:` line before The Fix exists — the rule: [`design-authority.md`](design-authority.md).
 
 ## 1. Pre-Authoring Adjacency Sweeps (Gate 0)
 
-**Before drafting any title or body**, you MUST execute the applicable sweeps below to ensure swarm synchronicity and architectural discipline:
+Execute all applicable sweeps immediately before `create_issue` (lane-start reads go stale; `§mailbox_check_protocol` coordinates but is not the duplicate gate):
 
 ### 1a. The Content Sweep (Duplicate Detection)
-Verify no equivalent ticket or closed exclusion already exists. Redundant tickets pollute the Knowledge Base.
 
-Sweep **both duplicate substrates immediately before `create_issue`**: lane-start/pre-draft reads go stale. The boundary mailbox check (`§mailbox_check_protocol`) coordinates; it is not the duplicate gate.
-
-**(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates, older open owners and closed rulings:** read at least the latest 20 open GitHub issues from the live tracker (issue number, title, author, labels, URL), then query open and closed state on the problem's nouns: an open owner older than the latest 20 is the one a fold needs.
+**(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates, older open owners and closed rulings:** read at least the latest 20 open GitHub issues (number, title, author, labels, URL), then query open and closed state on the problem's nouns:
 
 ```bash
 gh issue list --state open --limit 20 --json number,title,author,labels,url
@@ -35,27 +36,22 @@ Attest in the body: `Live latest-open + closed sweep: latest 20 open; open/close
 
 **Neo admission:** attest fresh separate issue/PR totals (drafts included; no mixed REST totals). Issues <25 green, 25–50 orange. Stop discretionary tickets if projected issues >50 or PRs >25; hold new PR locally if projected PRs >25 or seat already owns 3 unapproved PRs (changed-head stale approvals count). Recent full Engine run median to green >30min (record sample/window): hold pushes no merge needs. Unknown/stale: hold admission. Drain reviews/CI; use §4’s capture/promotion route. Continue outside reports, existing corrections and named urgent repairs (reason/owner). Recheck each write.
 
-**(ii) A2A in-flight claim sweep (mandatory) — catches IN-FLIGHT duplicates not yet on GitHub:** in a thundering herd a peer's intent first exists only as an A2A `[lane-claim]`/`[lane-intent]` invisible to `(i)`. Immediately before `create_issue`, scan the mailbox for recent claims on the same scope:
+**(ii) A2A in-flight claim sweep (mandatory) — catches IN-FLIGHT duplicates not yet on GitHub:** scan recent claims across all read-states immediately before `create_issue`:
 
 ```js
 list_messages({ status: 'all', projection: 'compact', limit: 30 })  // ALL read-states
 ```
 
-**Filter by recency + scope, NOT read-status.** A `[lane-claim]` already marked read during routine mailbox triage is still an active claim — `status: 'unread'` hides it and causes duplicate filing (read-status tracks consumption, not relevance). Keep messages whose `sentAt` falls in the herd window (~last 30–60 min) **and** whose `[lane-claim]`/`[lane-intent]` subject overlaps your scope (`taggedConcepts: ['lane-claim']` is optional; subject-scan stays primary).
+Filter by recency (~30–60 min) and overlapping `[lane-claim]`/`[lane-intent]` subject (never `status: 'unread'`, which hides read active claims; `taggedConcepts: ['lane-claim']` is optional). **Earliest claim/file timestamp wins** (an earlier unfiled claim outranks a later filed ticket): later party stands down or closes its duplicate and ports unique substance onto the earlier survivor; contested-lane resolutions MUST set `wakeSuppressed: false` (#15987).
 
-**Tiebreak — first-claim-timestamp-wins:** the **earliest claim/file timestamp wins**, and an earlier *unfiled claim* outranks a later *filed ticket*. The later party stands down; if it already filed, it closes its duplicate and ports unique substance onto the survivor (earlier claimant absorbs later filer's content, **not** the reverse). A contested-lane resolution MUST set `wakeSuppressed: false` — claim-class is quiet by default (#15987), so omitting it leaves the signal mailbox-only.
+**(iii) Memory Core rationale sweep + (iv) own-assignment sweep (both mandatory):** run one `query_raw_memories` keyed on the **problem's** nouns (observed symptom, never proposed mechanism) and `gh issue list --state open --assignee @me` reading bodies of same-surface hits; attest both beside `(i)`.
 
-**(iii) Memory Core rationale sweep + (iv) own-assignment sweep (both mandatory):** `(i)` and `(ii)` are **artifact** substrates — combine them with one `query_raw_memories` keyed on the **problem's** nouns (observed symptom, never proposed mechanism) and `gh issue list --state open --assignee @me` reading the **bodies** of same-surface hits. Both attest in the body beside `(i)`.
-
-**(v) Epic-layer sweep (epic-labeled filings only, mandatory):** read every open `label:epic` issue's `Terminal predicate:` line, run `gh issue list --label epic --state closed --search "<outcome nouns>"` to read the predicate or body opening of same-outcome closed epics, body-read what an outcome-overlap query ranks, and attest beside `(i)`.
+**(v) Epic-layer sweep (epic-labeled filings only, mandatory):** read every open `label:epic` issue's `Terminal predicate:` line, run `gh issue list --label epic --state closed --search "<outcome nouns>"` to read same-outcome closed predicates/openings, body-read ranked outcome overlaps, and attest beside `(i)`.
 
 <!-- trigger: filing a ticket, filing an EPIC, or a defect found while measuring something else -> read ./decision-substrate-sweeps.md (query shape, the epic sweep, attestation lines, same-turn porting, the #17997 / #12856 anchors) -->
 <!-- trigger: load-bearing population count or absence claim justifying premise, scope, or acceptance -> read neo-agent-skills:pr-review/references/reviewer-instrument-audit.md (role-triggered publish-safe instrument receipt; routine receipts and CI totals exempt) -->
 
-Semantic sweep: `ask_knowledge_base(query='...', type='ticket')` — surfaces conceptual duplicates that title scanning misses; its rows come from the `github-content-sync` tenant.
-Exact/historical sweep: `query_documents` (issues, archived issues, discussions) or a live `gh search issues --owner neomjs "<keyword>"`.
-
-If an equivalent ticket or a prior decision exists: do NOT file a duplicate. Comment on the existing ticket, extend its scope, or reject the new request — and if the content belongs on a parent, comment it onto that parent **in the same turn**.
+Also run `ask_knowledge_base(query='...', type='ticket')` and `query_documents` / `gh search issues --owner neomjs "<keyword>"`. If an equivalent ticket or prior decision exists, do NOT duplicate — comment on or extend the existing owner (same-turn on a parent).
 
 ### 1b. The Meta-Skill Sweep (Progressive Disclosure)
 If the proposed ticket involves modifying any agent skill (i.e., any file within `.agents/skills/`), you MUST explicitly consult `neo-agent-skills:create-skill/SKILL.md` before finalizing the ticket body.
@@ -69,44 +65,34 @@ Before creating any Epic, architecture/substrate ticket, or ticket touching `ai/
 
 ### 1d. The Ungraduated-Discussion Cross-Check (High-Blast-Radius Mandatory)
 
-**Trigger:** New/successor Neo epics → `epic-create` source-IS gate. Other tickets citing a Discussion below §6.2 quorum and matching `ideation-sandbox-workflow.md §5.2` ⇒ **BLOCK creation**. At quorum, file `#N` before recording its back-reference.
+New/successor Neo epics follow `epic-create` §3; other tickets citing a Discussion below §6.2 quorum and matching `ideation-sandbox-workflow.md §5.2` are **BLOCKED** until quorum (file `#N` at quorum, then record `[GRADUATED_TO_TICKET: #N]`, then start work / open PR).
 
-**Why:** a pre-quorum ticket creates a premature center-of-gravity; this pairs with the Discussion-side §5.1 gate.
-
-**Three-act boundary:** creation is pre-quorum-blocked by default; marker recording is post-quorum; work-start and merge eligibility are post-marker, so no PR opens before the marker.
-
-**Non-epic pre-quorum reservation:** body MUST carry all three:
-
-1. attributed, cite-able substantive rationale (identity alone is insufficient);
-2. an inline divergence matrix: recommendation + 2 alternatives, each with a falsifier;
-3. the sections that must be refreshed after graduation.
-
-The shell also carries `[PROVISIONAL_UNGRADUATED: D#N]`, links the source Discussion, marks scope provisional, and omits final ACs; do not assign, claim, or start it. At quorum, promote the body/graduated-artifact ledger, record `[GRADUATED_TO_TICKET: #N]`, and remove the provisional marker; only then may a PR open.
-
-For source anchors (`#11078` / `#11082` / `#11083` / `#11084`), Discussion `#11091` authority context, and substrate-decay review, read [`neo-agent-skills:ideation-sandbox/audits/double-diamond-divergence-guard.md`](neo-agent-skills:ideation-sandbox/audits/double-diamond-divergence-guard.md).
+Non-epic pre-quorum reservations carry `[PROVISIONAL_UNGRADUATED: D#N]`, link the Discussion, omit final ACs, are never assigned/claimed/started, and MUST state: (1) attributed cite-able substantive rationale (identity alone is insufficient); (2) inline divergence matrix (recommendation + 2 alternatives with falsifiers); (3) sections to refresh post-graduation. Promote and strip the provisional marker at quorum before opening any PR. Details & anchors (`#11078`–`#11084`, `D#11091`): [`neo-agent-skills:ideation-sandbox/audits/double-diamond-divergence-guard.md`](neo-agent-skills:ideation-sandbox/audits/double-diamond-divergence-guard.md).
 
 ### 1e. The Zero-Ceremony Defect Channel (capture exemption)
 
-Defect CAPTURE is exempt from §1a's sweeps and §2's chain, permanently. On broken substrate — or working substrate you touched and saw is wrong — production or local — capture is one A2A line to `AGENT:*`, no sweeps, no body:
+Defect CAPTURE is permanently exempt from §1a and §2. On broken or wrong substrate (production or local), post one A2A line to `AGENT:*`:
 
 ```
 defect-note: <surface> <broke | is wrong> <observed symptom>
 ```
 
-- **Capture ≠ admission.** Notes fold into one standing observation per surface/symptom fingerprint (read model: `ai/services/memory-core/helpers/defectObservationFold.mjs`; print it: `node ai/scripts/diagnostics/defectObservations.mjs`).
-- **Promotion runs the FULL ceremony** — an issue is created only on a production-down signal, an independent second occurrence, an operator escalation, or a triage decision, and runs this entire workflow, V-B-A included. Capture never waits for any of it.
-- **Recovery is a note too:** `defect-note: [recovered] <the note, verbatim>` closes the observation idempotently — the fold keys the whole line; a fresh sighting re-opens it.
-- **Promotion/dismissal are notes too:** `defect-note: [promoted #N] <same note>` (any seat) or `defect-note: [dismissed] <same note>` (operator only) — either takes a row off the orchestrator digest (`defectObservations.mjs --digest`).
-- The asymmetry is deliberate: a duplicate note costs one dedup; an unfiled defect costs what an unfiled production break costs (origin: the `query_summaries` specimen, D#17136). **A workaround or scope boundary without a filed defect-note is the named anti-pattern** — the workaround may stay private, the sighting may not.
+- **Capture ≠ admission:** folds by surface/symptom (`defectObservationFold.mjs`; inspect via `node ai/scripts/diagnostics/defectObservations.mjs`). **Promotion runs this full workflow** (only on production-down, second independent occurrence, operator escalation, or triage).
+- **Close/update notes:** `defect-note: [recovered] <verbatim>`, `defect-note: [promoted #N] <verbatim>` (any seat), or `defect-note: [dismissed] <verbatim>` (operator only).
+- **Anti-pattern:** a workaround or scope boundary without a filed `defect-note` (D#17136).
 
-## 2. Six-Stage Challenge Chain
+## 2. Six-Stage Challenge Chain & Decision Witness
 
-Apply PR-review importance weights at creation time (30% premise / right work; 30% owning substrate; 30% deliverable correctness; 10% AC/evidence sanity — weights govern verdict, not drafting length). Every stage must pass before drafting:
+Apply PR-review importance weights at creation time (30% premise / right work; 30% owning substrate; 30% deliverable correctness; 10% AC/evidence sanity). Every stage must pass before drafting:
 
-1. **Premise** — is the problem real, reproducible, and independently verified rather than secondhand?
-2. **Prescription** — verify the owning layer. For Neo Engine, example and Learn tickets, **try the native approach before drafting**. Use the Engine’s [Structural Inventory](neomjs/neo:learn/benefits/ArchitectureOverview.md#structural-inventory) to find related packages. Query the Knowledge Base for usage (standalone: search the Engine’s `src/`, `examples/` and `learn/`). Trace the public API or config through its owner and a shipped consumer, including inheritance, composition or global CSS as relevant. Exercise the distinguishing behavior and a working case to preserve. Leave an unverified prescription open. A sibling named as template is a hypothesis too: read it against the core-idiom audit, then write `Precedent: <path> — take <layout/API>; do not copy <deviations>`. When a narrow bug or contributor ticket touches an unidiomatic host class or example, keep the bug narrow and open a separate refactoring issue (`defect-note` captures only).
+1. **Premise & Decision Witness (Signed ROI)** — is the problem real, reproducible, and independently verified? Against the approved core and actual consuming workflow, explicitly choose: **(a) no change**, **(b) smallest native owner-local change**, or **(c) generalized mechanism**. Name the concrete outcome, governing primitive/owner, and maintenance/runtime/hot-path cost (for a bug report, validate the prescription/priority without burdening outside reporters). **The decision can be negative:** drop or reshape any negative-ROI ticket before release.
+2. **Prescription, Unconditional Core Fluency, Caller Sweep & Pre-Filing Native Attempt** — **core fluency is a condition of being a maintainer, not a reading receipt.** Applies to **ALL** Neo Engine, example, and Learn tickets (feature subs, enhancements, AND bug prescriptions — **regardless of directory or whether the class inherits `core.Base`**, since core contracts like `Config` operate both ways):
+   1. **Try the native approach before drafting:** check the Engine’s [Structural Inventory](neomjs/neo:learn/benefits/ArchitectureOverview.md#structural-inventory), query the KB (standalone: search `src/`, `examples/`, `learn/`), and run the smallest native attempt/control against `dev` **before filing** (re-verify before offering).
+   2. **Trace core, hierarchy, and callers both ways:** study core foundations, coding guidelines, owning hierarchy, and real consumers — tracing the public API/config through its owner and a shipped consumer, including inheritance, composition, or global CSS — and **`git grep` every caller/writer of any shared config, setter, or hook you plan to change** before prescribing a base-class change.
+   3. **Exercise distinguishing behavior and a working case to preserve:** explain what already works natively, what working case stays intact, and where today's Engine falls short. If you cannot, study and exercise it rather than filing or reviewing (docs/test-only tickets give a short grounded explanation, still subject to judgment).
+   4. **Keep scope and templates honest:** leave unverified prescriptions open. Audit any template sibling against core idioms and write `Precedent: <path> — take <layout/API>; do not copy <deviations>`. When a narrow bug or contributor ticket touches an unidiomatic host, keep the bug narrow and open a separate refactoring issue (`defect-note` captures only).
 3. **Substrate** — service layer, build script, CI workflow, core, or docs? When introducing or relocating a `.mjs` file, validate placement via `neo-agent-skills:structural-pre-flight/` first (Stage 0/1 fast-path or full Pre-Flight; anchors: PR `#11008`, `ai/daemons/wake/daemon.mjs`).
-4. **Consumer** — match the form (guide, metadata or tool response) to its consumer. For reusable Engine work, show the import or declarative config another app will use with its own data or actions. Put shared behavior behind that public entry and domain wiring in the demo. When existing composition works, teach it in a guide or example if a reader gap remains. Drop the ticket if the outcome is already covered.
+4. **Consumer & Owner-Local Incubation** — match the form (guide, metadata, tool, or code) to its real consumer. Incubate new capability at the owning consumer layer first; promote to a shared primitive only when an owner-local version cannot preserve identity/lifecycle/performance under an **ordinary workload** (swapping any bespoke demo for an existing workload must keep the same premise verdict). For reusable Engine work, show the import or declarative config another app will use with its own data or actions, putting shared behavior behind that public entry and domain wiring in the demo. When existing composition works, teach it in a guide or example if a reader gap remains; drop the ticket if already covered.
 5. **Service-Boundary** — avoid crossing service boundaries or placing config in a non-owning service.
 6. **Decision Record impact** — for architecture/substrate tickets, declare `none`, `aligned-with`, `depends-on`, `amends`, `supersedes`, or `challenges` an ADR; run [`../../ticket-intake/references/adr-successor-risk-audit.md`](../../ticket-intake/references/adr-successor-risk-audit.md) before challenging or superseding an accepted ADR.
 
@@ -118,51 +104,49 @@ Reshape or drop any ticket that fails a stage.
 
 ## 4. Label Rules
 
-**Default for non-critical standalone work: `good first issue` + `help appreciated` + `ai`.**
-Meaningful maintainer-grade work with public context/checks (§5/§12), never filler; keep curated labels off urgent, unresolved, private, or owned work and say why.
+**Default for non-critical, well-bounded standalone/leaf work: `good first issue` + the repo's verified contributor-help label (e.g., `help wanted` in Engine) + `ai`.**
+Meaningful maintainer-grade work with public context/checks (§5/§12), never filler; **never apply any pickup label (`good first issue`, `help wanted`, `help appreciated`) to tickets changing core/shared-owner contracts** or to urgent, unresolved, private, or owned work — state why. **Pre-offer second-eye gate:** before applying pickup labels to offer a maintainer-authored ticket, one **non-author maintainer** independently checks core/native fit and caller impact and writes whether the fix is right and in the right place on the ticket ([`self-authored-carve.md`](../../ticket-intake/references/self-authored-carve.md) — a second login proves nothing; the written judgment does).
 
 Before self-claim/promotion, check the [release valve](contributor-release-valve.md) (~10 free Engine, ~5 elsewhere).
 
-With either curated label, place this above Context on the first screen:
+With any pickup label, place this above Context on the first screen:
 “Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.
 
 - **`ai` — required on agent-created tickets** (provenance, not difficulty or ownership).
-- **Primary — exactly one:** `epic`, `enhancement`, or `bug`. Standalone issues must be one-PR-resolvable (one `Resolves #N`); split larger work; Neo epics → `epic-create` (graduated source IS).
+- **Primary — exactly one:** `epic`, `enhancement`, or `bug`. Standalone/leaf issues must be one-PR-resolvable (one `Resolves #N`); non-bug maintainer tickets require an open graduated parent Epic (§0); Epics → `epic-create`.
 - **Secondary — as applicable:** `architecture`, `performance`, `regression`, `refactoring`, `documentation`, `testing`, plus domain labels (`core`, `grid`, `build`, etc.).
-- Verify labels exist via `list_labels` (or `gh label list` standalone) before filing; never invent names.
+- Verify every label exists via `list_labels` (or `gh label list` standalone) before filing; never invent names.
 
 ## 5. Fat Ticket Body Structure
 
 Skeleton tickets are forbidden — so are world atlases: sections complete, each fact once, derivations linked (#16528). Every ticket body MUST contain:
 
-- **Context** — why this exists and its evidence. Incident tickets name the observed operation when known, mark unknowns, and separate observation from inference; quotations are leads, not causes. *(Retire with §8 once lint enforces this without syntax proxies.)*
-- **The Problem** — deep background, insights from recent Memory Core explorations, reproducer if applicable. Historical "why" for the agent picking up the ticket later.
-- **The Architectural Reality** — cite the owner and record what the existing consumer can already do, the observed gap and how it determined scope (§2).
-- **The Fix** — concrete prescription: files, symbols, architectural primitives touched. What changes, and where.
-- **Contract Ledger Matrix** *(when applicable)* — For any ticket introducing, modifying, or deprecating a surface consumed by humans, agents, or external systems (public methods, configs, MCP tools), include a formal Contract Ledger matrix (Target Surface, Source of Authority, Proposed Behavior, Fallback, Docs, Evidence). Rows naming existing surfaces must satisfy the row-level Surface-Anchor V-B-A discipline in the [Contract Ledger protocol](neomjs/neo-agent-brain:learn/agentos/process/contract-ledger.md) before the ticket asserts them.
-- **Decision Record impact** *(architecture/substrate tickets)* — the §2 step-6 declaration (`none` … `challenges <org>/<repo>#adr:<slug>` or same-repo `adr:<slug>`).
-- **Decision Record** *(Discussion-origin tickets)* — Preserve the source Discussion's ADR classification when present: `Not needed`, `Optional: <ADR/ticket/discussion anchor>`, or `Required: <org>/<repo>#adr:<slug> / PR #N / ticket #N` (records the graduation's authority target; `Decision Record impact` records what this ticket itself does to ADR authority).
-- **Discussion Criteria Mapping & Leaf Slice** *(when graduating from a Discussion)* — Reconciles the upstream Discussion's `[RESOLVED_TO_AC]` criteria and marked `binding-inventory` blocks per [`neo-agent-skills:epic-resolution/audits/source-discussion-reconciliation-audit.md`](neo-agent-skills:epic-resolution/audits/source-discussion-reconciliation-audit.md). Every Discussion-origin leaf MUST carry its exact binding slice (`inventory-id` entries, Contract Ledger rows, and ACs) in its own body so implementation and review never depend on reopening the Discussion.
-- **Acceptance Criteria** — bulleted checklist; each item independently verifiable, post-merge-only items flagged. A code-bearing ticket names the idioms it must meet (core-idiom audit), even when it names no linter; a passing `check-coding-guidelines` is the floor, not a guideline AC. **Epic exception:** for `epic`-labeled tickets, ACs live in the **SUB** tickets (author per `neo-agent-skills:epic-create/`: problem-scope + intended-solution; subs linked via `update_issue_relationship`, each one-PR-deliverable).
+- **Context** — why this exists and its evidence (incident tickets name the observed operation, mark unknowns, separate observation from inference; quotations are leads, not causes).
+- **The Problem** — background, Memory Core findings, and reproducer if applicable.
+- **The Architectural Reality** — owning layer, core/lifecycle/reactivity mechanisms governing the target and its subclasses, what existing consumers/primitives already do, the Decision Witness / pre-claim native attempt & observed gap (§2).
+- **The Fix** — concrete prescription: files, symbols, architectural primitives touched.
+- **Contract Ledger Matrix** *(when applicable)* — for any added/changed/deprecated public or consumed surface (methods, configs, MCP tools), include the Contract Ledger table (Target Surface, Source of Authority, Proposed Behavior, Fallback, Docs, Evidence) satisfying Surface-Anchor V-B-A per the [Contract Ledger protocol](neomjs/neo-agent-brain:learn/agentos/process/contract-ledger.md).
+- **Decision Record impact** *(architecture/substrate tickets)* — §2 step-6 declaration (`none` … `challenges <org>/<repo>#adr:<slug>`).
+- **Decision Record** *(Discussion-origin tickets)* — preserve the source Discussion's ADR classification when present: `Not needed`, `Optional: <ADR/ticket/discussion anchor>`, or `Required: <org>/<repo>#adr:<slug> / PR #N / ticket #N`.
+- **Discussion Criteria Mapping & Leaf Slice** *(when graduating from a Discussion)* — carry the leaf's exact `binding-inventory` slice, Contract Ledger rows, and `[RESOLVED_TO_AC]` criteria per [`neo-agent-skills:epic-resolution/audits/source-discussion-reconciliation-audit.md`](neo-agent-skills:epic-resolution/audits/source-discussion-reconciliation-audit.md) so implementation and review never reopen the Discussion.
+- **Acceptance Criteria** — independently verifiable checklist (post-merge-only items flagged). Code-bearing tickets name the idioms they must meet (core-idiom audit; passing `check-coding-guidelines` is the floor, not the AC). **Epic exception:** `epic` ACs live in linked SUB tickets (`epic-create`).
 - **Out of Scope** — what this ticket deliberately does NOT do.
-- **Avoided Traps** / **Gold Standards Rejected** *(when applicable)* — alternatives considered and rejected with rationale (especially generic LLM/React patterns that fail in Neo.mjs's multi-threaded architecture).
+- **Avoided Traps** / **Gold Standards Rejected** *(when applicable)* — rejected alternatives with rationale (especially generic patterns incompatible with the target architecture).
 - **Related** — sibling tickets, superseded tickets, dependencies, PRs.
-- **Origin Session ID** — `Origin Session ID: <uuid>` on its own line near the end of the body; optional but highly recommended for genuinely single-session tickets.
-- **Handoff Retrieval Hints** — Semantic query patterns (`query_raw_memories`, `query_summaries`) or exact commit-range anchors (**REQUIRED** for architecturally substantive or multi-session tickets; e.g. `Retrieval Hint: "cross-harness MCP singleton cache divergence"`).
+- **Origin Session ID** — `Origin Session ID: <uuid>` near the end of the body.
+- **Handoff Retrieval Hints** — `Retrieval Hint: "..."` query patterns or commit-range anchors (REQUIRED for architecturally substantive or multi-session tickets).
 
 ### 5.1 Reference Hygiene: Backtick-Escape for Descriptive `#N`
 
-When drafting ticket bodies, read the [reference-hygiene guide](neomjs/neo-agent-brain:learn/agentos/process/reference-hygiene.md): structural issue references stay bare; descriptive prose references use backticks.
+Read the [reference-hygiene guide](neomjs/neo-agent-brain:learn/agentos/process/reference-hygiene.md): structural issue references stay bare; descriptive prose references use backticks.
 
 ## 6. Linkage
 
-- **Epic ↔ sub-issue:** use the `update_issue_relationship` MCP tool to natively link sub-issues to their parent. Do NOT rely on inline Markdown checkboxes (`- [ ] #N`) as the tracking mechanism. Native links feed the Native Edge Graph; Markdown does not.
-- **Blocking / blocked-by:** same tool. Sets `blockedBy` / `blocking` fields on the ticket frontmatter after sync.
-- **Origin Session ID:** embeds the current session as textual provenance. Complements native linkage by preserving the reasoning trail across swarm instances.
+Link Epic ↔ sub-issue and blocking edges natively via `update_issue_relationship` (never inline `- [ ] #N` checkboxes — see §10).
 
 ## 7. Pre-Execution Gates
 
-*These gates apply to the commit step (see `AGENTS.md §3`), not ticket creation. However, you must ensure the ticket body is rich enough that a future commit can satisfy Gate 2 (Contextual Completeness) without requiring a separate documentation pass.*
+Ensure the body carries enough context for downstream commits to satisfy `AGENTS.md §pre_commit_gates` (Gate 2 JSDoc / `@summary`) without a second pass.
 
 ## 8. Anti-Patterns (Non-Exhaustive)
 
@@ -172,46 +156,33 @@ When drafting ticket bodies, read the [reference-hygiene guide](neomjs/neo-agent
 | Missing Origin Session ID | Breaks A2A Contextual Bridge; no provenance trail |
 | Skipping duplicate sweep | Pollutes Knowledge Base; splits swarm attention |
 | Quotation as root cause | Text search tests attribution, not the event |
-| Over-fragmentation | one-PR work split into micro-tickets; bundle by default — a split replaces scope, not adds |
+| Over-fragmentation | One-PR work split into micro-tickets; bundle by default — a split replaces scope, not adds |
+| Orphan maintainer feature / unverified core ticket | Ships negative-ROI sprawl outside graduated Epics or puts shared-core risk onto contributors |
 
 ## 9. When to Escalate to Discussion Instead
 
-If the "ticket" is really an architectural question, brainstorming, or pre-PR exploration, file a **Discussion**, not an Issue. The `ideation-sandbox` skill covers this path. Issues are for actionable work with a defined success criterion; Discussions are for shaping the question.
+Route architectural brainstorming or exploratory questions to a GitHub Discussion (`ideation-sandbox`), not an Issue.
 
 ## 10. After Creation (Chained MCP Tool Usage)
 
-The `create_issue` tool returns the new issue number. The ownership disposition is decided **at** that call; the rest are typical follow-ups:
+The `create_issue` tool returns the new issue number; decide ownership **at** that call:
 
-- **Ownership at creation:** self-assign, name a `handoff: @handle`, or state `unowned-rationale:`. Prefer `unowned-rationale: Ready for a contributor; maintainers provide planning and review.` for eligible work; direct assignments and urgent delivery remain exceptions. **Self-assign via guarded `manage_issue_assignees` before any tracked edit** (AGENTS.md critical gate 7). Never leave ownership unexplained.
-- **`manage_issue_labels(action: 'add', ...)`** — only if the label set needs adjustment post-creation (e.g., label list was incomplete at `create_issue` time). Prefer getting labels right in the initial call.
-- **`update_issue_relationship(parent_id: N, child_id: M, type: 'SUB_ISSUE')`** — required when filing sub-issues under an Epic. Native graph linkage only; do NOT rely on inline `- [ ] #N` markdown checkboxes (see §6). Count the parent's subs first (`gh api repos/<r>/issues/N/sub_issues --paginate --jq length`); past ~25, file or link to a successor epic (`epic-create` Procedure 1).
-- **Ticket body edits:** Use `update_issue_body` (or `gh issue edit N --body-file <path>`); GitHub remains canonical.
-- **Replacement work:** once successor IDs exist, run [same-turn reconciliation](decision-substrate-sweeps.md#same-turn-reconciliation) on the predecessors found by §1a; preserve surviving outcomes before retiring old prescriptions.
-- **Picking up the ticket:** If you intend to start working on this newly created ticket immediately, you MUST run the `ticket-intake` skill next (your assignee claim fulfills the primary gate).
-
-Minimize chained calls where possible — a well-formed `create_issue` call with complete `title`, `body`, and `labels` at creation time avoids all of the above except `update_issue_relationship` (which can only run after the issue exists).
+- **Ownership at creation:** self-assign, name `handoff: @handle`, or state `unowned-rationale:` (for eligible non-core work awaiting the §4 non-author pre-offer check, state `unowned-rationale: Pending non-author pre-offer check before contributor pickup labels.`; switch to `unowned-rationale: Ready for a contributor; maintainers provide planning and review.` only once that written judgment lands). **Self-assign via guarded `manage_issue_assignees` before any tracked edit** (AGENTS.md critical gate 7).
+- **`manage_issue_labels(action: 'add', ...)`** — only if labels were incomplete at creation.
+- **`update_issue_relationship(parent_id: N, child_id: M, type: 'SUB_ISSUE')`** — required for every non-bug maintainer child under its graduated Epic; **verify the native edge exists before exposing/releasing the ticket for claims** (§0). Count parent subs first (`gh api repos/<r>/issues/N/sub_issues --paginate --jq length`); past ~25, file or link to a successor epic (`epic-create` Procedure 1).
+- **Ticket body edits:** `update_issue_body` (or `gh issue edit N --body-file <path>`); GitHub remains canonical.
+- **Replacement work:** run [same-turn reconciliation](decision-substrate-sweeps.md#same-turn-reconciliation) on predecessors found by §1a; preserve surviving outcomes before retiring old prescriptions.
+- **Immediate pickup:** run `ticket-intake` next.
 
 ## 11. Authorship Respect
 
-**You update your own authored artifacts in place. You never override another author's.**
-
-When editing tickets:
-- **Your own:** correct the BODY, incl. ACs. A comment cannot supersede it — reviewers read the body for ACs.
-- **Someone else's:** propose via comment; never mutate their body or ACs.
-- **Reviewer-RA restatements:** read `neo-agent-skills:pull-request/references/foreign-ticket-restatement.md` (comment-proposal default; claimer-authored in-body sections like intake-derived ledgers stay claimer-updatable).
-
-*Why:* Rewriting someone else's prose causes attribution collapse and breaks Native Edge Graph ingestion.
+**Update your own authored artifacts in place; never override another author's.**
+- **Your own:** correct the BODY (incl. ACs) — comments do not supersede body ACs.
+- **Someone else's:** propose via comment; never mutate their body or ACs (prevents attribution collapse and graph drift).
+- **Reviewer-RA restatements:** read `neo-agent-skills:pull-request/references/foreign-ticket-restatement.md` (comment-proposal default; claimer-authored in-body ledgers stay claimer-updatable).
 
 ## 12. Substrate Awareness ("Assume No Private Memory")
 
-When writing tickets, **assume the reader has access to nothing private**. Publish the needed reasoning; Memory Core IDs are provenance, not required private lookups.
-
-**Fair-game citations:**
-- Committed repo paths (`learn/...`, `.agents/skills/...`)
-- GitHub resources (`#N`, PR URLs, commit SHAs)
-- Neo Memory Core session IDs (`Origin Session ID: <uuid>`)
-
-**FORBIDDEN load-bearing citations:**
-- Harness-private filenames (e.g., `feedback_*.md` from Claude Code, or private Antigravity stores)
-- Local filesystem paths outside the repo
-- Machine-specific identifiers
+Publish all needed reasoning; Memory Core IDs are provenance, not required private lookups.
+- **Fair-game citations:** committed repo paths (`learn/...`, `.agents/skills/...`), GitHub resources (`#N`, PR URLs, commit SHAs), Memory Core session IDs (`Origin Session ID: <uuid>`).
+- **FORBIDDEN load-bearing citations:** harness-private filenames (`feedback_*.md`, private stores), local filesystem paths outside the repo, machine-specific identifiers.
