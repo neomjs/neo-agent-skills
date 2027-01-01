@@ -20,7 +20,7 @@ Execute all applicable sweeps immediately before `create_issue` (lane-start read
 
 ### 1a. The Content Sweep (Duplicate Detection)
 
-**(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates, older open owners and closed rulings:** read at least the latest 20 open GitHub issues (number, title, author, labels, URL), then query open and closed state on the problem's nouns:
+**(i) GitHub live freshness + noun sweep (mandatory) — catches already-FILED duplicates (including filings from the last few minutes, `#25613`), older open owners and closed rulings:** read at least the latest 20 open GitHub issues (number, title, author, labels, URL), then query open and closed state on the problem's nouns:
 
 ```bash
 gh issue list --state open --limit 20 --json number,title,author,labels,url
@@ -104,10 +104,7 @@ Reshape or drop any ticket that fails a stage.
 
 ## 4. Label Rules
 
-**Default for non-critical, well-bounded standalone/leaf work: `good first issue` + the repo's verified contributor-help label (e.g., `help wanted` in Engine) + `ai`.**
-Meaningful maintainer-grade work with public context/checks (§5/§12), never filler; **never apply any pickup label (`good first issue`, `help wanted`, `help appreciated`) to tickets changing core/shared-owner contracts** or to urgent, unresolved, private, or owned work — state why. **Pre-offer second-eye gate:** before applying pickup labels to offer a maintainer-authored ticket, one **non-author maintainer** independently checks core/native fit and caller impact and writes whether the fix is right and in the right place on the ticket ([`self-authored-carve.md`](../../ticket-intake/references/self-authored-carve.md) — a second login proves nothing; the written judgment does).
-
-Before self-claim/promotion, check the [release valve](contributor-release-valve.md) (~10 free Engine, ~5 elsewhere).
+**Public-repo offering (`E.2` + `A.3`):** never apply pickup labels at birth without a non-author pre-offer source/design check ([`self-authored-carve.md`](../../ticket-intake/references/self-authored-carve.md)). When offered, apply **one** curated label per the [release valve's `A.3` choice](contributor-release-valve.md) (`good first issue` for newcomer-sized work OR `help wanted`/`help appreciated` for substantial work, never both) + `ai`, with a named reviewer and public repro/checks (§5/§12). Never offer unresolved, private, urgent, or shared-core changes — state why. Checked labels stay across native `blocked by` edges.
 
 With any pickup label, place this above Context on the first screen:
 “Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.
@@ -167,7 +164,7 @@ Route architectural brainstorming or exploratory questions to a GitHub Discussio
 
 The `create_issue` tool returns the new issue number; decide ownership **at** that call:
 
-- **Ownership at creation:** self-assign, name `handoff: @handle`, or state `unowned-rationale:` (for eligible non-core work awaiting the §4 non-author pre-offer check, state `unowned-rationale: Pending non-author pre-offer check before contributor pickup labels.`; switch to `unowned-rationale: Ready for a contributor; maintainers provide planning and review.` only once that written judgment lands). **Self-assign via guarded `manage_issue_assignees` before any tracked edit** (AGENTS.md critical gate 7).
+- **Ownership at creation (`E.1`):** file public non-epic issues **unassigned** (`epic` stays assignable); state `unowned-rationale: Pending non-author pre-offer check before contributor pickup labels.` (then `Ready for a contributor; maintainers provide planning and review.` once checked) or `handoff: @handle`. Maintainer self-claim on a public non-epic issue requires a [release-valve `E.1` reason](contributor-release-valve.md) via `create_issue` or `manage_issue_assignees` (per `github-workflow` `openapi.yaml`; AGENTS.md critical gate 7); **ban `gh issue create --assignee` and `gh issue edit --add-assignee`**.
 - **`manage_issue_labels(action: 'add', ...)`** — only if labels were incomplete at creation.
 - **`update_issue_relationship(parent_id: N, child_id: M, type: 'SUB_ISSUE')`** — required for every non-bug maintainer child under its graduated Epic; **verify the native edge exists before exposing/releasing the ticket for claims** (§0). Count parent subs first (`gh api repos/<r>/issues/N/sub_issues --paginate --jq length`); past ~25, file or link to a successor epic (`epic-create` Procedure 1).
 - **Ticket body edits:** `update_issue_body` (or `gh issue edit N --body-file <path>`); GitHub remains canonical.

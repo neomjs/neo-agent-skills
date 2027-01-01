@@ -90,11 +90,8 @@ Detect your checkout class **mechanically** — never guess from harness names. 
 Before Step 3, release this seat's disposable scratch via [`neo-agent-skills:free-disk-space/references/release.md`](neo-agent-skills:free-disk-space/references/release.md) (operator rulings, 17/19 Dec 2026: clean up own outdated items frequently, no ask); name any retained output and its consumer in the handover. Retires once `neomjs/neo-agent-brain#2451`'s host probe and an automatic lane-end sweep both run.
 
 ### Step 3: Handovers Posted (Active Work)
-For any tickets or tasks that you actively worked on but did not fully complete, you MUST post a self-contained handover comment directly on the GitHub Issue (using `manage_issue_comment`).
-- Provide implementation guidance.
-- Provide empirical anchors (e.g. recent test results).
-- Signal ownership (who was working on it).
-- Define the pickup protocol for the next agent.
+For unfinished active tickets, post a self-contained `manage_issue_comment` handover (guidance, test anchors, ownership, pickup).
+- **Dark public leaves (`E.1`):** unassign open non-epic public tickets without an open PR or active handoff (`manage_issue_assignees(action: 'remove')`); keep active PR and `epic` assignments. **Never** auto-apply pickup labels at sunset — offering requires a non-author `E.2` check ([release valve](neo-agent-skills:ticket-create/references/contributor-release-valve.md)).
 
 ### Step 3.5: The Operator's Focus Items
 The test is whether the fresh session's first read shows each focus item with its owner, date, unresolved end-to-end outcome, and overturning evidence:

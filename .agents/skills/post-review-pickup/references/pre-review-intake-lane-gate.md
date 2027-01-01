@@ -58,9 +58,8 @@ If the agent already has an open PR waiting on CI, use
    coordinator, both notices, check-back and disposition.
 
 4. **Lane discovery:** check assigned-to-me, operator focus, and unassigned
-   positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; else prefer a claimable author lane after actionable outside PRs.
-5. **Decision:** claim the author lane (`ticket-intake`), or keep `help appreciated`
-   stock healthy (~10 free Engine, ~5 elsewhere) via the [release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules); record review-first rationale if loading `/pr-review`.
+   positive-ROI tickets. Under [Neo admission](../../ticket-create/references/ticket-create-workflow.md#1a-the-content-sweep-duplicate-detection) pressure, drain existing work; else prefer an eligible lane (`E.1` build or `E.2` pre-offer check) after actionable outside PRs.
+5. **Decision:** claim an eligible author lane (`ticket-intake`; on public non-epic issues only under a [release-valve `E.1` reason](../../ticket-create/references/contributor-release-valve.md)), or check and offer ready public leaves (`E.2`/`A.3` — read, never quota-filled); record review-first rationale if loading `/pr-review`.
 
 ## Review-Seat Gate
 

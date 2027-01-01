@@ -125,8 +125,12 @@ cloud mode uses `[merge-readiness-uncertified][issuer-unavailable:cloud-mode]`.
   expected cost against that reading; otherwise send the evidence-backed gap to
   its planning owner. A free hour never becomes a ticket of your own. A
   `[lane-claim]` off it names why: a live showstopper, the operator's word, or
-  what it unblocks there;
-- open unassigned lanes, excluding `-label:epic`; check [claim custody and the release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules) before self-claiming a verified public leaf;
+  what it unblocks there (in both private and public repos). In public repos
+  under [release-valve `E.1`](../../ticket-create/references/contributor-release-valve.md),
+  a ready step needs one of the four `E.1` reasons, and oldest open work is read
+  and brought to a state first (offered, decided, or closed) — built only under
+  `E.1` (private repos keep direct build pickup);
+- open unassigned lanes, excluding `-label:epic`; verify [claim custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) and `E.1` before self-claiming a public leaf;
 - scan **comments and prior-PR closure**, not just the body — a not-ready state
   usually hides there. Record a `blocked_by` edge rather than re-surveying it; the
   lane re-opens when that blocker closes, and the edge stays as provenance.
