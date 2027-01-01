@@ -116,7 +116,7 @@ When validation passes with positive ROI, execute both gates **before** modifyin
 4. **Internal assigned work (7-Day Rule):** tickets are protected unless stale:
    - `lastQualifyingActivity` = most recent comment from the assignee OR a `WRITE`+ maintainer acknowledging active work (observer comments excluded).
    - **`now - lastQualifyingActivity < 7 days`:** BLOCK pickup, post a transfer/clarification question, do NOT self-assign, and halt intake.
-   - **`now - lastQualifyingActivity >= 7 days`:** Post *"Picking up per 7-day rule; previous assignee @X; last qualifying activity <ISO-8601 timestamp>."* then self-assign `@me`.
+   - **`now - lastQualifyingActivity >= 7 days`:** Post *"Picking up per 7-day rule; previous assignee @X; last qualifying activity <ISO-8601 timestamp>."* On private repos or `epic` issues, self-assign `@me`. On public non-epic issues, self-assign `@me` via `manage_issue_assignees` only under a qualifying [release-valve `E.1`](../../ticket-create/references/contributor-release-valve.md) reason; otherwise unassign `@X` and return the issue to the unassigned/community queue (staleness alone never creates an `E.1` reason).
 
 ### 3b. Branch-Before-Code Gate
 

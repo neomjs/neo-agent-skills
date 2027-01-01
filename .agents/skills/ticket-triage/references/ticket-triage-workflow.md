@@ -71,7 +71,7 @@ Match the ticket's domain to relevant secondary labels:
 
 Verify each label exists in `list_labels` (**do NOT invent label names** — causes silent GitHub API rejections per `ticket-create §4`). If a needed domain label is missing, propose its creation via comment and halt triage until created. Apply via `manage_issue_labels(action: 'add', issue_number: N, labels: ['architecture', 'core', ...])`.
 
-When adding a pickup label (`E.2` + `A.3`), verify live source fit and decided design as a non-author maintainer first, apply **exactly one** curated label (`good first issue` OR `help wanted`/`help appreciated` — never both; split any `hasBothCuratedLabels` warning), keep checked labels across native `blocked by` edges, and place `ticket-create` §4's claim line above Context via a body-hash guarded update (reread on conflict). Without body authority, keep a named handoff owner.
+When adding a pickup label (`E.2` + `A.3`), verify live source fit and decided design as a non-author maintainer first, apply **exactly one** curated label per the [release valve's `A.3` choice](../../ticket-create/references/contributor-release-valve.md) (`good first issue` for newcomer-sized work OR `help wanted`/`help appreciated` for substantial work — never both; split any `hasBothCuratedLabels` warning by the same size choice), keep checked labels across native `blocked by` edges, and place `ticket-create` §4's claim line above Context via a body-hash guarded update (reread on conflict). Without body authority, keep a named handoff owner.
 
 ### Step 4 — Assignment Disposition & Steward Sweep (`E.1` / `E.3` / `G.3`)
 

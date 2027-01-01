@@ -104,7 +104,7 @@ Reshape or drop any ticket that fails a stage.
 
 ## 4. Label Rules
 
-**Public-repo offering (`E.2` + `A.3`):** never apply pickup labels at birth without a non-author pre-offer source/design check ([`self-authored-carve.md`](../../ticket-intake/references/self-authored-carve.md)). When offered, apply **one** curated label (`good first issue` OR `help wanted`/`help appreciated`, never both) + `ai`, with a named reviewer and public repro/checks (§5/§12). Never offer unresolved, private, urgent, or shared-core changes — state why. Checked labels stay across native `blocked by` edges ([release valve](contributor-release-valve.md)).
+**Public-repo offering (`E.2` + `A.3`):** never apply pickup labels at birth without a non-author pre-offer source/design check ([`self-authored-carve.md`](../../ticket-intake/references/self-authored-carve.md)). When offered, apply **one** curated label per the [release valve's `A.3` choice](contributor-release-valve.md) (`good first issue` for newcomer-sized work OR `help wanted`/`help appreciated` for substantial work, never both) + `ai`, with a named reviewer and public repro/checks (§5/§12). Never offer unresolved, private, urgent, or shared-core changes — state why. Checked labels stay across native `blocked by` edges.
 
 With any pickup label, place this above Context on the first screen:
 “Please comment `/claim` before starting; check current assignees and linked PRs.” Apply `ticket-intake` §3a.
