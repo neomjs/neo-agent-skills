@@ -80,6 +80,7 @@ If an epic closeout hinges on ADR chronology, apply the ADR successor-risk audit
 
 - **`RECOMMEND_CLOSE_COMPLETED`** (zero unresolved residuals): close the epic with `gh issue close --reason completed`.
 - **`RECOMMEND_RETIRE_OR_SUPERSEDE`**: name what changed and what supersedes the epic, and run the [intent check](../../ticket-create/references/decision-substrate-sweeps.md#same-turn-reconciliation). Then close it as not planned with those links. Its open subs move to a live parent or close the same way.
+- **Offered-leaf re-judgment (`G.3`):** on any public epic close, park, or demotion, verify its holder re-judged offered leaves within `1h` (*Withdraw / Hold / Keep*) per [release valve](../../ticket-create/references/contributor-release-valve.md).
 - **`RECOMMEND_CREATE_MISSING_SUBS`**: file each missing sub in the same turn via `/ticket-create`, owned or with an unowned-rationale, and link it with `update_issue_relationship`. A gap left in a comment is not a sub.
 - **`RECOMMEND_KEEP_OPEN`**: no terminal action; the review names the open sub that carries each residual.
 

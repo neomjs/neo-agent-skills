@@ -71,20 +71,14 @@ Match the ticket's domain to relevant secondary labels:
 
 Verify each label exists in `list_labels` (**do NOT invent label names** — causes silent GitHub API rejections per `ticket-create §4`). If a needed domain label is missing, propose its creation via comment and halt triage until created. Apply via `manage_issue_labels(action: 'add', issue_number: N, labels: ['architecture', 'core', ...])`.
 
-When adding `good first issue` or `help appreciated` (target ~10 free in Engine,
-~5 elsewhere), the issue author (or authorized maintainer) places `ticket-create`
-§4's claim line above Context using a body-hash guarded update (reread on
-conflict). Without body authority, keep a named handoff owner; neither an
-auto-writer nor a comment substitutes for the instruction.
+When adding a pickup label (`E.2` + `A.3`), verify live source fit and decided design as a non-author maintainer first, apply **exactly one** curated label (`good first issue` OR `help wanted`/`help appreciated` — never both; split any `hasBothCuratedLabels` warning), keep checked labels across native `blocked by` edges, and place `ticket-create` §4's claim line above Context via a body-hash guarded update (reread on conflict). Without body authority, keep a named handoff owner.
 
-### Step 4 — Assignment Disposition (Optional)
+### Step 4 — Assignment Disposition & Steward Sweep (`E.1` / `E.3` / `G.3`)
 
-After labels are applied, decide assignment (triage ends at Step 3 if deferred). Check [claim custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) and [the contributor release valve](../../ticket-create/references/ticket-create-workflow.md#4-label-rules); an unassigned issue may already have a valid protected claim. Never park or race it:
+Check [claim custody](../../ticket-intake/references/ticket-intake-workflow.md#3a-claim-ownership-auto-assign) and the [release valve](../../ticket-create/references/contributor-release-valve.md); an unassigned issue may already hold a valid claim.
 
-- **Self-assign + proceed to `ticket-intake`:** well-scoped, natural fit, no competing claim; immediately run `ticket-intake`.
-- **Self-assign + park:** claim now for later pickup (starts the `ticket-intake §3a` 7-day clock).
-- **Leave unassigned + invite contributor:** comment inviting the author or contributors to self-claim.
-- **Leave unassigned + flag for swarm:** comment routing to `@neo-opus-ada`, `@neo-gemini-pro`, etc. when cross-family expertise applies.
+- **Public non-epic default:** leave unassigned; self-assign only under a qualifying `E.1` reason (never park a public leaf on a seat).
+- **Repo steward per-session sweep (`E.3` + `G.3` backstop):** check unverified tickets before offering (never bulk-label dark leaves), split `hasBothCuratedLabels` warnings, release stale pre-cutover seat assignments without active PRs, and catch offered leaves under closed/parked/demoted epics needing `G.3` re-judgment (*Withdraw / Hold / Keep*).
 
 ## 4. Anti-Patterns
 
