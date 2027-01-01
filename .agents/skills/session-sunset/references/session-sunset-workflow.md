@@ -19,7 +19,7 @@ Yielding a turn response is NOT a session termination. You are strictly **FORBID
 ### 1.0 Path-Determinism Rule: Solo-Refresh vs Convergent Scopes
 Declare an explicit scope to prevent local token limits from triggering a global swarm halt:
 
-- **`scope: solo-refresh`:** Trigger #1 AND lead-role-baton-pass eligible AND swarm not converging-to-halt. Hand over your local lane and persist memory without claiming a global halt.
+- **`scope: solo-refresh`:** Trigger #1 AND swarm not converging-to-halt. Hand over your local lane and persist memory without claiming a global halt.
 - **`scope: convergent`:** Trigger #2 (Macro-Semantic Pivot), Trigger #3 (Explicit Human Directive), OR multiple agents converging on sunset. Summarize global state.
 - **DEFER:** Otherwise do NOT sunset.
 
@@ -138,25 +138,7 @@ Set `wakeSuppressed: true` and `taggedConcepts: ['sunset-protocol-handover']` on
 
 **Seat memory layer — conditional mention only:** the seat's loader owns the boot/compaction load, so the ping does NOT routinely tell the next session to read the layer (that procedural fallback silently becomes the real path again). Name the layer in the ping ONLY when the load is known degraded — Kimi: the `<seat-memory-layer>` marker was absent this session (diagnosis route: seat `config.toml` `[[hooks]]` entries, emitted hook script, sentinel state dir); OpenCode: the boot files' content was absent (diagnosis route: the `instructions` array in `opencode.jsonc`) — or a seat memory migration is actively in progress.
 
-**Lead-role baton branch:** If the session currently holds `/lead-role`, also send a targeted A2A Baton Pass V1 DM (never broadcast) to the next lead before Step 10, computed from `.agents/skills/lead-role/references/lead-role-mode.md` §7 (single source of truth including the bench list — never duplicate the roster here):
-
-```js
-add_message({
-    to            : nextLead,
-    subject       : '[handoff] Lead Role Baton',
-    taggedConcepts: ['lead-role-baton'],
-    body          : [
-        `fromLead: ${currentLead}`,
-        `toLead: ${nextLead}`,
-        `sourceSessionId: ${originSessionId}`,
-        'reason: session-sunset',
-        `createdAt: ${new Date().toISOString()}`,
-        'expiresAt: <createdAt + staleness limit>'
-    ].join('\n')
-});
-```
-
-If `nextLead` cannot be resolved or send fails, do not self-elect or block sunset: preserve the standard self-DM continuity ping, then alert `@tobiu` (+ quiet `AGENT:*`) with `lead-role-baton-missing` and the reason so the next boot falls back to peer-role / mailbox triage.
+**Lead-role handover branch:** If the session holds `/lead-role` for an unfinished initiative, either hand it to one named peer who has said yes, with a targeted baton DM (never broadcast; shape and validity: `.agents/skills/lead-role/references/lead-role-mode.md` §7) sent before Step 10, or release it: say in this self-DM and in one quiet `AGENT:*` line that the initiative has no lead. Nobody is next by position, and a failed send never blocks the sunset.
 
 Include a **Conceptual Priming / Reward Signal** summarizing the concrete content and value of any architectural breakthrough or milestone achieved this session so the next session wakes primed for high-agency continuity rather than bare task lists.
 

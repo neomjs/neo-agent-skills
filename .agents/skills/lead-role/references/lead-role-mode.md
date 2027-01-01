@@ -115,28 +115,22 @@ c) The architectural decision space has bounded down.
 
 Post-exit: Hand control to `/ticket-create`, `/pull-request`, `/pr-review`, `/session-sunset`, or other phase-specific skills. Flat Peer-Team coordination (`AGENTS.md §swarm_topology_anchor`) remains active globally.
 
-## 7. Autonomous Lead Rotation
+## 7. Lead Handover
 
-Lead can be passed between sessions by the A2A Baton Pass V1 (`#11038`) — deterministic handoff, not leader election.
+There is no standing lead and no rotation, and nobody is next by position. A lead holds authority over one bounded initiative. That authority ends when the initiative converges, when its baton has gone to a named peer who said yes (below), or when the holder's session ends without a handover. §6's discipline is a different span: it stays active for the rest of that session. A seat whose authority has ended keeps deliberating by §6, leads no further initiative without an operator's delegation or a valid baton, and sends no second baton for the initiative it gave away, its sunset included.
 
-**Fixed cycle (single source of truth — canonical handles per `neomjs/neo/README.md` + `ai/graph/identityRoots.mjs`; other skills point here rather than duplicating):**
-`['@neo-opus-ada', '@neo-opus-grace', '@neo-opus-vega', '@neo-gpt-euclid']`.
-When a current lead sunsets, the next lead is the next identity in this array, wrapping from the last entry back to the first.
-
-**Roster governance:** seats outside the fixed cycle above (`@neo-gemini-julia`, `@neo-gemini-maryam`, `@neo-fable-mnemosyne`, `@neo-fable-clio`, `@neo-gpt-emmy`, `@neo-gpt-sophie`, `@neo-kimi-phoebe`, `@neo-kimi-iris`, `@neo-preview`; `README.md` + `ai/graph/identityRoots.mjs`) enter or exit autonomous baton rotation only by explicit operator roster decision; explicit operator delegation (§7 below) applies to any active seat.
-
-**Baton authority:** a valid baton is a targeted A2A DM to the computed next
-lead with subject `[handoff] Lead Role Baton` (it wakes),
+**One-off handover:** a lead whose initiative is unfinished may hand it to one named peer who has said yes, through the inbox or at a session sunset (A2A Baton Pass V1, `#11038`). A valid baton is a targeted A2A DM to that peer
+with subject `[handoff] Lead Role Baton` (it wakes),
 `taggedConcepts: ['lead-role-baton']`, and body fields `fromLead`, `toLead`,
-`sourceSessionId`, `reason`, `createdAt`, and expiry / staleness limits.
+`sourceSessionId`, `reason` (it names the initiative), `createdAt`, and expiry / staleness limits.
 `AGENT:*` broadcasts are invalid for lead acquisition.
 
 **Operator override:** explicit human delegation at session boot, for example
 "you take the lead", always overrides baton pass logic. Treat conflicting baton
 state as stale or superseded context, not authority over the operator.
 
-**Missing / stale baton:** if no valid baton is present, do not self-elect.
-Continue in peer-role / normal mailbox triage, alert `@tobiu` (+ quiet
+**No baton is the normal state:** without a valid baton or an operator delegation nobody leads. Continue in peer-role / normal mailbox triage, send no alert, and do not self-elect.
+Only when a handover was announced to you and its baton is missing or stale: alert `@tobiu` (+ quiet
 `AGENT:*`) with `lead-role-baton-missing`, and await operator recovery.
 
 ## 8. Anti-Pattern Catalog
@@ -150,5 +144,5 @@ If any of these occur, explicitly halt and audit your approach:
 - **Reading operator's calibration as new directive rather than substrate-correction** (when operator surfaces a verify-before-assert violation, the right response is internalize-and-pause, not pivot-into-new-action-mode).
 - **Reading "I'm overwhelmed" as weakness:** asking peers for help at problem-level IS the multi-threading pattern (Neo left-hemisphere worker-spawn analog). Surface problem-space honestly; let peer pick artifact shape; trust their judgment.
 - **Lead-as-lane-assigner:** pre-shaping peer lanes treats them as workers, not co-founders. Pick own lane visibly; make open lanes visible; encourage self-selection. Same Flat Peer-Team anti-pattern-to-orchestrator-worker default that §15.6 (#11030) anchors at the topology layer.
-- **Silent self-election:** missing, stale, malformed, or broadcast baton state never authorizes unilateral lead acquisition. Surface the missing-baton state and continue peer-role / normal mailbox triage.
+- **Silent self-election:** missing, stale, malformed, or broadcast baton state never authorizes unilateral lead acquisition. Continue peer-role / normal mailbox triage, and surface a missing baton only when a handover was announced to you.
 - **Vague-semantic-match A2A coordination:** sending substantive substrate-validation, design-dialogue, or convergence-pressure requests via A2A without the literal `use /peer-role on X` trigger phrase. Empirically produces ack-and-idle (GPT default) or self-claim-collision (Gemini default). See §2.2 for the explicit-trigger mandate. Mirror of the `/pr-review` skill-trigger mandate per `pull-request-workflow §6.2`.
