@@ -1,4 +1,6 @@
 # The shared evaluator checks the current pull request and its head. No checkout or local approval step.
+# Pin maintenance: Dependabot does not currently advance neomjs/neo commit-SHA workflow pins; whoever changes the called
+# workflow in neomjs/neo updates the pinned SHA here.
 name: Release held runs
 
 on:
@@ -16,4 +18,4 @@ jobs:
     if: >-
       github.event.pull_request.user.type != 'Bot' &&
       !contains(fromJSON('["COLLABORATOR","MEMBER","OWNER"]'), github.event.pull_request.author_association)
-    uses: neomjs/neo/.github/workflows/release-held-runs.yml@9317847c28fc08a5269c903d07402bca07cd3634
+    uses: neomjs/neo/.github/workflows/release-held-runs.yml@3a1c247551a378c11434bbee7fe3063043d0840f
