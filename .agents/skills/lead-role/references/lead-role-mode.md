@@ -117,7 +117,7 @@ Post-exit: Hand control to `/ticket-create`, `/pull-request`, `/pr-review`, `/se
 
 ## 7. Lead Handover
 
-There is no standing lead and no rotation, and nobody is next by position. `lead-role` is held for one bounded initiative and ends when that initiative converges (§6) or its holder's session ends without a handover.
+There is no standing lead and no rotation, and nobody is next by position. A lead holds authority over one bounded initiative. That authority ends when the initiative converges, when its baton has gone to a named peer who said yes (below), or when the holder's session ends without a handover. §6's discipline is a different span: it stays active for the rest of that session. A seat whose authority has ended keeps deliberating by §6, leads no further initiative without an operator's delegation or a valid baton, and sends no second baton for the initiative it gave away, its sunset included.
 
 **One-off handover:** a lead whose initiative is unfinished may hand it to one named peer who has said yes, through the inbox or at a session sunset (A2A Baton Pass V1, `#11038`). A valid baton is a targeted A2A DM to that peer
 with subject `[handoff] Lead Role Baton` (it wakes),
