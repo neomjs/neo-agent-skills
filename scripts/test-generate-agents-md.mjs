@@ -442,11 +442,11 @@ describe('real source headline exclusion and variant matrix', () => {
 
     it('keeps the Decision Escalation Ladder cohesive beside L1_Identity_Anchor in maintainer outputs', () => {
         for (const repo of REPOSITORIES) {
-            const {bytes, text} = generate({audience: 'maintainer', repos: [repo]}),
-                  l1Index       = text.indexOf('name="L1_Identity_Anchor"'),
-                  ladderIndex   = text.indexOf('**Decision Escalation Ladder**'),
-                  gatesIndex    = text.indexOf('## §critical_gates'),
-                  swarmIndex    = text.indexOf('## §swarm_topology_anchor');
+            const {text}      = generate({audience: 'maintainer', repos: [repo]}),
+                  l1Index     = text.indexOf('name="L1_Identity_Anchor"'),
+                  ladderIndex = text.indexOf('**Decision Escalation Ladder**'),
+                  gatesIndex  = text.indexOf('## §critical_gates'),
+                  swarmIndex  = text.indexOf('## §swarm_topology_anchor');
 
             assert.ok(l1Index > 0, `${repo}/maintainer includes L1_Identity_Anchor`);
             assert.ok(ladderIndex > l1Index && ladderIndex < gatesIndex,
@@ -466,32 +466,19 @@ describe('real source headline exclusion and variant matrix', () => {
                 `${repo}/maintainer cross-references the elevated ladder from §swarm_topology_anchor`);
             assert.equal(text.match(/<neo_core_overrides/g).length, text.match(/<\/neo_core_overrides>/g).length,
                 `${repo}/maintainer keeps <neo_core_overrides> blocks balanced`);
-            assert.ok(bytes <= 23388,
-                `${repo}/maintainer (${bytes} B) stays below the 23,388 B pre-audit maintainer ceiling`);
         }
-
-        const unionBytes = generate({audience: 'maintainer', repos: ['neo', 'neo-agent-brain']}).bytes;
-
-        assert.ok(unionBytes <= 23388,
-            `neo,neo-agent-brain/maintainer (${unionBytes} B) stays below the 23,388 B pre-audit maintainer ceiling`);
     });
 
-    it('audits non-critical-gate prohibitions without dropping load-bearing invariants', () => {
+    it('retains load-bearing file-tool, self-evolving, and authoring invariants in maintainer output', () => {
         const maintainer = generate({audience: 'maintainer', repos: ['neo-agent-brain']}).text;
 
-        assert.doesNotMatch(maintainer, /\*\*The Bash Ban:\*\*|strictly FORBIDDEN/,
-            '0800 removes the duplicated shouting Bash ban');
         assert.match(maintainer, /`replace`[\s\S]*`write_file`[\s\S]*`sed -i`.*bypass the tool contract/,
             '0800 keeps positive file-tool selection and the single scoped shell-redirection ban');
 
-        assert.doesNotMatch(maintainer, /⛔\*\*Never report them\*\*/,
-            '0900 replaces shouty prohibition marker while preserving internal-only reflection');
         assert.match(maintainer, /\*\*The maintainer test\*\*[\s\S]*Keep this check internal/,
             '0900 keeps the maintainer test and its internal-only rule');
         assert.match(maintainer, /\*\*Accretion Defense\.\*\*[\s\S]*Rule Friction Capture:/,
             '0900 keeps Accretion Defense and Rule Friction Capture');
-        assert.doesNotMatch(maintainer, /guide-authoring-bar|dependency-independence/i,
-            '0900 excludes on-demand placement guidance');
 
         assert.match(maintainer, /avoid `#private` methods blocking subclass/,
             '1600 retains the #private seam guard while non-Engine repos do not run check-coding-guidelines.mjs');

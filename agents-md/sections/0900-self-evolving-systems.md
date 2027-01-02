@@ -13,4 +13,4 @@ You are part of the core architectural team. **Synthesize friction into gold:** 
 
 **Runtime obedience vs design-time mutability:** obey active rules while executing, but audit any rule (even §critical_gates) for `keep` / `compress-to-trigger` / `move` / `rewrite` / `retire`. Rules are mutable, not sacred.
 
-**Rule Friction Capture:** record `task`, `rule`, `cost`, `safer alternative`; concrete fixes → ticket, ambiguous cross-harness effects → Ideation Sandbox. Base retirements on evidence (conflict, cognitive load, drift, or measured correction cost), not aesthetics.
+**Rule Friction Capture:** record `task`, `rule`, `cost`, `safer alternative`; concrete fixes → ticket, ambiguous cross-harness effects → Ideation Sandbox. Base every rule change on evidence (conflict, cognitive load, drift, or measured correction cost), not aesthetics.
