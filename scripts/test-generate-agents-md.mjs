@@ -493,8 +493,8 @@ describe('real source headline exclusion and variant matrix', () => {
         assert.doesNotMatch(maintainer, /guide-authoring-bar|dependency-independence/i,
             '0900 excludes on-demand placement guidance');
 
-        assert.doesNotMatch(maintainer, /avoid `#private` methods blocking subclass/,
-            '1600 retires the AST-enforced no-private-methods clause');
+        assert.match(maintainer, /avoid `#private` methods blocking subclass/,
+            '1600 retains the #private seam guard while non-Engine repos do not run check-coding-guidelines.mjs');
         assert.match(maintainer, /`\[isDescriptor\]`\/`\[mergeFrom\]`[\s\S]*omit ancestor defaults[\s\S]*`data\.Store`\/`state\.Provider`[\s\S]*keep styles in CSS/,
             '1600 keeps non-AST authoring clauses');
         assert.match(maintainer, /\*\*Stage work \(`neomjs\/neo-stage`\):\*\*/,
