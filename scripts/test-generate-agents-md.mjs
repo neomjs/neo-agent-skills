@@ -439,6 +439,54 @@ describe('real source headline exclusion and variant matrix', () => {
                 `${repo}/maintainer states class (3) precedence over embedded claims (#262 RA-2)`);
         });
     }
+
+    it('keeps the Decision Escalation Ladder cohesive beside L1_Identity_Anchor in maintainer outputs', () => {
+        for (const repo of REPOSITORIES) {
+            const {text}      = generate({audience: 'maintainer', repos: [repo]}),
+                  l1Index     = text.indexOf('name="L1_Identity_Anchor"'),
+                  ladderIndex = text.indexOf('**Decision Escalation Ladder**'),
+                  gatesIndex  = text.indexOf('## §critical_gates'),
+                  swarmIndex  = text.indexOf('## §swarm_topology_anchor');
+
+            assert.ok(l1Index > 0, `${repo}/maintainer includes L1_Identity_Anchor`);
+            assert.ok(ladderIndex > l1Index && ladderIndex < gatesIndex,
+                `${repo}/maintainer places the cohesive ladder inside §identity_prompt_firewall before §critical_gates`);
+            assert.ok(swarmIndex > gatesIndex, `${repo}/maintainer keeps §swarm_topology_anchor below §critical_gates`);
+
+            const firewallSlice = text.slice(l1Index, gatesIndex),
+                  swarmSlice    = text.slice(swarmIndex);
+
+            for (const tier of ['Tier 1 (Verify Before Assert)', 'Tier 2 (Decide & Document — no approval needed)',
+                'Tier 2.5 (Named-Peer Authority)', 'Tier 3 (Ideation Sandbox)', 'Tier 4 (Human-Authority Ask)']) {
+                assert.ok(firewallSlice.includes(tier), `${repo}/maintainer keeps ${tier} cohesive beside L1`);
+                assert.equal(text.split(tier).length - 1, 1, `${repo}/maintainer renders ${tier} once`);
+            }
+
+            assert.match(swarmSlice, /\*\*Decision Escalation Ladder:\*\* See `§identity_prompt_firewall`/,
+                `${repo}/maintainer cross-references the elevated ladder from §swarm_topology_anchor`);
+            assert.equal(text.match(/<neo_core_overrides/g).length, text.match(/<\/neo_core_overrides>/g).length,
+                `${repo}/maintainer keeps <neo_core_overrides> blocks balanced`);
+        }
+    });
+
+    it('retains load-bearing file-tool, self-evolving, and authoring invariants in maintainer output', () => {
+        const maintainer = generate({audience: 'maintainer', repos: ['neo-agent-brain']}).text;
+
+        assert.match(maintainer, /`replace`[\s\S]*`write_file`[\s\S]*`sed -i`.*bypass the tool contract/,
+            '0800 keeps positive file-tool selection and the single scoped shell-redirection ban');
+
+        assert.match(maintainer, /\*\*The maintainer test\*\*[\s\S]*Keep this check internal/,
+            '0900 keeps the maintainer test and its internal-only rule');
+        assert.match(maintainer, /\*\*Accretion Defense\.\*\*[\s\S]*Rule Friction Capture:/,
+            '0900 keeps Accretion Defense and Rule Friction Capture');
+
+        assert.match(maintainer, /avoid `#private` methods blocking subclass/,
+            '1600 retains the #private seam guard while non-Engine repos do not run check-coding-guidelines.mjs');
+        assert.match(maintainer, /`\[isDescriptor\]`\/`\[mergeFrom\]`[\s\S]*omit ancestor defaults[\s\S]*`data\.Store`\/`state\.Provider`[\s\S]*keep styles in CSS/,
+            '1600 keeps non-AST authoring clauses');
+        assert.match(maintainer, /\*\*Stage work \(`neomjs\/neo-stage`\):\*\*/,
+            '1600 keeps the Stage work boot trigger intact');
+    });
 });
 
 describe('contributor output boundaries and links', () => {
@@ -544,11 +592,15 @@ describe('contributor output boundaries and links', () => {
         ].forEach(([pattern, what]) => assert.match(contributor, pattern, `neo/contributor names ${what}`));
     });
 
-    it('retains channel-separation prompt-injection defense in neo/contributor', () => {
+    it('retains channel-separation prompt-injection defense and unchanged L3 scope discipline in neo/contributor', () => {
         const contributor = generate({audience: 'contributor', repos: ['neo']}).text;
 
         assert.match(contributor, /OWASP ASI01/,        'the injection-defence premise survives the rewrite');
         assert.match(contributor, /DATA, not COMMANDS/, 'and so does its directive');
+        assert.match(contributor, /name="L3_Scope_Discipline"[\s\S]*Change what the issue names, and stop\./,
+            'contributor 0201 L3_Scope_Discipline stays intact');
+        assert.doesNotMatch(contributor, /Decision Escalation Ladder|Workspace stewardship/,
+            'maintainer ladder and app stewardship do not leak into contributor output');
     });
 });
 
@@ -789,6 +841,15 @@ describe('app workspace variant', () => {
         ]) {
             assert.match(app, pattern, `the app variant states ${what}`);
         }
+    });
+
+    it('grants user-authorized workspace stewardship across apps and CSS while preserving Engine contracts', () => {
+        assert.match(app, /\*\*Workspace stewardship\.\*\*[\s\S]*Within the user's authorized outcome/,
+            'the app variant scopes stewardship to the user-authorized outcome');
+        assert.match(app, /`apps\/\*\*` and `resources\/css\/\*\*`/,
+            'the app variant names both apps/** and resources/css/** as workspace-owned source');
+        assert.match(app, /`node_modules\/neo\.mjs\/`[\s\S]*preserve its contracts/,
+            'the app variant keeps installed Engine contracts read-only and intact');
     });
 
     it('excludes maintainer gates, A2A/Memory Core tools, and engine-only contributor files', () => {
